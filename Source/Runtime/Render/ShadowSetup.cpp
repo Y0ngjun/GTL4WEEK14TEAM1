@@ -297,7 +297,8 @@ void FSceneRenderer::AddInteractingPrimitives(FScene& Scene, FProjectedShadowInf
 	                    { return static_cast<EBVHCullResult>(ClassifyBoxInFrustum(Bounds, Frustum, Mask)); }, [&](FPrimitiveSceneProxy* Proxy)
 	                    {
 			if (!Proxy->bCastsShadow || !Proxy->IsShown(View.bGameView)) return;
-			if (Proxy->IsSkinned() && !CachedViewContext.bShowSkeletalMesh) return;
+		    if (Proxy->GetProxyType() == FPrimitiveSceneProxy::EPT_SkeletalMesh && !CachedViewContext.bShowSkeletalMesh)
+				return;
 			if ((!Proxy->GetMesh() && !Proxy->HasDynamicMeshElements()) || !Proxy->GetRenderState()) return;
 
 			// 카메라에서 너무 작게 보이는 Caster는 그림자도 눈에 띄지 않는다 (r.Shadow.RadiusThreshold).

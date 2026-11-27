@@ -101,10 +101,16 @@ void FParticleSystemViewportPanel::DrawStatsOverlay(const ImVec2& ViewMin) const
 		return;
 	}
 
-	const FPrimitiveSceneProxy* BaseProxy = Component->GetSceneProxy();
-	const FParticleSystemSceneProxy* Proxy = (BaseProxy && BaseProxy->IsParticleSystem())
-	                                             ? static_cast<const FParticleSystemSceneProxy*>(BaseProxy)
-	                                             : nullptr;
+	const FParticleSystemSceneProxy* Proxy = nullptr;
+
+	if (const FPrimitiveSceneProxy* PrimitiveProxy = Component->GetSceneProxy())
+	{
+		if (PrimitiveProxy->GetProxyType() == FPrimitiveSceneProxy::EPT_Particle)
+		{
+			Proxy = static_cast<const FParticleSystemSceneProxy*>(PrimitiveProxy);
+		}
+	}
+	
 	const TArray<FParticleEmitterInstance*>& Instances = Component->GetEmitterInstances();
 
 	TArray<TArray<FString>> Rows;

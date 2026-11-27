@@ -14,6 +14,15 @@ struct FViewContext;
 class FPrimitiveSceneProxy
 {
 public:
+
+	enum EProxyType : int32
+	{
+		EPT_Primitive,
+		EPT_SkeletalMesh,
+		EPT_Particle,
+		EPT_MaxItems,
+	};
+
 	explicit FPrimitiveSceneProxy(UPrimitiveComponent* InComponent);
 
 	virtual ~FPrimitiveSceneProxy();
@@ -22,8 +31,7 @@ public:
 	virtual bool HasDynamicMeshElements() const { return false; }
 	virtual void GetDynamicMeshElements(FRenderQueue& Queue, const FViewContext& View);
 
-	bool IsSkinned() const { return bSkinned; }
-	bool IsParticleSystem() const { return bParticleSystem; }
+	virtual EProxyType GetProxyType() const { return EPT_Primitive; }
 
 	void UpdateTransform();
 	void OnMeshRenderDataChanged();
@@ -48,8 +56,6 @@ public:
 	bool bReceivesDecals = true;
 
 protected:
-	bool bSkinned = false;
-	bool bParticleSystem = false;
 	TSharedPtr<const FMeshRenderState> RenderState;
 	void UpdateCommonFlags();
 
