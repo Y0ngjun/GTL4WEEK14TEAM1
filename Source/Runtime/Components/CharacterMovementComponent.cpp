@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Collision/CollisionTypes.h"
 #include "Collision/HitResult.h"
 #include "Engine/World.h"
 #include "UObject/Casts.h"
@@ -162,36 +163,50 @@ bool UCharacterMovementComponent::FindFloor(float ExtraDistance, FHitResult& Out
 	if (!CanUseFloor())
 		return false;
 
+	const AActor* Owner = GetOwner();
+	const UWorld* World = Owner->GetWorld();
 	const FVector Start = UpdatedComponent->GetWorldLocation();
 	const float HalfHeight = GetCapsuleHalfHeight();
 	const float Extra = std::max(ExtraDistance, 0.0f);
-	UWorld* World = GetOwner()->GetWorld();
-	const FRay Down(Start, FVector(0.0f, 0.0f, -1.0f));
+	const FVector Down(0.0f, 0.0f, -1.0f);
 
 	// 캡슐 중심에서 캡슐보다 조금 가는 구를 아래로 쓸어 본다. 중심 레이 하나로는 캡슐 아래 반구가 걸친
 	// 계단 모서리를 못 보고 그 아래 바닥을 찾는다 (StepUp으로 올라선 직후 다시 끌어내려진다).
 	// 벽 옆에 붙어 서 있을 때 벽에 걸리지 않게 반지름을 줄인다
 	const float Radius = GetCapsuleRadius() * 0.9f;
-	if (Radius <= KINDA_SMALL_NUMBER || Radius >= HalfHeight)
+
+	// 자기 캡슐과 시작부터 겹친 형상을 바닥 후보에서 제외
+	FCollisionQueryParams Params(Owner);
+	Params.bFindInitialOverlaps = false;
+
+	FHitResult Hit(1.0f);
+	if (Radius > KINDA_SMALL_NUMBER && Radius < HalfHeight)
 	{
-		// 반지름 0 Sweep = 아래 방향 레이. 메시는 AABB 윗면, 스킨드 메시는 삼각형에 닿는다
-		return World->SweepSingle(Down, HalfHeight + Extra, 0.0f, OutHit, GetOwner());
+		const float TraceLength = HalfHeight - Radius + Extra; // 구 바닥이 발 아래 Extra까지 내려간다
+		const FVector SweepEnd = Start + Down * TraceLength;
+
+		// 옆 벽이 바닥으로 선택되지 않도록 위쪽 법선 확인
+		if (World->SweepSingleByChannel(Hit, Start, SweepEnd, FQuat::Identity(),
+		                                ECC_Pawn, FCollisionShape::MakeSphere(Radius), Params) &&
+		    Hit.ImpactNormal.Z > KINDA_SMALL_NUMBER)
+		{
+			// 구 중심 이동 거리에 반지름을 더해 레이와 같은 중심~바닥 거리로 보정
+			Hit.Distance += Radius;
+			OutHit = Hit;
+			return true;
+		}
 	}
 
-	const float TraceLength = HalfHeight - Radius + Extra; // 구 바닥이 발 아래 Extra까지 내려간다
-	FHitResult SphereHit(1.0f);
-	if (World->SweepSingle(Down, TraceLength, Radius, SphereHit, GetOwner()) &&
-	    SphereHit.HitComponent && SphereHit.HitComponent->GetMeshData())
+	// 구 스윕에서 유효한 바닥을 찾지 못했을 때 캡슐 중심 아래 표면을 레이로 재검사
+	// 레이는 중심에서 표면까지 직접 잰 거리이므로 반지름 보정 생략
+	const FVector TraceEnd = Start + Down * (HalfHeight + Extra);
+	if (World->LineTraceSingleByChannel(Hit, Start, TraceEnd, ECC_Pawn, Params) && Hit.ImpactNormal.Z > KINDA_SMALL_NUMBER)
 	{
-		// Distance를 레이와 같은 뜻(중심~바닥)으로 맞춘다. 구 중심이 이동한 거리 + 반지름
-		SphereHit.Distance += Radius;
-		OutHit = SphereHit;
+		OutHit = Hit;
 		return true;
 	}
 
-	// 메시 데이터가 없는 프록시(스킨드 메시 등)는 World::SweepSingle이 반지름을 무시하고 레이로만 판정한다.
-	// 그 결과에 반지름을 더하면 바닥 거리가 틀어지므로, 구가 못 맞혔거나 그런 프록시를 맞혔으면 레이로 다시 잰다.
-	return World->SweepSingle(Down, HalfHeight + Extra, 0.0f, OutHit, GetOwner());
+	return false;
 }
 
 float UCharacterMovementComponent::GetCapsuleRadius() const
