@@ -40,6 +40,12 @@ struct FLandscapeNavigationGeometry
 
 namespace LandscapeDataAccess
 {
+	// uint16 높이 데이터에서 로컬 높이 0을 나타내는 값
+	constexpr int32 LandscapeHeightZeroPoint = 32768;
+
+	// 로컬 높이 1에 해당하는 저장값의 변화량
+	constexpr float LandscapeHeightUnitsPerLocalUnit = 128.0f;
+
 	// 언리얼과 같은 높이 디코딩 규칙.
 	float GetLocalHeight(uint16 Height);
 

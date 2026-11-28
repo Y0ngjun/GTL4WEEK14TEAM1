@@ -362,7 +362,7 @@ bool UPrimitiveComponent::ShouldCreatePhysicsState() const
 	if (GetCollisionEnabled() == ECollisionEnabled::NoCollision || !World || !World->IsPhysicsActive())
 		return false;
 	const UBodySetup* Setup = GetBodySetup();
-	return Setup && Setup->AggGeom.GetElementCount() > 0 && CanHavePhysicsBody();
+	return Setup && Setup->HasCollisionGeometry() && CanHavePhysicsBody();
 }
 
 bool UPrimitiveComponent::OnCreatePhysicsState()

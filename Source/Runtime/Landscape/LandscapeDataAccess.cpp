@@ -75,15 +75,6 @@ uint16 FLandscapeHeightfieldData::GetRawHeight(int32 X, int32 Y) const
 	return Heights[GetSampleIndex(X, Y)];
 }
 
-namespace
-{
-	// uint16 높이 데이터에서 로컬 높이 0을 나타내는 값
-	constexpr int32 LandscapeHeightZeroPoint = 32768;
-
-	// 로컬 높이 1에 해당하는 저장값의 변화량
-	constexpr float LandscapeHeightUnitsPerLocalUnit = 128.0f;
-}
-
 namespace LandscapeDataAccess
 {
 	float GetLocalHeight(uint16 Height)

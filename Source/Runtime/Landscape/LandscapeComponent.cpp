@@ -1,5 +1,19 @@
 #include "EnginePCH.h"
 #include "LandscapeComponent.h"
+#include "Physics/BodySetup.h"
+
+ULandscapeComponent::ULandscapeComponent()
+{
+	Mobility = EComponentMobility::Static;
+	BodyInstance.bSimulatePhysics = false;
+	BodyInstance.SetCollisionProfileName(FName("BlockAll"));
+}
+
+ULandscapeComponent::~ULandscapeComponent()
+{
+	DestroyPhysicsState();
+	delete LandscapeBodySetup;
+}
 
 bool ULandscapeComponent::Initialize(const FLandscapeHeightfieldData& Source, int32 InSectionBaseX, int32 InSectionBaseY, int32 InComponentSizeQuads)
 {
@@ -39,4 +53,22 @@ bool ULandscapeComponent::Initialize(const FLandscapeHeightfieldData& Source, in
 	SetRelativeLocation(FVector(float(SectionBaseX), float(SectionBaseY), 0.0f));
 
 	return true;
+}
+
+UBodySetup* ULandscapeComponent::GetBodySetup() const
+{
+	if (!Heightfield.IsValid())
+	{
+		return nullptr;
+	}
+	if (!LandscapeBodySetup)
+	{
+		LandscapeBodySetup = NewObject<UBodySetup>(const_cast<ULandscapeComponent*>(this));
+		if (LandscapeBodySetup)
+		{
+			LandscapeBodySetup->HeightfieldData = &Heightfield;
+		}
+	}
+
+	return LandscapeBodySetup;
 }
