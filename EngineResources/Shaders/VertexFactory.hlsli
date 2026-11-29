@@ -27,7 +27,9 @@ FVFIntermediates VF_LocalToWorld(float3 Position, float3 Normal, float4 Tangent,
     return Result;
 }
 
-#if VF_GPU_SKIN
+#if VF_LANDSCAPE
+    #include "VF_Landscape.hlsli"
+#elif VF_GPU_SKIN
     #include "VF_GpuSkin.hlsli"
 #elif VF_MESH_PARTICLE
     #include "VF_MeshParticle.hlsli"

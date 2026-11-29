@@ -2,6 +2,8 @@
 
 #include "Components/PrimitiveComponent.h"
 #include "LandscapeDataAccess.h"
+#include "LandscapeHeightmap.h"
+#include "LandscapeRender.h"
 #include "LandscapeComponent.generated.h"
 
 UCLASS()
@@ -12,6 +14,15 @@ class ULandscapeComponent : public UPrimitiveComponent
 public:
 	// 전체 원본에서 이 컴포넌트에 해당하는 영역을 복사한다.
 	bool Initialize(const FLandscapeHeightfieldData& Source, int32 InSectionBaseX, int32 InSectionBaseY, int32 InComponentSizeQuads);
+	void SetRenderResources(TSharedPtr<const FLandscapeSharedBuffers> InGrid,
+	                        TSharedPtr<const FLandscapeHeightmapResource> InHeightmap);
+	const TSharedPtr<const FLandscapeSharedBuffers>& GetSharedBuffers() const { return SharedBuffers; }
+	const TSharedPtr<const FLandscapeHeightmapResource>& GetHeightmapResource() const { return HeightmapResource; }
+	FPrimitiveSceneProxy* CreateSceneProxy() override;
+	FBox CalcLocalBounds() const override { return LocalBounds; }
+	int32 GetNumMaterials() const override { return 1; }
+	UMaterial* GetMaterial(int32 SlotIndex) const override;
+	void SetMaterial(int32 SlotIndex, UMaterial* InMaterial) override;
 
 	int32 GetSectionBaseX() const { return SectionBaseX; }
 	int32 GetSectionBaseY() const { return SectionBaseY; }
@@ -28,4 +39,8 @@ private:
 	int32 ComponentSizeQuads = 0;
 
 	FLandscapeHeightfieldData Heightfield;
+	FBox LocalBounds{FVector(0, 0, -1), FVector(0, 0, 1)};
+	TSharedPtr<const FLandscapeSharedBuffers> SharedBuffers;
+	TSharedPtr<const FLandscapeHeightmapResource> HeightmapResource;
+	UMaterial* LandscapeMaterial = nullptr;
 };

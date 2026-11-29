@@ -3,6 +3,7 @@
 
 #include "LandscapeComponent.h"
 #include "Components/SceneComponent.h"
+#include "Render/RenderDevice.h"
 
 bool ALandscapeProxy::Initialize(const FLandscapeHeightfieldData& InHeightfield, int32 InComponentSizeQuads)
 {
@@ -21,6 +22,16 @@ bool ALandscapeProxy::Initialize(const FLandscapeHeightfieldData& InHeightfield,
 	if (!GetRootComponent())
 	{
 		return false;
+	}
+
+	TSharedPtr<const FLandscapeSharedBuffers> Grid;
+	TSharedPtr<const FLandscapeHeightmapResource> Heightmap;
+	if (FRenderDevice* Device = FRenderDevice::Get())
+	{
+		Grid = Device->GetLandscapeSharedBufferCache().GetOrCreate({InComponentSizeQuads, 1});
+		Heightmap = FLandscapeHeightmapResource::Create(Device->GetDevice(), InHeightfield);
+		if (!Grid || !Heightmap)
+			return false;
 	}
 
 	const int32 NumQuadsX = InHeightfield.SizeX - 1;
@@ -84,6 +95,7 @@ bool ALandscapeProxy::Initialize(const FLandscapeHeightfieldData& InHeightfield,
 				CleanupNewComponents();
 				return false;
 			}
+			Component->SetRenderResources(Grid, Heightmap);
 		}
 	}
 

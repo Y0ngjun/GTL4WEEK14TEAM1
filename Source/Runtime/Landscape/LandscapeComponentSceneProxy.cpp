@@ -1,0 +1,39 @@
+#include "EnginePCH.h"
+#include "Render/Buffer.h"
+#include "LandscapeComponentSceneProxy.h"
+#include "LandscapeComponent.h"
+#include "Render/RenderPacket.h"
+
+FLandscapeComponentSceneProxy::FLandscapeComponentSceneProxy(ULandscapeComponent* Component)
+    : FPrimitiveSceneProxy(Component)
+{
+}
+
+void FLandscapeComponentSceneProxy::UpdateRenderState()
+{
+	UpdateCommonFlags();
+	RenderState.reset();
+	bReady = false;
+	auto* Component = static_cast<ULandscapeComponent*>(GetComponent());
+	UMaterial* Material = Component->GetMaterial(0);
+	if (!Material || !VertexFactory.Init(Component->GetSharedBuffers(), Component->GetHeightmapResource(),
+	                                     Component->GetSectionBaseX(), Component->GetSectionBaseY()))
+		return;
+	auto State = MakeShared<FMeshRenderState>();
+	State->Sections.Add({Material, 0, Component->GetSharedBuffers()->GetIndexBuffer()->GetIndexCount()});
+	RenderState = std::move(State);
+	bReady = true;
+}
+
+void FLandscapeComponentSceneProxy::GetDynamicMeshElements(FRenderQueue& Queue, const FViewContext& View)
+{
+	if (!bReady || !RenderState)
+		return;
+	FRenderPacket& Packet = Queue.AddDefaulted_GetRef();
+	Packet.Proxy = this;
+	Packet.VertexFactory = &VertexFactory;
+	Packet.Material = GetSection(0).Material;
+	Packet.IndexCount = GetSection(0).IndexCount;
+	const FVector Delta = GetBounds().Center - View.CameraPosition;
+	Packet.CameraToParticleDistance = Delta.Dot(Delta);
+}

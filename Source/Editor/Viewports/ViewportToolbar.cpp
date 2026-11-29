@@ -108,7 +108,7 @@ namespace
 		}
 	}
 
-	ALandscape* CreateFlatLandscapeForCheck(UWorld* World)
+	ALandscape* CreateFlatLandscapeForCheck(UWorld* World, bool bSlope = false)
 	{
 		if (!World)
 		{
@@ -127,10 +127,9 @@ namespace
 		Heightfield.SizeY = Size;
 		Heightfield.Heights.SetNum(Size * Size);
 
-		for (uint16& Height : Heightfield.Heights)
-		{
-			Height = 32768;
-		}
+		for (int32 Y = 0; Y < Size; ++Y)
+			for (int32 X = 0; X < Size; ++X)
+				Heightfield.Heights[Y * Size + X] = uint16(32768 + (bSlope ? X * 32 : 0));
 
 		// 월드를 통해 실제 지형 액터를 생성한다.
 		ALandscape* Landscape = World->SpawnActor<ALandscape>();
@@ -163,7 +162,8 @@ namespace
 
 		KRS_LOG(Info, "Landscape test: {} x {} vertices, {} components", Size, Size, Landscape->GetLandscapeComponents().Num());
 
-		CheckFlatLandscape(Landscape);
+		if (!bSlope)
+			CheckFlatLandscape(Landscape);
 		return Landscape;
 	}
 }
@@ -694,6 +694,11 @@ void FViewportsPanel::DrawSpawnMenu(FEditorViewportClient& Client)
 		{
 			OnActorSpawned(Landscape);
 		}
+	}
+	if (ImGui::MenuItem("Sloped Landscape Test"))
+	{
+		if (ALandscape* Landscape = CreateFlatLandscapeForCheck(World, true); Landscape && OnActorSpawned)
+			OnActorSpawned(Landscape);
 	}
 
 	ImGui::EndDisabled();
