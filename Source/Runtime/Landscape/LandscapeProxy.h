@@ -1,0 +1,35 @@
+#pragma once
+#include "GameFramework/Actor.h"
+#include "LandscapeDataAccess.h"
+#include "LandscapeProxy.generated.h"
+
+class ULandscapeComponent;
+
+// 언리얼은 APartitionActor를 상속받지만 현재 프로젝트에서는 AActor 상속(∵ 월드 분할 시스템 X)
+// 언리얼처럼 추상 클래스
+UCLASS()
+class ALandscapeProxy : public AActor
+{
+	GENERATED_BODY()
+
+	// 컴포넌트가 초기화 과정에서 LandscapeComponents에 접근
+	friend class ULandscapeComponent;
+
+public:
+	ALandscapeProxy() = default;
+	virtual ~ALandscapeProxy() = 0;
+
+
+	bool Initialize(const FLandscapeHeightfieldData& InHeightfield, int32 InComponentSizeQuads);
+	const FLandscapeHeightfieldData& GetHeightfieldData() const { return Heightfield; }
+	const TArray<ULandscapeComponent*>& GetLandscapeComponents() const { return LandscapeComponents; }
+	int32 GetComponentSizeQuads() const { return ComponentSizeQuads; }
+
+
+	protected:
+	FLandscapeHeightfieldData Heightfield;
+	// 언리얼도 LandscapeComponents를 ALandscapeProxy에 선언
+	TArray<ULandscapeComponent*> LandscapeComponents;
+	int32 ComponentSizeQuads = 0;
+};
+inline ALandscapeProxy::~ALandscapeProxy() = default;

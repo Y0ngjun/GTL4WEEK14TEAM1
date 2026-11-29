@@ -27,6 +27,148 @@
 #include <cmath>
 #include <cstdio>
 
+#include "Landscape/Landscape.h"
+#include "Landscape/LandscapeComponent.h"
+#include "Components/SceneComponent.h"
+#include "Core/EngineLog.h"
+#include <cassert>
+
+// 테스트 용(삭제 예정)
+namespace
+{
+	void CheckFlatLandscape(ALandscape* Landscape)
+	{
+		assert(Landscape);
+
+		const auto& Components = Landscape->GetLandscapeComponents();
+
+		assert(Components.Num() == 4);
+
+		// Release에서도 개수가 다르면 아래 배열 접근을 진행하지 않는다.
+		if (Components.Num() != 4)
+		{
+			return;
+		}
+
+		for (int32 Index = 0; Index < 4; ++Index)
+		{
+			const ULandscapeComponent* Component = Components[Index];
+			assert(Component);
+
+			const int32 ExpectedX = (Index % 2) * 63;
+			const int32 ExpectedY = (Index / 2) * 63;
+
+			const auto& Data = Component->GetHeightfieldData();
+			const FVector Location = Component->GetRelativeLocation();
+
+			assert(Component->GetOwner() == Landscape);
+			assert(Component->GetAttachParent() == Landscape->GetRootComponent());
+			assert(Component->IsRegistered());
+
+			assert(Component->GetComponentSizeQuads() == 63);
+			assert(Component->GetSectionBaseX() == ExpectedX);
+			assert(Component->GetSectionBaseY() == ExpectedY);
+
+			assert(Data.SizeX == 64);
+			assert(Data.SizeY == 64);
+			assert(Data.Heights.Num() == 64 * 64);
+
+			assert(Location.X == float(ExpectedX));
+			assert(Location.Y == float(ExpectedY));
+			assert(Location.Z == 0.0f);
+
+			for (uint16 Height : Data.Heights)
+			{
+				assert(Height == 32768);
+			}
+
+			KRS_LOG(
+			    Info,
+			    "Landscape component {}: base=({}, {}), size={}x{}",
+			    Index,
+			    ExpectedX,
+			    ExpectedY,
+			    Data.SizeX,
+			    Data.SizeY);
+		}
+
+		// 네 청크 사이의 모든 공유 경계를 확인한다.
+		for (int32 I = 0; I <= 63; ++I)
+		{
+			const auto& A = Components[0]->GetHeightfieldData();
+			const auto& B = Components[1]->GetHeightfieldData();
+			const auto& C = Components[2]->GetHeightfieldData();
+			const auto& D = Components[3]->GetHeightfieldData();
+
+			assert(A.GetRawHeight(63, I) == B.GetRawHeight(0, I));
+			assert(C.GetRawHeight(63, I) == D.GetRawHeight(0, I));
+
+			assert(A.GetRawHeight(I, 63) == C.GetRawHeight(I, 0));
+			assert(B.GetRawHeight(I, 63) == D.GetRawHeight(I, 0));
+		}
+	}
+
+	ALandscape* CreateFlatLandscapeForCheck(UWorld* World)
+	{
+		if (!World)
+		{
+			return nullptr;
+		}
+
+		constexpr int32 ComponentSizeQuads = 63;
+		constexpr int32 ComponentCountPerAxis = 2;
+
+		// 정점 수
+		constexpr int32 Size = ComponentSizeQuads * ComponentCountPerAxis + 1;
+
+		// 전체 지형의 원본 높이 데이터를 만든다.
+		FLandscapeHeightfieldData Heightfield;
+		Heightfield.SizeX = Size;
+		Heightfield.SizeY = Size;
+		Heightfield.Heights.SetNum(Size * Size);
+
+		for (uint16& Height : Heightfield.Heights)
+		{
+			Height = 32768;
+		}
+
+		// 월드를 통해 실제 지형 액터를 생성한다.
+		ALandscape* Landscape = World->SpawnActor<ALandscape>();
+
+		if (!Landscape)
+		{
+			return nullptr;
+		}
+
+		USceneComponent* Root = Landscape->GetRootComponent();
+
+		if (!Root)
+		{
+			Landscape->Destroy();
+			return nullptr;
+		}
+
+		// 3. 이번 확인에서는 원점, 정점 간격 100cm를 사용한다.
+		Root->SetMobility(EComponentMobility::Static);
+		Root->SetRelativeLocation(FVector(0.0f, 0.0f, 0.0f));
+		Root->SetRelativeScale3D(FVector(100.0f, 100.0f, 100.0f));
+
+		// 4. 기존 Proxy 구현으로 청크들을 생성한다.
+		if (!Landscape->Initialize(Heightfield, ComponentSizeQuads))
+		{
+			KRS_LOG(Error, "Landscape test: initialization failed");
+			Landscape->Destroy();
+			return nullptr;
+		}
+
+		KRS_LOG(Info, "Landscape test: {} x {} vertices, {} components", Size, Size, Landscape->GetLandscapeComponents().Num());
+
+		CheckFlatLandscape(Landscape);
+		return Landscape;
+	}
+}
+
+
 namespace
 {
 	// ELevelViewportType 순서와 같다.
@@ -541,6 +683,19 @@ void FViewportsPanel::DrawSpawnMenu(FEditorViewportClient& Client)
 	Spawn("Particle System", AParticleSystemActor::StaticClass());
 	ImGui::SeparatorText("Car");
 	Spawn("Wheeled Vehicle", AWheeledVehicle::StaticClass());
+
+	ImGui::SeparatorText("Landscape");
+
+	if (ImGui::MenuItem("Flat Landscape Test"))
+	{
+		ALandscape* Landscape = CreateFlatLandscapeForCheck(World);
+
+		if (Landscape && OnActorSpawned)
+		{
+			OnActorSpawned(Landscape);
+		}
+	}
+
 	ImGui::EndDisabled();
 	if (World)
 		ImGui::TextDisabled("%d actors", World->GetActorNum());
@@ -701,3 +856,4 @@ void FViewportsPanel::DrawGridMenu()
 	if (ImGui::DragInt("Grid size (10 cm)", &Spacing, 1.0f, 1, 100000, "%d"))
 		Spacing = FMath::Clamp(Spacing, 1, 100000);
 }
+

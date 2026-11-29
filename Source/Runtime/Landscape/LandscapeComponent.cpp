@@ -1,8 +1,32 @@
 #include "EnginePCH.h"
 #include "LandscapeComponent.h"
 
+#include "LandscapeProxy.h"
+#include "Components/SceneComponent.h"
+#include "UObject/Casts.h"
+
 bool ULandscapeComponent::Initialize(const FLandscapeHeightfieldData& Source, int32 InSectionBaseX, int32 InSectionBaseY, int32 InComponentSizeQuads)
 {
+	ALandscapeProxy* LandscapeProxy = Cast<ALandscapeProxy>(GetOwner());
+
+	if (!LandscapeProxy)
+	{
+		return false;
+	}
+
+	USceneComponent* LandscapeRoot = LandscapeProxy->GetRootComponent();
+
+	if (!LandscapeRoot)
+	{
+		return false;
+	}
+
+	// 같은 컴포넌트의 중복 초기화를 막는다.
+	if (LandscapeProxy->LandscapeComponents.Contains(this))
+	{
+		return false;
+	}
+
 	if (!Source.IsValid() || InSectionBaseX < 0 || InSectionBaseY < 0 || InComponentSizeQuads < 1)
 	{
 		return false;
@@ -35,8 +59,12 @@ bool ULandscapeComponent::Initialize(const FLandscapeHeightfieldData& Source, in
 		}
 	}
 
+	SetupAttachment(LandscapeRoot, EAttachmentRule::KeepRelative);
+
 	// 샘플 간격과 높이 배율은 부모 루트의 스케일을 상속한다.
 	SetRelativeLocation(FVector(float(SectionBaseX), float(SectionBaseY), 0.0f));
+
+	LandscapeProxy->LandscapeComponents.Add(this);
 
 	return true;
 }
