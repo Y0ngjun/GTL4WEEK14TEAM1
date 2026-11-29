@@ -18,6 +18,7 @@ class FConstantBuffer;
 class FStructuredBuffer;
 class FTexture2D;
 class FTexture2DArray;
+class FLandscapeSharedBufferCache;
 struct FPipelineState;
 
 // Device, DeviceContext
@@ -38,6 +39,8 @@ public:
 
 	TUniquePtr<FVertexBuffer> CreateStaticVertexBuffer(const void* InVertices, uint32 InSize, uint32 Stride);
 	TUniquePtr<FIndexBuffer> CreateStaticIndexBuffer(const uint32* InIndices, uint32 MaxIndexCount);
+	// 같은 디바이스의 지형들이 격자 리소스를 공유한다. 렌더 리소스 생성 스레드에서 사용.
+	FLandscapeSharedBufferCache& GetLandscapeSharedBufferCache();
 
 	TUniquePtr<FVertexBuffer> CreateDynamicVertexBuffer(uint32 MaxSize, uint32 Stride);
 	TUniquePtr<FIndexBuffer> CreateDynamicIndexBuffer(uint32 MaxIndexCount);
@@ -83,4 +86,5 @@ private:
 	ComPtr<ID3D11SamplerState> SamplerStates[(uint8)ESamplerState::Count];
 
 	inline static FRenderDevice* Instance = nullptr;
+	TUniquePtr<FLandscapeSharedBufferCache> LandscapeSharedBufferCache;
 };
