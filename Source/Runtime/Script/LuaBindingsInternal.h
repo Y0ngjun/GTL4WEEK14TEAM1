@@ -12,6 +12,8 @@ namespace LuaBindingsDetail
 {
 	AActor* OwnerFromEnv(sol::this_environment& ThisEnv);
 	UWorld* WorldFromEnv(sol::this_environment& ThisEnv, const char* FuncName);
+	UWorld* WorldForSpawn(sol::this_environment& ThisEnv, const char* FuncName);
+
 	void AddPendingDestroy(const FLuaActorRef& Ref);
 	void TrackClickBinding(AActor* Owner, const FLuaWidgetRef& Button);
 	void ReleaseAnimGraphBindings(AActor* Owner);

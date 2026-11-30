@@ -17,11 +17,15 @@ FString UGameplayStatics::ResolveLevelPath(const FString& LevelName)
 	return FPaths::ToUtf8(FPaths::ProjectScenesDir() / (LevelName + (bHasExt ? "" : Ext)));
 }
 
-void UGameplayStatics::OpenLevel(UWorld* World, const FString& LevelName)
+void UGameplayStatics::OpenLevel(UWorld* World, const FString& LevelName, FName PlayerStartTag)
 {
 	if (!GEngine || !World || LevelName.empty())
 		return;
-	GEngine->SetClientTravel(World, ResolveLevelPath(LevelName));
+
+	FURL URL;
+	URL.Map = ResolveLevelPath(LevelName);
+	URL.Portal = PlayerStartTag;
+	GEngine->SetClientTravel(World, URL);
 }
 
 UGameInstance* UGameplayStatics::GetGameInstance(const UWorld* World)

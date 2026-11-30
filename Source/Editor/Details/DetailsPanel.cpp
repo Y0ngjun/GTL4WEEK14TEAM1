@@ -1917,6 +1917,66 @@ namespace
 		return Drawers;
 	}
 
+	// TSubclassOf 콤보박스. 여러 객체를 선택했으면 모두 같은 값으로 바꾼다.
+	bool DrawClassPicker(const char* Label, const FClassProperty& Property, const TArray<void*>& ValuePtrs)
+	{
+		if (!Property.MetaClass || ValuePtrs.IsEmpty())
+		{
+			ImGui::TextDisabled("(No class info)");
+			return false;
+		}
+
+		UClass* Current = FClassProperty::GetPropertyValue(ValuePtrs[0]);
+		bool bMixed = false;
+		for (void* Ptr : ValuePtrs)
+		{
+			if (FClassProperty::GetPropertyValue(Ptr) != Current)
+			{
+				bMixed = true;
+				break;
+			}
+		}
+
+		bool bChanged = false;
+		auto SetAll = [&](UClass* NewClass)
+		{
+			for (void* Ptr : ValuePtrs)
+				FClassProperty::GetPropertyValue(Ptr) = NewClass;
+			bChanged = true;
+		};
+
+		const FString Preview = bMixed ? "Multiple Values" : (Current ? Current->Name : "None");
+		if (ImGui::BeginCombo(Label, Preview.c_str()))
+		{
+			const bool bNoneSelected = !bMixed && !Current;
+			if (ImGui::Selectable("None", bNoneSelected) && !bNoneSelected)
+				SetAll(nullptr);
+
+			// GetDerivedClasses는 부모 클래스를 포함하지 않으므로 직접 넣는다.
+			TArray<UClass*> Classes;
+			Classes.Add(Property.MetaClass);
+			GetDerivedClasses(Property.MetaClass, Classes);
+			std::sort(Classes.begin(), Classes.end(),
+			          [](const UClass* A, const UClass* B)
+			          { return A->Name < B->Name; });
+
+			for (UClass* Class : Classes)
+			{
+				// 추상 클래스는 생성자가 없으므로 고를 수 없게 한다.
+				if (!Class->Constructor)
+					continue;
+
+				const bool bSelected = !bMixed && Class == Current;
+				if (ImGui::Selectable(Class->Name.c_str(), bSelected) && !bSelected)
+					SetAll(Class);
+				if (bSelected)
+					ImGui::SetItemDefaultFocus();
+			}
+			ImGui::EndCombo();
+		}
+		return bChanged;
+	}
+
 	// 프로퍼티 타입에 맞는 위젯 하나를 그린다. 값이 바뀌면 true
 	// UE도 FProperty는 위젯을 모르고, 에디터(PropertyEditor 모듈)가 CastField로 타입을 보고 위젯을 고른다.
 	bool DrawPropertyValue(UObject* Object, const FProperty& Property, void* ValuePtr, const char* Label, ImFont* CustomFont, const FPropertyMeta* MetaOverride = nullptr)
@@ -2092,6 +2152,12 @@ namespace
 			bChanged |= DrawVector3Controller("Scale", Value.Scale.V, 1.0f, 55.0f);
 			ImGui::PopID();
 			return bChanged;
+		}
+		if (const FClassProperty* ClassProperty = CastField<FClassProperty>(&Property))
+		{
+			TArray<void*> ValuePtrs;
+			ValuePtrs.Add(ValuePtr);
+			return DrawClassPicker(Label, *ClassProperty, ValuePtrs);
 		}
 		if (const FObjectProperty* ObjectProperty = CastField<FObjectProperty>(&Property))
 		{
@@ -3135,6 +3201,9 @@ namespace
 			ImGui::PopID();
 			return bChanged;
 		}
+
+		if (const FClassProperty* ClassProp = CastField<FClassProperty>(&Property))
+			return DrawClassPicker(Label, *ClassProp, ValuePtrs);
 
 		if (const FObjectProperty* ObjectProp = CastField<FObjectProperty>(&Property))
 		{

@@ -2,6 +2,7 @@
 
 #include "Engine/ViewportClient.h"
 #include "Math/Vector.h"
+#include "Math/Vector2.h"
 #include "Math/Rotator.h"
 #include "Math/Matrix.h"
 #include "Render/SceneView.h"
@@ -29,6 +30,16 @@ struct FSceneOverlayCallbacks;
 // 이 엔진은 뷰포트 클라이언트가 하나를 직접 갖는다.
 using FDebugDrawDelegate = std::function<void(const FSceneView&, FSceneOverlayCallbacks&)>;
 
+// 게임 뷰포트의 마우스 캡처 정책
+enum class EMouseCaptureMode : uint8
+{
+	NoCapture,										// 캡처하지 않음
+	CapturePermanently,								// 캡처 유지
+	CapturePermanently_IncludingInitialMouseDown,	// 캡처 유지 / 최초 클릭 플레이어에게 전달
+	CaptureDuringMouseDown,							// 마우스 키다운 동안 캡처
+	CaptureDuringRightMouseDown						// 우클릭 키다운 동안 캡처
+};
+
 // 게임 뷰포트 클라이언트 클래스
 class FGameViewportClient : public FViewportClient
 {
@@ -44,6 +55,11 @@ public:
 	virtual void MouseMove(FViewport* Viewport, int32 X, int32 Y) override;
 	virtual bool InputKey(FViewport* Viewport, int32 Key, bool bDown) override;
 	virtual bool InputAxis(FViewport* Viewport, int32 ControllerId, EGameInputAxis AxisKey, float Delta, float DeltaTime) override;
+
+	bool SetMouseCaptureMode(EMouseCaptureMode InMode);
+	// 현재 뷰포트 캡처 정책 조회
+	EMouseCaptureMode GetMouseCaptureMode() const{ return MouseCaptureMode; }
+	void ApplyMouseCursorVisibility(bool bVisible);
 
 	// 게임 카메라 시점 계산
 	FSceneView CalcSceneView(const FRect& InViewRect);
@@ -100,8 +116,7 @@ public:
 
 	static constexpr float UIDesignHeight = 1080.0f;
 
-	bool ScreenToWorldRay(
-	    float X, float Y, FRay* OutRay);
+	bool ScreenToWorldRay(float X, float Y, FRay* OutRay);
 
 protected:
 	virtual bool HandleUIKey(int32 Key, bool bDown);
@@ -111,6 +126,9 @@ protected:
 private:
 	UCameraComponent* FindPlayerCamera() const;
 	UWidget* HitTestUI(float X, float Y) const;
+
+	// 직전 MouseMove의 타깃 픽셀을 표시 뷰포트 내부 좌표로 환산
+	bool TryGetViewportMousePosition(FVector2& OutPosition) const;
 
 	TArray<UUserWidget*> ViewportWidgets; // ZOrder 오름차순
 	UWidget* HoveredWidget = nullptr;
@@ -122,6 +140,13 @@ private:
 	UGameInstance* GameInstance = nullptr;
 	UEngine* Engine = nullptr;
 	UCameraComponent* CameraComponent = nullptr;
+
+	EMouseCaptureMode MouseCaptureMode = EMouseCaptureMode::NoCapture;
+	bool bMouseCursorHidden = false;
+
+	// 마지막 성공 렌더의 행렬, 카메라 위치, 투영 모드
+	// 폭과 높이가 0이면 역투영에 사용할 뷰가 없는 상태
+	FViewContext LastRenderedView{};
 
 	// 렌더 타깃 버퍼
 	FRect Rect{};

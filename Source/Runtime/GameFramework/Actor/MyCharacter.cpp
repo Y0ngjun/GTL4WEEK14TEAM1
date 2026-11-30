@@ -43,9 +43,13 @@ void AMyCharacter::BeginPlay()
 
 	if (SkeletalMeshComponent->GetAnimBlueprintPath().empty() && !Cast<UAnimGraphInstance>(SkeletalMeshComponent->GetAnimInstance()))
 	{
-		UMyAnimInstance* Instance = NewObject<UMyAnimInstance>(SkeletalMeshComponent);
-		SkeletalMeshComponent->SetAnimInstance(Instance);
+		SkeletalMeshComponent->SetAnimInstance(CreateDefaultAnimInstance());
 	}
+}
+
+UAnimInstance* AMyCharacter::CreateDefaultAnimInstance()
+{
+	return NewObject<UMyAnimInstance>(SkeletalMeshComponent);
 }
 
 void AMyCharacter::Attack()

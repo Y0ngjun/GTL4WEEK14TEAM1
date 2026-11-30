@@ -211,7 +211,7 @@ namespace LuaBindingsDetail
 		Lua.set_function("SpawnMesh", [](sol::this_environment Env, const std::string& Mesh, const FVector& Location, sol::optional<FRotator> Rotation,
 		                                 sol::optional<FVector> Scale, sol::optional<std::string> Name)
 		                 {
-			UWorld* World = WorldFromEnv(Env, "SpawnMesh");
+			UWorld* World = WorldForSpawn(Env, "SpawnMesh");
 			UStaticMesh* Asset = UAssetManager::GetAssetByPath<UStaticMesh>(Mesh);
 			if (!Asset)
 				throw sol::error("SpawnMesh: unknown static mesh " + Mesh);
@@ -222,7 +222,7 @@ namespace LuaBindingsDetail
 
 		Lua.set_function("SpawnSkeletalMesh", [](sol::this_environment Env, const std::string& Mesh, const FVector& Location, sol::optional<FRotator> Rotation)
 		                 {
-			UWorld* World = WorldFromEnv(Env, "SpawnSkeletalMesh");
+			UWorld* World = WorldForSpawn(Env, "SpawnSkeletalMesh");
 			USkeletalMesh* Asset = UAssetManager::GetAssetByPath<USkeletalMesh>(Mesh);
 			if (!Asset)
 				throw sol::error("SpawnSkeletalMesh: unknown skeletal mesh " + Mesh);
@@ -233,7 +233,7 @@ namespace LuaBindingsDetail
 
 		Lua.set_function("SpawnText", [](sol::this_environment Env, const std::string& Text, const FVector& Location, sol::optional<float> Size)
 		                 {
-			UWorld* World = WorldFromEnv(Env, "SpawnText");
+			UWorld* World = WorldForSpawn(Env, "SpawnText");
 			const FTransform Transform = MakeTransform(Location, sol::nullopt, sol::nullopt);
 			auto* Actor = World->SpawnActor<ATextRenderActor>(NAME_None, &Transform);
 			Actor->GetTextRenderComponent()->SetText(Text);
@@ -244,7 +244,7 @@ namespace LuaBindingsDetail
 		// 충돌 없는 Overlap 트리거 상자. Extent는 반 크기(cm).
 		Lua.set_function("SpawnBoxTrigger", [](sol::this_environment Env, const FVector& Location, const FVector& Extent)
 		                 {
-			UWorld* World = WorldFromEnv(Env, "SpawnBoxTrigger");
+			UWorld* World = WorldForSpawn(Env, "SpawnBoxTrigger");
 			const FTransform Transform = MakeTransform(Location, sol::nullopt, sol::nullopt);
 			auto* Actor = World->SpawnActor<AActor>(NAME_None, &Transform);
 			auto* Box = Cast<UBoxComponent>(Actor->AddComponent(UBoxComponent::StaticClass(), NAME_None));
@@ -258,7 +258,7 @@ namespace LuaBindingsDetail
 		Lua.set_function("SpawnConstraint", [](sol::this_environment Env, const FLuaActorRef& Child, sol::optional<FLuaActorRef> Parent,
 		                                       const FVector& Location, sol::optional<FRotator> Rotation, sol::optional<sol::table> Options)
 		                 {
-			UWorld* World = WorldFromEnv(Env, "SpawnConstraint");
+			UWorld* World = WorldForSpawn(Env, "SpawnConstraint");
 			const FRotator JointRotation = Rotation.value_or(FRotator(0, 0, 0));
 			const FTransform Transform(JointRotation, Location, FVector(1, 1, 1));
 			auto* Actor = World->SpawnActor<AActor>(NAME_None, &Transform);

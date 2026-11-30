@@ -2,11 +2,15 @@
 
 #include "GameFramework/Actor.h"
 #include "Input/InputSystem.h"
+#include "Core/Misc/Optional.h"
+#include "Components/PathFollowingComponent.h"
+#include "Navigation/NavigationTypes.h"
 #include "PlayerController.generated.h"
 
 class APawn;
 class APlayerCameraManager;
 class UCurveFloat;
+struct FVector2;
 
 UCLASS()
 class APlayerController : public AActor
@@ -19,7 +23,13 @@ public:
 	void Possess(APawn* InPawn);
 	void UnPossess();
 	APawn* GetPawn() const { return PossessedPawn; }
-	virtual void InputKey(int32 Key, bool bDown);
+	FNavigationPathResult MoveToLocation(const FVector& Goal, float AcceptanceRadius = 12.0f);
+	bool RequestFollowPath(const TArray<FVector>& WorldPath, float AcceptanceRadius);
+	void StopFollowingPath();
+	bool IsFollowingPath() const { return PathFollowingComponent->IsFollowing(); }
+	ENavigationPathFollowStatus GetPathFollowStatus() const { return PathFollowingComponent->GetStatus(); }
+	// UI를 통과한 클릭 눌림은 뷰포트 내부 좌표를 함께 전달
+	virtual void InputKey(int32 Key, bool bDown, const FVector2* ViewportPosition = nullptr);
 	bool IsKeyDown(int32 Key) const { return Key >= 0 && Key < 256 && bKeyDown[Key]; }
 	virtual void InputAxis(EGameInputAxis Axis, float Delta);
 	void ClearInputState();
@@ -37,10 +47,25 @@ public:
 	void UpdateCameraManager(float DeltaTime);
 	APlayerCameraManager* GetCameraManager() const { return PlayerCameraManager; }
 
+	// 새 입력 프레임과 포커스 상실 때 파생 컨트롤러의 일회성 입력 정리
+	virtual void ResetFrameInput(){}
+
+	// 게임이 마우스를 사용하는 동안의 커서 표시 요청
+	void SetShowMouseCursor(bool bVisible){ ShowMouseCursorOverride.Emplace(bVisible); }
+
+	// 명시적인 요청이 없는 씬에서는 실행 환경의 기본 표시값 사용
+	bool ShouldShowMouseCursor(bool bDefaultVisible) const{ return ShowMouseCursorOverride.Get(bDefaultVisible); }
+
+	// 마우스 회전 입력에 대한 차단 요청을 추가하거나 해제
+	void SetIgnoreLookInput(bool bIgnore);
+
 private:
 	APlayerCameraManager* PlayerCameraManager = nullptr;
 	APawn* PossessedPawn = nullptr;
+	UPathFollowingComponent* PathFollowingComponent = nullptr;
 	bool bKeyDown[256]{};
+	TOptional<bool> ShowMouseCursorOverride;
+	int32 IgnoreLookInput = 0;
 protected:
 	float MouseAxisX = 0.0f;
 	float MouseAxisY = 0.0f;

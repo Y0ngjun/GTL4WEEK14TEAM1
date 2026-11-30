@@ -9,6 +9,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/MyPlayerController.h"
 #include "Camera/CameraShakeBase.h"
 
 namespace
@@ -137,6 +138,79 @@ namespace LuaBindingsDetail
 			                     static_cast<float>(ViewportRect.Width),
 			                     static_cast<float>(ViewportRect.Height));
 		                 });
+		Lua.set_function("SetShowMouseCursor",
+						[](sol::this_environment Env, bool bShow)
+		                {
+							// 스크립트가 실행 중인 월드의 커서 표시 설정
+							if (APlayerController* PC = WorldFromEnv(Env, "SetShowMouseCursor")->GetPlayerController())
+							{
+								PC->SetShowMouseCursor(bShow);
+							}
+						});
+
+		Lua.set_function("SetIgnoreLookInput",
+						[](sol::this_environment Env, bool bIgnore)
+		                {
+							// 커서 이동과 카메라 회전을 분리하는 보기 입력 설정
+							if (APlayerController* PC = WorldFromEnv(Env, "SetIgnoreLookInput")->GetPlayerController())
+							{
+								PC->SetIgnoreLookInput(bIgnore);
+							}
+						});
+
+		Lua.set_function("SetMouseCaptureMode",
+						[](sol::this_environment Env, const std::string& Mode)
+		                {
+							// 현재 월드에 연결된 뷰포트의 캡처 방식 선택
+							UWorld* World = WorldFromEnv(Env, "SetMouseCaptureMode");
+							FWorldContext* Context = GEngine ? GEngine->GetWorldContextFromWorld(World) : nullptr;
+							if (!Context || !Context->GameViewport)
+							{
+								return false;
+							}
+
+							if (Mode == "NoCapture")
+							{
+								return Context->GameViewport->SetMouseCaptureMode(EMouseCaptureMode::NoCapture);
+							}
+							if (Mode == "CapturePermanently")
+							{
+								return Context->GameViewport->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently);
+							}
+							return false;
+						});
+
+		Lua.set_function("SetWorldClickEnabled",
+						[](sol::this_environment Env, bool bEnabled)
+		                {
+							// 이 월드의 게임 컨트롤러에서 우클릭의 목적지 선택 여부 설정
+							UWorld* World = WorldFromEnv(Env, "SetWorldClickEnabled");
+							if (AMyPlayerController* PC = Cast<AMyPlayerController>(World->GetPlayerController()))
+							{
+								PC->SetWorldClickEnabled(bEnabled);
+								return true;
+							}
+							return false;
+						});
+
+		Lua.set_function("ConsumeCursorClick",
+						[](sol::this_environment Env) -> std::tuple<sol::optional<float>, sol::optional<float>>
+		                {
+							// 이번 프레임의 선택 좌표를 한 번만 꺼내서 Lua에 전달
+							UWorld* World = WorldFromEnv(Env, "ConsumeCursorClick");
+							AMyPlayerController* PC = Cast<AMyPlayerController>(World->GetPlayerController());
+							if (!PC)
+							{
+								return {};
+							}
+
+							const TOptional<FVector2> Click = PC->ConsumeCursorClick();
+							if (!Click)
+							{
+								return {};
+							}
+							return {sol::optional<float>(Click->X), sol::optional<float>(Click->Y)};
+						});
 
 		Lua.set_function("ScreenToWorldRay",
 		                 [](sol::this_environment Env, float X, float Y)

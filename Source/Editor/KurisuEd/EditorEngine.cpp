@@ -1,5 +1,6 @@
 #include "EnginePCH.h"
 #include "Editor/Landscape/LandscapeEditorPanel.h"
+#include "Navigation/NavigationSystem.h"
 #include "Editor/EditorUI/EditorStyle.h"
 
 #include "Editor/KurisuEd/EditorEngine.h"
@@ -54,6 +55,8 @@
 
 #include "Components/ShapeComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Runtime/Navigation/NavigationDebug.h"
+#include "GameFramework/WorldSettings.h"
 
 #include "Physics/Collision.h"
 
@@ -289,6 +292,9 @@ void UEditorEngine::InitEditor()
 	FWorldContext& InitialWorldContext = CreateNewWorldContext(EWorldType::Editor);
 	InitialWorldContext.SetCurrentWorld(UWorld::CreateWorld(EWorldType::Editor, true));
 	EditorWorld = InitialWorldContext.World();
+
+	if (EditorWorld)
+		EditorWorld->EnsureWorldSettings();
 }
 
 // 에디터 탭 관리자와 레벨 에디터 탭을 만들고 메뉴 동작과 출력 로그를 연결한다.
@@ -318,6 +324,9 @@ void UEditorEngine::InitLevelEditorTab()
 	                                  { Packager.Start("Release"); });
 	LevelEditorTab->SetIsPackagingQuery([this]()
 	                                    { return Packager.IsRunning(); });
+	LevelEditorTab->OnBuildNavigation.AddDynamic(this, &UEditorEngine::BuildNavigation);
+	LevelEditorTab->OnOpenNavigationSettings.AddDynamic(this, &UEditorEngine::OpenNavigationSettings);
+	LevelEditorTab->SetCanBuildNavigationQuery([this]() { return EditorSettings && EditorWorld && !IsPlaying(); });
 
 	OutputLogPanel = LevelEditorTab->AddPanel<FOutputLogPanel>();
 	OutputLogPanel->SetOpen(false);
@@ -1126,14 +1135,16 @@ void UEditorEngine::Tick(const float DeltaTime)
 
 	// 월드를 Tick한다. PIE 중이면 게임 입력을 먼저 넘긴다. 이어서 에셋 에디터 Tick, 피킹과 기즈모 조작을 처리한다.
 	// 게임 입력 처리
-	if (PlayWorld)
-	{
-		// 툴바의 Eject/Possess는 UI를 그리는 도중에 눌리므로 여기서 전환한다.
-		if (bTogglePIESIERequested)
-			ToggleBetweenPIEandSIE();
-		TickPIEInput(DeltaTime);
-	}
+	// 툴바의 Eject/Possess는 UI를 그리는 도중에 눌리므로 여기서 전환한다.
+	if (PlayWorld && bTogglePIESIERequested)
+		ToggleBetweenPIEandSIE();
 	bTogglePIESIERequested = false;
+
+	if ((!PlayWorld || bIsSimulatingInEditor) && MainWindow && ::GetForegroundWindow() == MainWindow->GetHandle() &&
+		EditorManager->GetFocusedTab() == LevelEditorTab && ViewportsPanel->IsFocused())
+		ProcessNavMeshShortcut();
+	if (PlayWorld)
+		TickPIEInput(DeltaTime);
 
 	{
 		SCOPE_CYCLE_COUNTER(STAT_WorldTick);
@@ -1281,6 +1292,7 @@ void UEditorEngine::Tick(const float DeltaTime)
 		ImGuiRenderer->Begin();
 
 		EditorManager->DrawEditorUI();
+		DrawNavigationSettings();
 		DrawUnsavedScenePrompt();
 		// NewFrame과 패널 배치 이후의 입력/좌표를 사용해야 클릭과 기즈모 피킹이 일치한다.
 		UpdateGizmoAndPicking();
@@ -1873,6 +1885,17 @@ void UEditorEngine::DeleteActors(const TArray<AActor*>& Actors)
 		return;
 
 	TArray<AActor*> ToDelete = Actors;
+
+	// WorldSettings는 빼고 나머지 액터만 삭제한다.
+	for (int32 i = ToDelete.Num() - 1; i >= 0; --i)
+	{
+		if (Cast<AWorldSettings>(ToDelete[i]))
+			ToDelete.RemoveAt(i);
+	}
+
+	if (ToDelete.IsEmpty())
+		return;
+
 	if (ToDelete.Num() == 1)
 	{
 		DeleteActor(ToDelete[0]);
@@ -1917,8 +1940,9 @@ void UEditorEngine::DeleteActors(const TArray<AActor*>& Actors)
 
 void UEditorEngine::DeleteActor(AActor* Actor)
 {
-	if (!Actor)
+	if (!Actor || Cast<AWorldSettings>(Actor))
 		return;
+
 	// 실행 중 삭제는 게임 로직이 들고 있는 참조를 깨뜨릴 수 있어 Pause 상태에서만 허용한다.
 	if (IsPlaying() && !bIsPaused && !IsSimulatingInEditor())
 		return;
@@ -2213,6 +2237,100 @@ void UEditorEngine::SaveCurrentScene()
 	}
 }
 
+void UEditorEngine::BuildNavigation()
+{
+	auto* Navigation = UNavigationSystemV1::GetCurrent(EditorWorld);
+	if (!Navigation || !EditorSettings || IsPlaying())
+		return;
+
+	const FNavAgentProperties& Agent = EditorSettings->GetSettings().NavigationAgent;
+	const FNavigationBuildResult Result = Navigation->Build(Agent);
+	if (Result.FailedAt)
+	{
+		KRS_LOG(Warning, "[NavMesh] Build Navigation 실패: {} (지형 {}, 정적 메시 {}, 삼각형 {})",
+			Result.FailedAt, Result.LandscapeCount, Result.MeshComponentCount, Result.TriangleCount);
+		return;
+	}
+	KRS_LOG(Info, "[NavMesh] Build Navigation 완료: 지형 {}, 정적 메시 {}, 입력 삼각형 {}, 다각형 {}",
+		Result.LandscapeCount, Result.MeshComponentCount, Result.TriangleCount, Result.PolygonCount);
+}
+
+void UEditorEngine::ProcessNavMeshShortcut()
+{
+	constexpr FInputChord Shortcut{EKeyCode::P};
+	if (!EditorSettings || ImGui::GetIO().WantTextInput ||
+		ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup) || !Shortcut.IsPressedThisFrame())
+		return;
+
+	auto& ShowFlags = EditorSettings->GetMutableSettings().ShowFlags;
+	ShowFlags.NavMesh = !ShowFlags.NavMesh;
+}
+
+void UEditorEngine::OpenNavigationSettings()
+{
+	if (!EditorSettings || IsPlaying())
+		return;
+	NavigationAgentDraft = EditorSettings->GetSettings().NavigationAgent;
+	bNavigationSettingsSaveFailed = false;
+	bNavigationSettingsRequested = true;
+}
+
+void UEditorEngine::DrawNavigationSettings()
+{
+	constexpr const char* PopupId = "Navigation Settings";
+	if (bNavigationSettingsRequested)
+	{
+		bNavigationSettingsRequested = false;
+		ImGui::OpenPopup(PopupId);
+	}
+
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	ImGui::SetNextWindowPos(Viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+	if (!ImGui::BeginPopupModal(PopupId, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+		return;
+
+	ImGui::PushItemWidth(180.0f);
+	ImGui::InputFloat("Agent Height (cm)", &NavigationAgentDraft.Height, 0.0f, 0.0f, "%.3f");
+	ImGui::InputFloat("Agent Radius (cm)", &NavigationAgentDraft.Radius, 0.0f, 0.0f, "%.3f");
+	ImGui::InputFloat("Max Step Height (cm)", &NavigationAgentDraft.MaxStepHeight, 0.0f, 0.0f, "%.3f");
+	ImGui::InputFloat("Max Slope (degrees)", &NavigationAgentDraft.MaxSlope, 0.0f, 0.0f, "%.3f");
+	ImGui::PopItemWidth();
+
+	if (ImGui::Button("Reset to Defaults"))
+	{
+		NavigationAgentDraft = {};
+		bNavigationSettingsSaveFailed = false;
+	}
+
+	const char* ValidationError = NavigationAgentDraft.GetValidationError();
+	if (ValidationError)
+		ImGui::TextColored(EditorColor::ToVec4(EditorColor::Warning), "%s", ValidationError);
+	else if (bNavigationSettingsSaveFailed)
+		ImGui::TextColored(EditorColor::ToVec4(EditorColor::Warning), "Could not save navigation settings.");
+	else
+		ImGui::TextDisabled("Run Build Navigation to apply saved settings.");
+
+	ImGui::Separator();
+	ImGui::BeginDisabled(ValidationError != nullptr || !EditorSettings || IsPlaying());
+	if (ImGui::Button("Save"))
+	{
+		FNavAgentProperties& SavedAgent = EditorSettings->GetMutableSettings().NavigationAgent;
+		const FNavAgentProperties PreviousAgent = SavedAgent;
+		SavedAgent = NavigationAgentDraft;
+		bNavigationSettingsSaveFailed = !EditorSettings->SaveSettings();
+		if (bNavigationSettingsSaveFailed)
+			SavedAgent = PreviousAgent;
+		else
+			ImGui::CloseCurrentPopup();
+	}
+	ImGui::EndDisabled();
+	ImGui::SameLine();
+	if (ImGui::Button("Cancel"))
+		ImGui::CloseCurrentPopup();
+
+	ImGui::EndPopup();
+}
+
 // 공통 파일 유틸리티로 새 경로에 씬을 저장한다.
 void UEditorEngine::SaveSceneAs()
 {
@@ -2286,10 +2404,19 @@ void UEditorEngine::DrawPIEDebug(UWorld* World, const FMatrix& ViewProjection)
 	FLineBatcher* LineBatcher = World->LineBatcher.get();
 
 	// root는 바닥 높이라 가려지기 쉬우므로 깊이 테스트 없이 따로 그린다 (항상 위에 보임)
-	if (Settings.ShowFlags.RootBone)
+	if (Settings.ShowFlags.RootBone || Settings.ShowFlags.NavMesh)
 	{
 		LineBatcher->BeginFrame();
-		DrawSkeletalRootDebug(World, LineBatcher);
+		if (Settings.ShowFlags.RootBone)
+		{
+			DrawSkeletalRootDebug(World, LineBatcher);
+		}
+
+		if (Settings.ShowFlags.NavMesh)
+		{
+			FNavigationDebug::DrawNavMesh(World, LineBatcher);
+		}
+
 		LineBatcher->SetDepthTest(false);
 		LineBatcher->OnRender(ViewProjection);
 		LineBatcher->SetDepthTest(true);

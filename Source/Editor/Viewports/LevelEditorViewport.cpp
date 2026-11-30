@@ -23,6 +23,7 @@
 #include "Engine/Level.h"
 #include "GameFramework/Actor.h"
 #include "Asset/AssetManager.h"
+#include "Runtime/Navigation/NavigationDebug.h"
 
 FLevelEditorViewportClient* GCurrentLevelEditingViewportClient = nullptr;
 
@@ -252,10 +253,17 @@ void FLevelEditorViewportClient::Draw(const FSceneView* View, FScenePassCallback
 			// 이 뷰포트가 보고 있는 월드의 것을 그린다. PIE와 SIE 중에는 PIE 월드다.
 			DrawCollisionShapes(GetWorld(), LineBatcher, SelectedActor);
 			DrawSpringArms(GetWorld(), LineBatcher, SelectedActor);
+
 			if (EngineShowFlags.ShowFlags.Particles)
 			{
 				DrawParticleSystems(GetWorld(), LineBatcher);
 				DrawParticleLODDistances(GetWorld(), LineBatcher, SelectedActor);
+			}
+
+			// 네비게이션 메시 디버그
+			if (EngineShowFlags.ShowFlags.NavMesh)
+			{
+				FNavigationDebug::DrawNavMesh(GetWorld(), LineBatcher);
 			}
 
 			LineBatcher->OnRender(SceneView.ViewProjectionMatrix);

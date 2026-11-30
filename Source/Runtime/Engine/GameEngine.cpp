@@ -7,6 +7,7 @@
 #include "Core/Stats/LightweightStats.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
+#include "GameFramework/PlayerController.h"
 #include "Input/InputSystem.h"
 #include "Input/GameKeyboardInput.h"
 #include "Render/RenderCommand.h"
@@ -133,12 +134,23 @@ bool UGameEngine::OpenStartupMap(const FString& MapPath)
 
 void UGameEngine::DispatchInput(FGameViewportClient& Viewport, float DeltaTime)
 {
+	// 이번 프레임의 입력을 받기 전에 지난 프레임의 미소비 클릭 정리
+	const UWorld* World = Viewport.GetWorld();
+	APlayerController* PC = World ? World->GetPlayerController() : nullptr;
+	if (PC)
+	{
+		PC->ResetFrameInput();
+	}
+
 	// 다른 창이 앞에 있으면 눌린 키를 모두 놓은 것으로 처리한다.
 	if (::GetForegroundWindow() != GetEngineLoop().GetMainWindow()->GetHandle())
 	{
 		Viewport.LostFocus();
 		return;
 	}
+
+	// 게임 창의 기본 커서 표시와 컨트롤러의 표시 요청 적용
+	Viewport.ApplyMouseCursorVisibility(PC ? PC->ShouldShowMouseCursor(true) : true);
 
 	DispatchGameKeyboardInput([&](int32 Key, bool bDown)
 	                          { Viewport.InputKey(nullptr, Key, bDown); });

@@ -71,14 +71,16 @@ void UStaticMeshComponent::SubmitToRenderQueue(FRenderQueue& RenderQueue, const 
 		return;
 
 	const FPrimitiveSceneProxy* Proxy = GetSceneProxy();
-	if (!StaticMesh || !Proxy)
+	if (!Proxy)
 		return;
+
 	const FMeshRenderState* State = Proxy->GetRenderState();
 	if (!State)
 		return;
-	for (int32 I = 0; I < State->Sections.Num(); ++I)
+
+	for (int32 i = 0; i < State->Sections.Num(); ++i)
 	{
-		const FCachedMeshSection& Section = State->Sections[I];
+		const FCachedMeshSection& Section = State->Sections[i];
 		FRenderPacket& Packet = RenderQueue.AddDefaulted_GetRef();
 		Packet.Proxy = Proxy;
 		Packet.Mesh = StaticMesh;

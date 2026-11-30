@@ -5,6 +5,7 @@
 
 class USpringArmComponent;
 class UCameraComponent;
+class UAnimInstance;
 struct FHitResult;
 
 UCLASS()
@@ -40,4 +41,7 @@ public:
 
 	USpringArmComponent* SpringArmComponent = nullptr;
 	UCameraComponent* CameraComponent = nullptr;
+
+protected:
+	virtual UAnimInstance* CreateDefaultAnimInstance();
 };

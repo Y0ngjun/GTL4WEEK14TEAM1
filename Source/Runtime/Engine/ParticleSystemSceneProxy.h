@@ -15,6 +15,8 @@ public:
 	bool HasDynamicMeshElements() const override { return true; }
 	void GetDynamicMeshElements(FRenderQueue& Queue, const FViewContext& View) override;
 
+	virtual EProxyType GetProxyType() const override { return EPT_Particle; }
+
 	// 컴포넌트가 틱 끝에 에미터 인스턴스를 시켜 채운다. 인덱스는 EmitterInstances와 같다
 	TArray<TUniquePtr<FDynamicEmitterDataBase>>& GetDynamicEmitterData() { return EmitterRenderData; }
 
