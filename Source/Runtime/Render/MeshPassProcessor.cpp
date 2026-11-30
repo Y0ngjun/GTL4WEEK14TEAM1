@@ -355,6 +355,9 @@ bool FMeshPassProcessor::Build(const FSceneView& View, const FRenderQueue& Queue
 		if (!ApplyVertexFactory(Batch))
 			continue;
 
+		if (Pass == EMeshPassType::Forward || Pass == EMeshPassType::WorldNormal)
+			Batch.LandscapeSplat = Packet.LandscapeSplat;
+
 		const uint32 IndexCount = Packet.IndexCount ? Packet.IndexCount : Batch.VertexFactory->GetIndexBuffer()->GetIndexCount();
 		const void* ObjectKey = Packet.Proxy ? static_cast<const void*>(Packet.Proxy) : static_cast<const void*>(&Packet);
 

@@ -4,6 +4,7 @@
 #include "LandscapeDataAccess.h"
 #include "LandscapeHeightmap.h"
 #include "LandscapeRender.h"
+#include "LandscapeSplat.h"
 #include "LandscapeComponent.generated.h"
 
 UCLASS()
@@ -31,6 +32,9 @@ public:
 	const TSharedPtr<const FLandscapeSharedBuffers>& GetSharedBuffers() const {	return SharedBuffers; }
 
 	const TSharedPtr<const FLandscapeHeightmapResource>& GetHeightmapResource() const {	return HeightmapResource; }
+
+	void SetSplatResources(TSharedPtr<const FLandscapeSplatResources> InSplat);
+	const TSharedPtr<const FLandscapeSplatResources>& GetSplatResources() const { return SplatResources; }
 
 	FPrimitiveSceneProxy* CreateSceneProxy() override;
 	FBox CalcLocalBounds() const override { return LocalBounds; }
@@ -63,6 +67,7 @@ private:
 	FBox LocalBounds{FVector(0, 0, -1), FVector(0, 0, 1)};
 	TSharedPtr<const FLandscapeSharedBuffers> SharedBuffers;
 	TSharedPtr<const FLandscapeHeightmapResource> HeightmapResource;
+	TSharedPtr<const FLandscapeSplatResources> SplatResources;
 	UMaterial* LandscapeMaterial = nullptr;
 	FString MaterialPath;
 

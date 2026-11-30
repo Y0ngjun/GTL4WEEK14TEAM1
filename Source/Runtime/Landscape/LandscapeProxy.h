@@ -2,9 +2,23 @@
 #include "GameFramework/Actor.h"
 #include "LandscapeDataAccess.h"
 #include "LandscapeRender.h"
+#include "Render/Texture2D.h"
 #include "LandscapeProxy.generated.h"
 
 class ULandscapeComponent;
+
+// SplatMap 채널 하나에 대응하는 텍스처. 어떤 재질이든 지정할 수 있다.
+USTRUCT()
+struct FLandscapeLayerTextures
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere)
+	UTexture2D* Diffuse = nullptr;
+
+	UPROPERTY(EditAnywhere)
+	UTexture2D* Normal = nullptr;
+};
 
 // 언리얼은 APartitionActor를 상속받지만 현재 프로젝트에서는 AActor 상속(∵ 월드 분할 시스템 X)
 // 언리얼처럼 추상 클래스
@@ -29,6 +43,7 @@ public:
 	using Super::Serialize;
 	void Serialize(FStructuredArchive::FRecord Record) override;
 	void RegisterAllComponents() override;
+	void PostEditChangeProperty(const FProperty& Property) override;
 	void SetLandscapeMaterial(UMaterial* Material);
 	const FLandscapeGridConfig& GetGridConfig() const { return GridConfig; }
 	static constexpr int64 MaxSamples = 4 * 1024 * 1024;
@@ -37,6 +52,32 @@ public:
 
 protected:
 	bool RestoreComponents();
+	void UpdateSplatResources();
+
+	UPROPERTY(EditAnywhere)
+	UTexture2D* SplatMap = nullptr;
+
+	UPROPERTY(EditAnywhere)
+	FLandscapeLayerTextures Layer0; // SplatMap R
+
+	UPROPERTY(EditAnywhere)
+	FLandscapeLayerTextures Layer1; // SplatMap G
+
+	UPROPERTY(EditAnywhere)
+	FLandscapeLayerTextures Layer2; // SplatMap B
+
+	UPROPERTY(EditAnywhere)
+	FLandscapeLayerTextures Layer3; // SplatMap A
+
+	UPROPERTY(EditAnywhere, meta = (ClampMin = "1"))
+	float TileSize = 500.0f; // 텍스처가 한 번 반복되는 월드 길이(cm)
+
+	UPROPERTY(EditAnywhere)
+	bool bFlipSplatV = false;
+
+	UPROPERTY(EditAnywhere)
+	bool bFlipNormalY = false;
+
 	FLandscapeGridConfig GridConfig;
 	FString MaterialPath;
 	bool bPendingResourceRestore = false;

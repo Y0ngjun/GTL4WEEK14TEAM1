@@ -2,6 +2,7 @@
 
 #include "Engine/PrimitiveSceneProxy.h"
 #include "LandscapeVertexFactory.h"
+#include "LandscapeSplat.h"
 
 class ULandscapeComponent;
 
@@ -15,6 +16,7 @@ public:
 
 private:
 	TArray<TUniquePtr<FLandscapeVertexFactory>> VertexFactories;
+	TSharedPtr<const FLandscapeSplatResources> SplatResources;
 	int32 ForcedLOD = -1;
 	bool bReady = false;
 };

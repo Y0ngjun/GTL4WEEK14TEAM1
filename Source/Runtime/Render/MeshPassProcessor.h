@@ -16,6 +16,7 @@ struct FSceneView;
 struct FSceneRenderData;
 class FScene;
 struct FLightRenderParameters;
+class FLandscapeSplatResources;
 
 // 한 패스에서 함께 바인딩할 GPU 상태. UObject 메시/재질 포인터는 보관하지 않는다.
 struct FMeshDrawBatch
@@ -43,6 +44,7 @@ struct FMeshDrawBatch
 	FPipelineState Pipeline;
 
 	const FVertexFactory* VertexFactory = nullptr;
+	const FLandscapeSplatResources* LandscapeSplat = nullptr;
 
 	TArray<FTextureBinding> Textures;
 	ESamplerState Sampler = ESamplerState::LinearClamp;

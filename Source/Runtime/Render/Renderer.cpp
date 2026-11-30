@@ -17,6 +17,7 @@
 #include "Render/PostProcess/DOFRenderer.h"
 #include "Render/PostProcess/ExposureMeterRenderer.h"
 #include "Render/PostProcess/LensFlareRenderer.h"
+#include "Landscape/LandscapeSplat.h"
 
 namespace
 {
@@ -50,6 +51,9 @@ void FRenderer::BindBatch(const FMeshDrawBatch& Batch)
 		RenderCommand::SetRasterizerState(ERasterizerState::Wireframe);
 
 	Batch.VertexFactory->Bind();
+
+	if (Batch.LandscapeSplat)
+		Batch.LandscapeSplat->Bind();
 
 	if (Batch.bBindViewConstants)
 		RenderCommand::BindConstantBuffer(0, ViewCB.get(), EShaderBindFlagBits::Vertex);

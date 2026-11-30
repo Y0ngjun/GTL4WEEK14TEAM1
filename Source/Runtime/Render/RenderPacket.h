@@ -9,6 +9,7 @@
 #include <bit>
 
 class FPrimitiveSceneProxy;
+class FLandscapeSplatResources;
 inline constexpr uint32 InvalidObjectSlot = ~0u;
 
 struct FRenderPacket
@@ -19,6 +20,7 @@ struct FRenderPacket
 	UStaticMesh* Mesh = nullptr; // 정렬 키. VertexFactory가 없으면 이 메시의 Local VF로 그린다
 	const FVertexFactory* VertexFactory = nullptr;
 	uint32 InstanceCount = 0;
+	const FLandscapeSplatResources* LandscapeSplat = nullptr; // 지형만 사용. 씬 프록시가 소유한다
 
 	UMaterial* Material = nullptr;
 	const void* MaterialParamData = nullptr;

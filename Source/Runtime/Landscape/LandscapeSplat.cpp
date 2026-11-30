@@ -7,7 +7,7 @@
 #include "Render/Texture2D.h"
 #include <algorithm>
 
-bool HasSRV(const UTexture2D* Texture)
+static bool HasSRV(const UTexture2D* Texture)
 {
 	return Texture && Texture->GetResource() && Texture->GetResource()->GetSRV();
 }
