@@ -33,6 +33,7 @@ class USkinnedMeshComponent;
 class USkeletalMeshComponent;
 class ASkeletalMeshActor;
 class UNavigationSystemV1;
+class AWorldSettings;
 
 struct FViewContext;
 
@@ -114,6 +115,11 @@ public:
 	void SetCurrentLevel(ULevel* InLevel) { CurrentLevel = InLevel; }
 
 	int32 GetActorNum();
+
+	// PersistentLevel의 WorldSettings를 찾는다. 없으면 nullptr.
+	AWorldSettings* GetWorldSettings() const;
+	// WorldSettings가 없으면 만든다. PIE 월드는 에디터 월드에서 복제되므로 호출하지 않는다.
+	AWorldSettings* EnsureWorldSettings();
 
 	// Tick 도중이면 정리(EndPlay, 컴포넌트/틱 해제)만 즉시 하고 메모리 해제는 Tick 끝으로 미룬다.
 	bool DestroyActor(AActor* Actor);

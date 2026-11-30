@@ -53,6 +53,8 @@
 #include "Launch/LaunchEngineLoop.h"
 #include "Components/ShapeComponent.h"
 
+#include "GameFramework/WorldSettings.h"
+
 // Debug
 #include "Asset/AssetManager.h"
 #include "GameFramework/Actor/SkeletalMeshActor.h"
@@ -256,6 +258,11 @@ AActor* UWorld::DuplicateActor(AActor* Source)
 {
 	if (!Source || bBegunPlay)
 		return nullptr;
+
+	// WorldSettings는 레벨마다 하나만 둬야 하므로 복사하지 않는다.
+	if (Cast<AWorldSettings>(Source))
+		return nullptr;
+
 	FObjectDuplicationParameters Params(Source, PersistentLevel);
 	Params.DestName = MakeUniqueObjectName(PersistentLevel, Source->GetClass(), Source->GetFName());
 	AActor* Copy = Cast<AActor>(StaticDuplicateObjectEx(Params));
@@ -908,6 +915,38 @@ int32 UWorld::GetActorNum()
 	return PersistentLevel->GetActorNum();
 }
 
+AWorldSettings* UWorld::GetWorldSettings() const
+{
+	if (!PersistentLevel)
+		return nullptr;
+
+	AWorldSettings* Found = nullptr;
+	for (AActor* Actor : PersistentLevel->GetActors())
+	{
+		AWorldSettings* Settings = Cast<AWorldSettings>(Actor);
+		if (!Settings)
+			continue;
+
+		if (Found)
+		{
+			// 하나의 레벨에 여러개의 WorldSettings가 있으면 경고 표시
+			// 이 경우, 처음으로 찾은 WorldSettings를 사용
+			KRS_LOG(Warning, "Multiple WorldSettings found. Using '{}'", Found->GetName());
+			break;
+		}
+		Found = Settings;
+	}
+	return Found;
+}
+
+AWorldSettings* UWorld::EnsureWorldSettings()
+{
+	if (AWorldSettings* Settings = GetWorldSettings())
+		return Settings;
+
+	return SpawnActor<AWorldSettings>();
+}
+
 void UWorld::SetOnActorDestroyedCallback(FOnWorldActorDestroyed InCallback)
 {
 	GWorldActorDestroyedCallback = std::move(InCallback);
@@ -963,6 +1002,9 @@ void UWorld::FlushPendingDestroyActors()
 bool UWorld::DestroyActor(AActor* Actor)
 {
 	if (!Actor)
+		return false;
+
+	if (Cast<AWorldSettings>(Actor) && GetWorldSettings() == Actor)
 		return false;
 
 	// 이번 Tick에 이미 정리된 액터. 두 번 EndPlay/delete되지 않게 막는다.

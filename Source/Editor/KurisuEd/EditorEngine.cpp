@@ -55,6 +55,7 @@
 #include "Components/ShapeComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Runtime/Navigation/NavigationDebug.h"
+#include "GameFramework/WorldSettings.h"
 
 #include "Physics/Collision.h"
 
@@ -290,6 +291,9 @@ void UEditorEngine::InitEditor()
 	FWorldContext& InitialWorldContext = CreateNewWorldContext(EWorldType::Editor);
 	InitialWorldContext.SetCurrentWorld(UWorld::CreateWorld(EWorldType::Editor, true));
 	EditorWorld = InitialWorldContext.World();
+
+	if (EditorWorld)
+		EditorWorld->EnsureWorldSettings();
 }
 
 // 에디터 탭 관리자와 레벨 에디터 탭을 만들고 메뉴 동작과 출력 로그를 연결한다.
@@ -1861,6 +1865,17 @@ void UEditorEngine::DeleteActors(const TArray<AActor*>& Actors)
 		return;
 
 	TArray<AActor*> ToDelete = Actors;
+
+	// WorldSettings는 빼고 나머지 액터만 삭제한다.
+	for (int32 i = ToDelete.Num() - 1; i >= 0; --i)
+	{
+		if (Cast<AWorldSettings>(ToDelete[i]))
+			ToDelete.RemoveAt(i);
+	}
+
+	if (ToDelete.IsEmpty())
+		return;
+
 	if (ToDelete.Num() == 1)
 	{
 		DeleteActor(ToDelete[0]);
@@ -1905,8 +1920,9 @@ void UEditorEngine::DeleteActors(const TArray<AActor*>& Actors)
 
 void UEditorEngine::DeleteActor(AActor* Actor)
 {
-	if (!Actor)
+	if (!Actor || Cast<AWorldSettings>(Actor))
 		return;
+
 	// 실행 중 삭제는 게임 로직이 들고 있는 참조를 깨뜨릴 수 있어 Pause 상태에서만 허용한다.
 	if (IsPlaying() && !bIsPaused && !IsSimulatingInEditor())
 		return;

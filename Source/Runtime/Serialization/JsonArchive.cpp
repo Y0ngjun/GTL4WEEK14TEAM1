@@ -79,6 +79,10 @@ bool FJsonArchive::LoadWorldFromBytes(UWorld* World, const TArray<uint8>& Bytes)
 	World->Serialize(Root.EnterRecord("World"));
 	Ar.Close();
 
+	// WorldSettings가 없는 예전 씬을 위해, 저장된 액터를 모두 읽은 뒤 확인한다.
+	// TODO: 어느 시점에서 지울 것
+	World->EnsureWorldSettings();
+
 	World->GetScene().BuildBVH();
 	return !Reader.IsError();
 }
