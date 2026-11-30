@@ -36,6 +36,8 @@ public:
 	// Gizmo 대상 설정
 	void SetTarget(USceneComponent* InTarget, bool InbUseActorBounds = false)
 	{
+		if (InTarget && !InTarget->CanEditTransform())
+			InTarget = nullptr;
 		if (Target != InTarget)
 			EndDrag();
 		Target = InTarget;

@@ -35,6 +35,8 @@ public:
 	};
 
 	USceneComponent() = default;
+	// Editor manipulation can be restricted without blocking runtime transform updates.
+	virtual bool CanEditTransform() const { return true; }
 	EComponentMobility GetMobility() const { return Mobility; }
 	virtual void SetMobility(EComponentMobility Value) { Mobility = Value; }
 	UPROPERTY(EditAnywhere)

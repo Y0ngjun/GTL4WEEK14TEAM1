@@ -138,7 +138,7 @@ void AActor::RegisterAllActorTickFunctions(bool bRegister)
 
 bool AActor::MakeRootComponent(USceneComponent* Component)
 {
-	if (!Component || Component == RootComponent || Component->GetOwner() != this ||
+	if (!Component || !Component->CanEditTransform() || Component == RootComponent || Component->GetOwner() != this ||
 	    fabsf(Component->GetWorldMatrix().Determinant()) < 1e-12f)
 		return false;
 	USceneComponent* OldRoot = RootComponent;
