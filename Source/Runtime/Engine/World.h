@@ -91,7 +91,12 @@ public:
 	bool OverlapMultiByChannel(TArray<FOverlapResult>& OutOverlaps, const FVector& Pos, const FQuat& Rot, ECollisionChannel TraceChannel,
 	                           const FCollisionShape& Shape, const FCollisionQueryParams& Params = FCollisionQueryParams()) const;
 
+	// 월드를 초기 상태로 정리한다.
 	void ClearWorld();
+
+	// 월드를 메모리에서 할당 해제할 수 있도록 파괴한다.
+	void DestroyWorld();
+
 	UNavigationSystemV1* GetNavigationSystem() const;
 
 	void CreateMainCamera();

@@ -838,6 +838,32 @@ void UWorld::ClearWorld()
 	KRS_LOG(Info, "ClearWorld : {} actors remain", PersistentLevel->GetActorNum());
 }
 
+void UWorld::DestroyWorld()
+{
+	// 이미 파괴 중이라면 스킵
+	if (bIsTearingDown)
+		return;
+
+	// 파괴 플래그를 true로 지정
+	bIsTearingDown = true;
+
+	// 월드 내의 모든 액터/컴포넌트, 씬 프록시등을 정리한다.
+	ClearWorld();
+
+	// ClearWorld가 끝나면 MainCamera는 레벨에 속하지 않은 카메라이므로 직접 지운다.
+	ACameraActor* Camera = MainCamera;
+	SetMainCamera(nullptr);
+	delete Camera;
+
+	// 모든 레벨들을 할당 해제.
+	for (ULevel* Level : Levels)
+		delete Level;
+
+	Levels.Reset();
+	PersistentLevel = nullptr;
+	CurrentLevel = nullptr;
+}
+
 // 메인 카메라 생성
 void UWorld::CreateMainCamera()
 {

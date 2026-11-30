@@ -116,8 +116,6 @@ void UEngine::DestroyWorldContext(UWorld* InWorld)
 			    ContextType == EWorldType::Game ||
 			    ContextType == EWorldType::EditorPreview)
 			{
-				if (MainAudioDevice)
-					MainAudioDevice->Flush(InWorld);
 				DestroyWorld(InWorld);
 			}
 			break;
@@ -129,14 +127,13 @@ void UEngine::DestroyWorld(UWorld* InWorld)
 {
 	if (!InWorld)
 		return;
-	ACameraActor* Camera = InWorld->GetMainCamera();
-	const bool bOwnsCamera = Camera && !Camera->GetLevel();
-	InWorld->SetMainCamera(nullptr);
-	InWorld->ClearWorld();
-	for (ULevel* Level : InWorld->GetLevels())
-		delete Level;
-	if (bOwnsCamera)
-		delete Camera;
+
+	InWorld->DestroyWorld();
+
+	// 이 월드에서 재생하던 오디오를 모두 정리
+	if (MainAudioDevice)
+		MainAudioDevice->Flush(InWorld);
+
 	delete InWorld;
 }
 
