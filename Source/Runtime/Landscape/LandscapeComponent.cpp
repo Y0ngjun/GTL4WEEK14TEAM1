@@ -6,6 +6,7 @@
 #include "LandscapeComponentSceneProxy.h"
 #include "Asset/AssetManager.h"
 #include "Physics/BodySetup.h"
+#include "Render/Material.h"
 
 ULandscapeComponent::ULandscapeComponent()
 {
@@ -57,6 +58,25 @@ bool ULandscapeComponent::Initialize(const FLandscapeHeightfieldData& Source, in
 	SectionBaseX = InSectionBaseX;
 	SectionBaseY = InSectionBaseY;
 	ComponentSizeQuads = InComponentSizeQuads;
+	if (!RestoreHeightfield(Source))
+		return false;
+
+	SetupAttachment(LandscapeRoot, EAttachmentRule::KeepRelative);
+	SetRelativeLocation(FVector(float(SectionBaseX), float(SectionBaseY), 0.0f));
+	LandscapeProxy->LandscapeComponents.Add(this);
+	return true;
+}
+
+bool ULandscapeComponent::RestoreHeightfield(const FLandscapeHeightfieldData& Source)
+{
+	if (!Source.IsValid() || SectionBaseX < 0 || SectionBaseY < 0 || ComponentSizeQuads < 1 ||
+	    int64(SectionBaseX) + ComponentSizeQuads >= Source.SizeX ||
+	    int64(SectionBaseY) + ComponentSizeQuads >= Source.SizeY)
+		return false;
+
+	DestroyPhysicsState();
+	delete LandscapeBodySetup;
+	LandscapeBodySetup = nullptr;
 
 	const int32 NumVertices = ComponentSizeQuads + 1;
 
@@ -75,12 +95,6 @@ bool ULandscapeComponent::Initialize(const FLandscapeHeightfieldData& Source, in
 		}
 	}
 
-	SetupAttachment(LandscapeRoot, EAttachmentRule::KeepRelative);
-
-	// 샘플 간격과 높이 배율은 부모 루트의 스케일을 상속한다.
-	SetRelativeLocation(FVector(float(SectionBaseX), float(SectionBaseY), 0.0f));
-
-	LandscapeProxy->LandscapeComponents.Add(this);
 	float MinHeight = FLT_MAX, MaxHeight = -FLT_MAX;
 	for (uint16 Height : Heightfield.Heights)
 	{
@@ -94,8 +108,27 @@ bool ULandscapeComponent::Initialize(const FLandscapeHeightfieldData& Source, in
 		MaxHeight += 1.0f;
 	}
 	LocalBounds = FBox{FVector(0, 0, MinHeight), FVector(float(ComponentSizeQuads), float(ComponentSizeQuads), MaxHeight)};
+	MarkTransformDirty();
+	CreatePhysicsState();
 
 	return true;
+}
+
+void ULandscapeComponent::Serialize(FStructuredArchive::FRecord Record)
+{
+	Super::Serialize(Record);
+	FArchive& Ar = Record.GetUnderlyingArchive();
+	auto Slot = Record.TryEnterField("LandscapeComponent", Ar.IsSaving());
+	if (!Slot) return;
+	auto Data = Slot.GetValue().EnterRecord();
+	Data << SA_VALUE("SectionBaseX", SectionBaseX) << SA_VALUE("SectionBaseY", SectionBaseY);
+	Data << SA_VALUE("ComponentSizeQuads", ComponentSizeQuads) << SA_VALUE("ForcedLOD", ForcedLOD);
+	Data << SA_VALUE("Material", MaterialPath);
+	if (Ar.IsLoading())
+	{
+		LandscapeMaterial = MaterialPath.empty() ? nullptr : UAssetManager::GetAssetByPath<UMaterial>(MaterialPath);
+		ForcedLOD = std::max(-1, ForcedLOD);
+	}
 }
 
 UBodySetup* ULandscapeComponent::GetBodySetup() const
@@ -120,6 +153,12 @@ void ULandscapeComponent::SetRenderResources(TSharedPtr<const FLandscapeSharedBu
 {
 	SharedBuffers = std::move(InGrid);
 	HeightmapResource = std::move(InHeightmap);
+	// Disk loading can register the component before its heightmap has been restored.
+	if (IsRegistered() && !GetSceneProxy() && SharedBuffers && HeightmapResource)
+	{
+		DestroyRenderState();
+		CreateRenderState();
+	}
 	MarkRenderStateDirty();
 }
 
@@ -138,6 +177,7 @@ void ULandscapeComponent::SetMaterial(int32 SlotIndex, UMaterial* InMaterial)
 	if (SlotIndex == 0)
 	{
 		LandscapeMaterial = InMaterial;
+		MaterialPath = InMaterial ? InMaterial->GetPath() : FString();
 		MarkRenderStateDirty();
 	}
 }

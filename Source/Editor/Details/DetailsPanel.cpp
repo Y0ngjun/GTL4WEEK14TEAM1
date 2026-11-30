@@ -2325,11 +2325,35 @@ namespace
 		return false;
 	}
 
+	bool ShouldShowEditorProperty(UObject* Object, const FProperty& Property)
+	{
+		if (!Property.HasAnyFlags(CPF_Edit)) return false;
+		if (auto* Component = Cast<USceneComponent>(Object); Component && !Component->CanEditTransform())
+			return Property.Name != "Mobility";
+		return true;
+	}
+
+	bool IsEditorPropertyReadOnly(UObject* Object, const FProperty& Property)
+	{
+		if (Property.HasAnyFlags(CPF_EditConst)) return true;
+		const auto* Component = Cast<USceneComponent>(Object);
+		return Property.Name == "Transform" && Component && !Component->CanEditTransform();
+	}
+
+	bool ShouldShowEditorProperty(const TArray<UObject*>& Objects, const FProperty& Property)
+	{
+		for (auto* Object : Objects)
+			if (!ShouldShowEditorProperty(Object, Property)) return false;
+		return !Objects.IsEmpty();
+	}
+
 	// 프로퍼티 한 줄: 라벨과 값 위젯. 값이 바뀌면 true
 	// Container는 프로퍼티를 가진 메모리 (UObject 멤버면 객체, USTRUCT 멤버면 그 구조체 값)
 	bool DrawPropertyRow(UObject* Object, void* Container, const FProperty& Property, ImFont* CustomFont,
 	                     const FPropertyMeta* MetaOverride, const char* DisplayLabel)
 	{
+		if (Container == Object && !ShouldShowEditorProperty(Object, Property))
+			return false;
 		void* ValuePtr = Property.ContainerPtrToValuePtr(Container);
 		const FString Label = "##" + Property.Name;
 		const char* DisplayName = DisplayLabel ? DisplayLabel : Property.Name.c_str();
@@ -2435,7 +2459,7 @@ namespace
 			bool bHasVisibleProperty = false;
 			for (const FProperty* Property : Class->GetProperties())
 			{
-				if (Property->HasAnyFlags(CPF_Edit))
+				if (ShouldShowEditorProperty(Object, *Property))
 				{
 					bHasVisibleProperty = true;
 					break;
@@ -2453,12 +2477,12 @@ namespace
 				{
 					for (const FProperty* Property : Class->GetProperties())
 					{
-						if (!Property->HasAnyFlags(CPF_Edit))
+						if (!ShouldShowEditorProperty(Object, *Property))
 						{
 							continue;
 						}
 
-						const bool bReadOnly = Property->HasAnyFlags(CPF_EditConst);
+						const bool bReadOnly = IsEditorPropertyReadOnly(Object, *Property);
 						if (bReadOnly)
 							ImGui::BeginDisabled();
 						bChanged |= DrawProperty(Object, *Property, CustomFont);
@@ -3406,6 +3430,9 @@ namespace
 	    const FProperty& Property,
 	    ImFont* CustomFont)
 	{
+		for (int32 I = 0; I < Objects.Num(); ++I)
+			if (Containers[I] == Objects[I] && !ShouldShowEditorProperty(Objects[I], Property))
+				return false;
 		TArray<void*> ValuePtrs;
 		ValuePtrs.Reserve(Containers.Num());
 		for (void* Container : Containers)
@@ -3495,7 +3522,7 @@ namespace
 			bool bHasVisibleProperty = false;
 			for (const FProperty* Property : Class->GetProperties())
 			{
-				if (Property->HasAnyFlags(CPF_Edit))
+				if (ShouldShowEditorProperty(Objects, *Property))
 				{
 					bHasVisibleProperty = true;
 					break;
@@ -3518,9 +3545,11 @@ namespace
 
 					for (const FProperty* Property : Class->GetProperties())
 					{
-						if (!Property->HasAnyFlags(CPF_Edit))
+						if (!ShouldShowEditorProperty(Objects, *Property))
 							continue;
-						const bool bReadOnly = Property->HasAnyFlags(CPF_EditConst);
+						bool bReadOnly = false;
+						for (auto* Object : Objects)
+							bReadOnly |= IsEditorPropertyReadOnly(Object, *Property);
 						if (bReadOnly)
 							ImGui::BeginDisabled();
 						if (DrawMultiPropertyRow(Objects, Containers, *Property, CustomFont))
@@ -4778,7 +4807,7 @@ void FDetailsPanel::DrawSceneComponentNode(USceneComponent* Component, USceneCom
 	{
 		if (ImGui::MenuItem("Rename", "F2"))
 			Rename = true;
-		if (ImGui::MenuItem("Make Root Component", nullptr, false, Component != Root))
+		if (ImGui::MenuItem("Make Root Component", nullptr, false, Component != Root && Component->CanEditTransform()))
 			PendingRootComponent = Component;
 		if (ImGui::MenuItem("Delete", nullptr, false, Component != Root))
 			PendingDeleteComponent = Component;

@@ -9,6 +9,8 @@ namespace EditorHierarchy
 	{
 		if (!Child || !Parent || Child == Parent || Child->GetAttachParent() == Parent)
 			return false;
+		if (!Child->CanEditTransform())
+			return false;
 		AActor* ChildOwner = Child->GetOwner();
 		AActor* ParentOwner = Parent->GetOwner();
 		if (!ChildOwner || !ParentOwner || ChildOwner->GetWorld() != ParentOwner->GetWorld() ||

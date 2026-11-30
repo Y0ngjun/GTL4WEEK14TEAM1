@@ -36,10 +36,11 @@ public:
 	static bool ValidateSize(int32 SizeX, int32 SizeY, const FLandscapeGridConfig& Config);
 
 protected:
-	bool ShouldSerializeComponent(const UActorComponent* Component) const override;
+	bool RestoreComponents();
 	FLandscapeGridConfig GridConfig;
 	FString MaterialPath;
-	bool bPendingRebuild = false;
+	bool bPendingResourceRestore = false;
+	bool bLoadLegacyComponents = false;
 	FLandscapeHeightfieldData Heightfield;
 	// 언리얼도 LandscapeComponents를 ALandscapeProxy에 선언
 	TArray<ULandscapeComponent*> LandscapeComponents;

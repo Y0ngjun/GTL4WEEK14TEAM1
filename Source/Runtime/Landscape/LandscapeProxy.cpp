@@ -131,11 +131,6 @@ bool ALandscapeProxy::ValidateSize(int32 X, int32 Y, const FLandscapeGridConfig&
 	return (X - 1) % Q == 0 && (Y - 1) % Q == 0 && int64((X - 1) / Q) * ((Y - 1) / Q) <= MaxComponents;
 }
 
-bool ALandscapeProxy::ShouldSerializeComponent(const UActorComponent* Component) const
-{
-	return LandscapeComponents.Find(const_cast<ULandscapeComponent*>(Cast<ULandscapeComponent>(Component))) == INDEX_NONE;
-}
-
 void ALandscapeProxy::SetLandscapeMaterial(UMaterial* Material)
 {
 	MaterialPath = Material ? Material->GetPath() : FString();
@@ -144,14 +139,64 @@ void ALandscapeProxy::SetLandscapeMaterial(UMaterial* Material)
 
 void ALandscapeProxy::RegisterAllComponents()
 {
-	if (bPendingRebuild)
+	if (bPendingResourceRestore)
 	{
-		bPendingRebuild = false;
-		FLandscapeHeightfieldData Source = Heightfield;
-		if (!Initialize(Source, GridConfig))
-			KRS_LOG(Error, "Landscape: could not rebuild components for {}", GetName());
+		bPendingResourceRestore = false;
+		if (!RestoreComponents())
+		{
+			KRS_LOG(Error, "Landscape: could not restore components for {}", GetName());
+			return;
+		}
 	}
 	Super::RegisterAllComponents();
+}
+
+bool ALandscapeProxy::RestoreComponents()
+{
+	LandscapeComponents.Reset();
+	ComponentSizeQuads = GridConfig.GetComponentSizeQuads();
+	if (!Heightfield.IsValid() || !ValidateSize(Heightfield.SizeX, Heightfield.SizeY, GridConfig))
+		return false;
+	for (auto* Owned : Components)
+		if (auto* Component = Cast<ULandscapeComponent>(Owned))
+			LandscapeComponents.Add(Component);
+
+	// Version 1 omitted generated components. Migrate those files once on load.
+	if (LandscapeComponents.IsEmpty() && bLoadLegacyComponents)
+	{
+		bLoadLegacyComponents = false;
+		const FLandscapeHeightfieldData Source = Heightfield;
+		return Initialize(Source, GridConfig);
+	}
+	bLoadLegacyComponents = false;
+	const int32 ExpectedCount = ((Heightfield.SizeX - 1) / ComponentSizeQuads) * ((Heightfield.SizeY - 1) / ComponentSizeQuads);
+	if (LandscapeComponents.Num() != ExpectedCount)
+		return false;
+	for (int32 I = 0; I < LandscapeComponents.Num(); ++I)
+	{
+		auto* Component = LandscapeComponents[I];
+		if (Component->GetOwner() != this || Component->GetAttachParent() != GetRootComponent() ||
+		    Component->GetComponentSizeQuads() != ComponentSizeQuads ||
+		    Component->GetSectionBaseX() % ComponentSizeQuads != 0 || Component->GetSectionBaseY() % ComponentSizeQuads != 0)
+			return false;
+		for (int32 J = 0; J < I; ++J)
+			if (LandscapeComponents[J]->GetSectionBaseX() == Component->GetSectionBaseX() &&
+			    LandscapeComponents[J]->GetSectionBaseY() == Component->GetSectionBaseY())
+				return false;
+		if (!Component->RestoreHeightfield(Heightfield))
+			return false;
+	}
+	TSharedPtr<const FLandscapeSharedBuffers> Grid;
+	TSharedPtr<const FLandscapeHeightmapResource> Heightmap;
+	if (auto* Device = FRenderDevice::Get())
+	{
+		Grid = Device->GetLandscapeSharedBufferCache().GetOrCreate(GridConfig);
+		Heightmap = FLandscapeHeightmapResource::Create(Device->GetDevice(), Heightfield);
+		if (!Grid || !Heightmap) return false;
+	}
+	for (auto* Component : LandscapeComponents)
+		Component->SetRenderResources(Grid, Heightmap);
+	return true;
 }
 
 void ALandscapeProxy::Serialize(FStructuredArchive::FRecord Record)
@@ -159,16 +204,15 @@ void ALandscapeProxy::Serialize(FStructuredArchive::FRecord Record)
 	FArchive& Ar = Record.GetUnderlyingArchive();
 	if (Ar.IsLoading())
 	{
-		const auto Previous = LandscapeComponents;
 		LandscapeComponents.Reset();
-		for (auto* Component : Previous) DestroyComponent(Component);
+		bPendingResourceRestore = false;
 	}
 	Super::Serialize(Record);
 	// Optional for levels written before Landscape persistence was introduced.
 	auto Slot = Record.TryEnterField("Landscape", Ar.IsSaving());
 	if (!Slot) return;
 	auto Data = Slot.GetValue().EnterRecord();
-	int32 Version = 1;
+	int32 Version = 2;
 	Data << SA_VALUE("Version", Version);
 	Data << SA_VALUE("SizeX", Heightfield.SizeX) << SA_VALUE("SizeY", Heightfield.SizeY);
 	Data << SA_VALUE("SubsectionSizeQuads", GridConfig.SubsectionSizeQuads) << SA_VALUE("NumSubsections", GridConfig.NumSubsections);
@@ -185,7 +229,7 @@ void ALandscapeProxy::Serialize(FStructuredArchive::FRecord Record)
 	Data << SA_VALUE("HeightsHex", Encoded);
 	if (Ar.IsLoading())
 	{
-		if (Version != 1 || !ValidateSize(Heightfield.SizeX, Heightfield.SizeY, GridConfig) ||
+		if ((Version != 1 && Version != 2) || !ValidateSize(Heightfield.SizeX, Heightfield.SizeY, GridConfig) ||
 		    Encoded.size() != size_t(Heightfield.SizeX) * Heightfield.SizeY * 4)
 		{
 			Ar.SetError();
@@ -205,12 +249,14 @@ void ALandscapeProxy::Serialize(FStructuredArchive::FRecord Record)
 			}
 			Heightfield.Heights[I] = H;
 		}
-		bPendingRebuild = true;
+		bPendingResourceRestore = true;
+		bLoadLegacyComponents = Version == 1;
 		// Duplicate readers finish component deserialization later; World registers after the graph is read.
 		if (!Ar.HasAnyPortFlags(EPropertyPortFlags::PPF_Duplicate))
 		{
-			RegisterAllComponents();
-			if (LandscapeComponents.IsEmpty()) Ar.SetError();
+			bPendingResourceRestore = false;
+			if (!RestoreComponents()) Ar.SetError();
+			else Super::RegisterAllComponents();
 		}
 	}
 }
