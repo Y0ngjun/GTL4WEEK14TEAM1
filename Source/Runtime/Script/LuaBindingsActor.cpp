@@ -12,6 +12,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
+#include "UObject/UObjectHash.h"
 
 namespace
 {
@@ -291,6 +292,10 @@ namespace LuaBindingsDetail
 		                                                                                         { return Deref(R).GetName(); }),
 		                                   "Owner", sol::property([](const FLuaComponentRef& R)
 		                                                          { return FLuaActorRef::Make(Deref(R).GetOwner()); }),
+		                                   "IsA", [](const FLuaComponentRef& Ref, const FString& ClassName) {
+			                                   const UActorComponent* Component = Ref.Get();
+			                                   const UClass* RequestedClass = FindClass(ClassName);
+			                                   return Component && RequestedClass && Component->IsA(RequestedClass); },
 		                                   "Location", sol::property(
 		                                                   // Getter
 		                                                   [](const FLuaComponentRef& Ref)

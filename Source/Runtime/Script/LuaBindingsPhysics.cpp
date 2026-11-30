@@ -271,8 +271,9 @@ namespace LuaBindingsDetail
 			return FLuaActorRef::Make(Actor); });
 
 		// ---------------- 쿼리 · 월드 ----------------
-		// 채널에 Block인 가장 가까운 바디. 맞으면 {Actor, ImpactPoint, ImpactNormal, Distance, BoneName}, 아니면 nil
-		Lua.set_function("LineTrace", [](sol::this_environment Env, sol::this_state State, const FVector& Start, const FVector& End,
+		// 채널에 Block인 가장 가까운 바디. 맞으면 {Actor, ImpactPoint, ImpactNormal, Distance, BoneName, Component}, 아니면 nil
+		Lua.set_function("LineTrace", [](sol::this_environment Env, sol::this_state State,
+										 const FVector& Start, const FVector& End,
 		                                 sol::optional<std::string> Channel) -> sol::object
 		                 {
 			UWorld* World = WorldFromEnv(Env, "LineTrace");
@@ -283,6 +284,8 @@ namespace LuaBindingsDetail
 			sol::table Result = Lua.create_table();
 			if (AActor* HitActor = Hit.GetActor())
 				Result["Actor"] = FLuaActorRef::Make(HitActor);
+			if (UPrimitiveComponent* HitComponent = Hit.GetComponent())
+				Result["Component"] = FLuaComponentRef::Make(HitComponent);
 			Result["ImpactPoint"] = Hit.ImpactPoint;
 			Result["ImpactNormal"] = Hit.ImpactNormal;
 			Result["Distance"] = Hit.Distance;
