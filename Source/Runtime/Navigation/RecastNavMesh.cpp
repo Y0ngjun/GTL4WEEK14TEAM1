@@ -396,22 +396,36 @@ FNavigationPathResult FRecastNavMesh::FindPath(const FVector& WorldStart, const 
 		Result.FailedAt = "findPath (query failed)";
 		return Result;
 	}
-	if (dtStatusDetail(PathStatus, DT_PARTIAL_RESULT) || Result.CorridorPolygonCount == 0 ||
-		Corridor[Result.CorridorPolygonCount - 1] != GoalRef)
+	if (Result.CorridorPolygonCount == 0)
 	{
 		Result.Status = ENavigationQueryResult::NoPath;
-		Result.FailedAt = "findPath (no complete corridor)";
+		Result.FailedAt = "findPath (empty corridor)";
+		return Result;
+	}
+
+	const dtPolyRef LastRef = Corridor[Result.CorridorPolygonCount - 1];
+	const bool bPartial = dtStatusDetail(PathStatus, DT_PARTIAL_RESULT) || LastRef != GoalRef;
+	float PartialEnd[3];
+	if (bPartial && dtStatusFailed(Query.closestPointOnPoly(LastRef, GoalOnMesh, PartialEnd, nullptr)))
+	{
+		Result.FailedAt = "closestPointOnPoly (partial path endpoint)";
 		return Result;
 	}
 
 	float Points[MaxPathPolygons * 3];
 	int PointCount = 0;
-	const dtStatus StraightStatus = Query.findStraightPath(StartOnMesh, GoalOnMesh, Corridor,
+	const dtStatus StraightStatus = Query.findStraightPath(StartOnMesh, bPartial ? PartialEnd : GoalOnMesh, Corridor,
 		Result.CorridorPolygonCount, Points, nullptr, nullptr, &PointCount, MaxPathPolygons);
 	if (dtStatusFailed(StraightStatus) || dtStatusDetail(StraightStatus, DT_PARTIAL_RESULT | DT_BUFFER_TOO_SMALL) ||
 		PointCount == 0)
 	{
-		Result.FailedAt = "findStraightPath (no complete path)";
+		Result.FailedAt = "findStraightPath (could not extract waypoints)";
+		return Result;
+	}
+	if (bPartial && PointCount < 2)
+	{
+		Result.Status = ENavigationQueryResult::NoPath;
+		Result.FailedAt = "findStraightPath (no movement on partial path)";
 		return Result;
 	}
 	Result.PathPoints.Reserve(PointCount);
@@ -419,7 +433,7 @@ FNavigationPathResult FRecastNavMesh::FindPath(const FVector& WorldStart, const 
 		Result.PathPoints.Add(ToWorldPosition(&Points[Index * 3]));
 	if (DebugData)
 		DebugData->PathPoints = Result.PathPoints;
-	Result.Status = ENavigationQueryResult::Success;
+	Result.Status = bPartial ? ENavigationQueryResult::PartialPath : ENavigationQueryResult::Success;
 	return Result;
 }
 

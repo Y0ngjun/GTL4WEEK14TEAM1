@@ -24,7 +24,7 @@ public:
 	void UnPossess();
 	APawn* GetPawn() const { return PossessedPawn; }
 	FNavigationPathResult MoveToLocation(const FVector& Goal, float AcceptanceRadius = 12.0f);
-	bool RequestFollowPath(const TArray<FVector>& WorldPath, float AcceptanceRadius);
+	bool RequestFollowPath(const TArray<FVector>& WorldPath, float AcceptanceRadius, bool bPartial = false);
 	void StopFollowingPath();
 	bool IsFollowingPath() const { return PathFollowingComponent->IsFollowing(); }
 	ENavigationPathFollowStatus GetPathFollowStatus() const { return PathFollowingComponent->GetStatus(); }

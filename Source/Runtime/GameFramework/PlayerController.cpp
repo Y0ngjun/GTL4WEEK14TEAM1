@@ -58,6 +58,8 @@ void APlayerController::ProcessPlayerInput(float DeltaTime)
 				PossessedPawn->AddMovementInput(Direction);
 			else if (GetPathFollowStatus() == ENavigationPathFollowStatus::Blocked)
 				KRS_LOG(Warning, "[NavMesh] 이동 중 막힘: 자동 이동을 중지했습니다.");
+			else if (GetPathFollowStatus() == ENavigationPathFollowStatus::ReachedPartialEnd)
+				KRS_LOG(Info, "[NavMesh] 부분 경로의 끝에 도착했습니다.");
 			return;
 		}
 	}
@@ -105,11 +107,11 @@ void APlayerController::UnPossess()
 	PossessedPawn = nullptr;
 }
 
-bool APlayerController::RequestFollowPath(const TArray<FVector>& WorldPath, float AcceptanceRadius)
+bool APlayerController::RequestFollowPath(const TArray<FVector>& WorldPath, float AcceptanceRadius, bool bPartial)
 {
 	const ACharacter* Character = Cast<ACharacter>(PossessedPawn);
 	return Character && Character->CharacterMovementComponent &&
-		PathFollowingComponent->SetPath(WorldPath, AcceptanceRadius);
+		PathFollowingComponent->SetPath(WorldPath, AcceptanceRadius, bPartial);
 }
 
 void APlayerController::StopFollowingPath()
@@ -132,14 +134,16 @@ FNavigationPathResult APlayerController::MoveToLocation(const FVector& Goal, flo
 		FVector Start = Character->GetActorLocation();
 		Start.Z -= Character->CapsuleComponent->GetScaledCapsuleHalfHeight();
 		Result = Navigation->FindPathToLocationSynchronously(Start, Goal);
-		if (Result.Status == ENavigationQueryResult::Success && !RequestFollowPath(Result.PathPoints, AcceptanceRadius))
+		const bool bPartial = Result.Status == ENavigationQueryResult::PartialPath;
+		if (Result.Status == ENavigationQueryResult::Success || bPartial)
 		{
+			if (RequestFollowPath(Result.PathPoints, AcceptanceRadius, bPartial))
+				return Result;
 			Result.Status = ENavigationQueryResult::Error;
 			Result.FailedAt = "RequestFollowPath";
 		}
 	}
-	if (Result.Status != ENavigationQueryResult::Success)
-		StopFollowingPath();
+	StopFollowingPath();
 	return Result;
 }
 
