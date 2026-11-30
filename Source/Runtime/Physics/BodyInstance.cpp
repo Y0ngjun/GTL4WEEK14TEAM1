@@ -1,6 +1,7 @@
 #include "EnginePCH.h"
 #include "Physics/BodyInstance.h"
 #include "Physics/BodySetup.h"
+#include "Landscape/LandscapeDataAccess.h"
 #include "Physics/PhysicsMath.h"
 #include "Physics/PhysScene.h"
 #include "Physics/PhysicsFilter.h"
@@ -9,6 +10,7 @@
 #include <PxPhysicsAPI.h>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <vector>
 
 FBodyInstance::~FBodyInstance()
@@ -38,7 +40,7 @@ void FBodyInstance::CopyBodyInstancePropertiesFrom(const FBodyInstance& Other)
 
 bool FBodyInstance::InitBody(UBodySetup* Setup, const FTransform& Transform, UPrimitiveComponent* Component, FPhysScene& Scene)
 {
-	if (!HasValidSettings() || CollisionEnabled == ECollisionEnabled::NoCollision || IsValidBodyInstance() || !Setup || !Scene.IsInitialized() || Setup->AggGeom.GetElementCount() == 0)
+	if (!HasValidSettings() || CollisionEnabled == ECollisionEnabled::NoCollision || IsValidBodyInstance() || !Setup || !Scene.IsInitialized() || !Setup->HasCollisionGeometry())
 		return false;
 	const auto Position = PhysicsMath::ToPx(Transform.Location);
 	const auto Rotation = PhysicsMath::ToPx(Transform.Rotation);
@@ -130,6 +132,39 @@ bool FBodyInstance::InitBody(UBodySetup* Setup, const FTransform& Transform, UPr
 	physx::PxPhysics& Physics = *Scene.GetPhysics();
 	const auto Pose = PhysicsMath::ToPxPose(Transform);
 	const auto Type = ResolveBodyType(Setup, Component);
+
+	// PxShape 생성까지 쿠킹 결과의 생성자 참조 보관
+	const auto ReleaseHeightField = [](physx::PxHeightField* Field)
+	{
+		Field->release();
+	};
+	std::unique_ptr<physx::PxHeightField, decltype(ReleaseHeightField)> CookedHeightField(nullptr, ReleaseHeightField);
+
+	if (Setup->HeightfieldData)
+	{
+		// 정적 바디 / 월드 정렬 검사
+		if (Type != EPhysicsBodyType::Static || Rotation.x != 0.0f || Rotation.y != 0.0f || Rotation.z != 0.0f)
+		{
+			return false;
+		}
+
+		CookedHeightField.reset(Setup->CreateHeightField(Physics));
+		const physx::PxHeightFieldGeometry Geometry(
+			CookedHeightField.get(), physx::PxMeshGeometryFlags(),
+		    Scale.Z / LandscapeDataAccess::LandscapeHeightUnitsPerLocalUnit, Scale.Y, Scale.X);
+		if (!Geometry.isValid())
+		{
+			return false;
+		}
+
+		// PhysX 로컬 행·높이·열을 바디 로컬 Y·Z·X로 변환
+		FShape Shape;
+		Shape.Geometry.storeAny(Geometry);
+		Shape.Pose = physx::PxTransform(physx::PxVec3(0.0f), physx::PxQuat(0.5f, 0.5f, 0.5f, 0.5f));
+		Shape.ContributesToMass = false;
+		Shapes.push_back(Shape);
+	}
+
 	if (Type != EPhysicsBodyType::Static)
 		Actor = Physics.createRigidDynamic(Pose);
 	else

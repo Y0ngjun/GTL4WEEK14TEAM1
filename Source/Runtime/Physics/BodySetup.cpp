@@ -15,11 +15,57 @@
 #include "Physics/PhysicsSystem.h"
 #include "Engine/Engine.h"
 #include "Launch/LaunchEngineLoop.h"
+#include "Landscape/LandscapeDataAccess.h"
 
 void UBodySetupCore::Serialize(FStructuredArchive::FRecord Record)
 {
 	Super::Serialize(Record);
 	Record << SA_VALUE("BoneName", BoneName);
+}
+
+bool UBodySetup::HasCollisionGeometry() const
+{
+	return AggGeom.GetElementCount() > 0 || (HeightfieldData && HeightfieldData->IsValid());
+}
+
+physx::PxHeightField* UBodySetup::CreateHeightField(physx::PxPhysics& Physics) const
+{
+	if (!HeightfieldData || !HeightfieldData->IsValid())
+	{
+		return nullptr;
+	}
+
+	const FLandscapeHeightfieldData& Data = *HeightfieldData;
+	TArray<physx::PxHeightFieldSample> Samples;
+	Samples.SetNum(Data.Heights.Num());
+
+	// 샘플값 변환
+	for (int32 Index = 0;Index < Data.Heights.Num();Index++)
+	{
+		physx::PxHeightFieldSample& Sample = Samples[Index];
+		Sample.height = static_cast<physx::PxI16>(int32(Data.Heights[Index]) - LandscapeDataAccess::LandscapeHeightZeroPoint);
+		Sample.materialIndex0 = 0;
+		Sample.materialIndex1 = 0;
+		Sample.setTessFlag();
+	}
+
+	physx::PxHeightFieldDesc Description;
+	Description.nbRows = physx::PxU32(Data.SizeY);
+	Description.nbColumns = physx::PxU32(Data.SizeX);
+	Description.samples.data = Samples.GetData();
+	Description.samples.stride = sizeof(physx::PxHeightFieldSample);
+
+	// 현재 SDK 설정을 사용하는 런타임 쿠킹
+	const physx::PxCookingParams Parameters(Physics.getTolerancesScale());
+	physx::PxCooking* Cooking = PxCreateCooking(PX_PHYSICS_VERSION, Physics.getFoundation(), Parameters);
+	if (!Cooking)
+	{
+		return nullptr;
+	}
+
+	physx::PxHeightField* HeightField = Cooking->createHeightField(Description, Physics.getPhysicsInsertionCallback());
+	Cooking->release();
+	return HeightField;
 }
 
 FKBoxElem UBodySetup::MakeFitBox(const FStaticMeshData& Mesh)

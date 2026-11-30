@@ -18,6 +18,7 @@ enum class EVertexFactoryType : uint8
 	MeshParticle,
 	SpriteParticle,
 	Trail,
+	Landscape,
 	Count
 };
 

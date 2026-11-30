@@ -34,7 +34,9 @@ namespace
 		if (Params.IgnoredComponents.Contains(Component))
 			return true;
 		const AActor* Owner = Component->GetOwner();
-		return Owner && Params.IgnoredActors.Contains(Owner);
+		// 등록된 형상이 채널을 Block해도 액터 충돌이 꺼진 동안은 씬 쿼리에서 제외
+		// 현재 액터 플래그를 매 쿼리에서 읽어 다시 켰을 때 기존 채널 응답 사용
+		return Owner && (!Owner->GetActorEnableCollision() || Params.IgnoredActors.Contains(Owner));
 	}
 
 	// 채널 쿼리. 각 형상의 쿼리 필터 데이터에서 Trace 채널에 대한 응답을 읽는다.

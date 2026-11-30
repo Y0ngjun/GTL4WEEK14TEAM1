@@ -58,6 +58,9 @@ public:
 	// 낙하 속도 상한 (cm/s)
 	UPROPERTY(EditAnywhere)
 	float TerminalVelocity = 4000.0f;
+	// 걸어서 오를 수 있는 바닥 경사의 최대 각도 (도)
+	UPROPERTY(EditAnywhere)
+	float WalkableFloorAngle = 45.0f;
 
 	FVector GetCurrentAcceleration() const { return Acceleration; }
 
@@ -90,6 +93,9 @@ protected:
 	void MaintainFloor();
 	// 캡슐 중심에서 아래로 (반높이 + ExtraDistance)만큼 바닥을 찾는다. Hit.Distance는 중심~바닥 거리
 	bool FindFloor(float ExtraDistance, FHitResult& OutHit) const;
+	// 충돌 표면의 법선으로 보행 가능 여부 판정
+	bool IsWalkable(const FHitResult& Hit) const;
+
 	float GetCapsuleHalfHeight() const;
 	float GetCapsuleRadius() const;
 	// 바닥 판정을 쓸 수 있는지 (Actor 충돌이 켜져 있고 World가 있을 때)
@@ -97,10 +103,12 @@ protected:
 	void ProcessLanded(const FHitResult& Hit);
 	// 공중에서는 루트 모션을 버린다 (착지할 때 한꺼번에 적용되지 않게)
 	void DiscardRootMotion();
-	// Sweep 이동. 막히면 표면을 따라 한 번 미끄러진다.
-	// 이동 스윕은 캡슐 중심의 구라서 (반높이 - 반지름)보다 낮은 턱에는 막히지 않고, 그런 턱은 MaintainFloor가 올려 준다 (UE의 StepUp 역할)
-	void SafeMoveWithSlide(const FVector& Delta, const FRotator& NewRotation);
 
+	// 캐릭터 캡슐의 크기를 기준으로 PhysX 이동 스윕
+	bool MoveUpdatedComponent(const FVector& Delta, const FRotator& NewRotation, bool bSweep, FHitResult* Hit) override;
+	// 막힌 뒤 남은 이동을 경사면이나 벽을 따라 한 번 재시도
+	void SafeMoveWithSlide(const FVector& Delta, const FRotator& NewRotation);
+	
 	// UE: 이동이 끝난 뒤 회전을 갱신한다 (bOrientRotationToMovement)
 	void PhysicsRotation(float DeltaTime);
 	// 가속 방향의 회전. 가속이 없으면 현재 회전 유지

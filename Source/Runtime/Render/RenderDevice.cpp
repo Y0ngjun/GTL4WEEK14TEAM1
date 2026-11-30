@@ -5,6 +5,7 @@
 #include "Texture2D.h"
 #include "PipelineState.h"
 #include "DDSTextureLoader11.h"
+#include "Landscape/LandscapeRender.h"
 
 FRenderDevice::FRenderDevice()
 {
@@ -59,6 +60,13 @@ FRenderDevice::FRenderDevice()
 	DXGIAdapter->GetParent(IID_PPV_ARGS(DXGIFactory.GetAddressOf()));
 
 	CreateStates();
+}
+
+FLandscapeSharedBufferCache& FRenderDevice::GetLandscapeSharedBufferCache()
+{
+	if (!LandscapeSharedBufferCache)
+		LandscapeSharedBufferCache = MakeUnique<FLandscapeSharedBufferCache>(Device.Get());
+	return *LandscapeSharedBufferCache;
 }
 
 FRenderDevice::~FRenderDevice()
@@ -255,6 +263,7 @@ TUniquePtr<FComputeShader> FRenderDevice::CreateComputeShader(const FShaderByteC
 
 void FRenderDevice::Shutdown()
 {
+	LandscapeSharedBufferCache.reset();
 	DeviceContext->ClearState();
 	DeviceContext->Flush();
 }
