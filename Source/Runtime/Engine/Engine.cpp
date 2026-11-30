@@ -142,6 +142,9 @@ void UEngine::DestroyWorld(UWorld* InWorld)
 
 void UEngine::SetClientTravel(UWorld* InWorld, const FString& MapPath)
 {
+	if (!InWorld || InWorld->IsTearingDown())
+		return;
+
 	if (FWorldContext* Context = GetWorldContextFromWorld(InWorld))
 		Context->TravelURL = MapPath;
 }

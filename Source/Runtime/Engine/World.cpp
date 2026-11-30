@@ -272,8 +272,16 @@ AActor* UWorld::SpawnActor(UClass* Class, FName InName, const FTransform* Transf
 {
 	if (!Class)
 		return nullptr;
+
 	if (!Class->IsChildOf(AActor::StaticClass()))
 		return nullptr;
+
+	// 월드를 파괴하는 도중에 액터를 생성하면 무시한다
+	if (bIsTearingDown)
+	{
+		KRS_LOG(Warning, "SpawnActor : world is tearing down. Class = {}", Class->Name);
+		return nullptr;
+	}
 
 	// 1. ObjectFactory로 Actor 생성
 	AActor* NewActor = NewObject<AActor>(PersistentLevel, Class, InName);

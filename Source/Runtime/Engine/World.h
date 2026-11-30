@@ -66,7 +66,7 @@ public:
 	template <class T>
 	T* SpawnActor(FName InName = NAME_None, const FTransform* Transform = nullptr)
 	{
-		return CastChecked<T>(SpawnActor(T::StaticClass(), InName, Transform));
+		return Cast<T>(SpawnActor(T::StaticClass(), InName, Transform));
 	}
 
 	void Tick(float RealDeltaTime);
@@ -138,6 +138,8 @@ public:
 	void BeginPlay();
 	void EndPlay();
 	bool HasBegunPlay() const { return bBegunPlay; }
+	bool IsTearingDown() const { return bIsTearingDown; }
+
 	APawn* GetPlayerPawn() const { return PlayerPawn; }
 	APlayerController* GetPlayerController() const { return PlayerController; }
 	bool IsPaused() const { return bIsPaused; }
@@ -260,6 +262,9 @@ private:
 	FCoroutineScheduler CoroutineScheduler;
 
 	TQueue<AActor*> BeginPlayList;
+
+	// 이 월드를 파괴하고 있는지 나타낸다. 액터 생성과 레벨 이동 요청을 막는다.
+	bool bIsTearingDown = false;
 
 	// Tick 도중 Destroy된 액터. 콜백/이터레이터가 해제된 메모리를 밟지 않도록 Tick 끝에서 delete한다.
 	TArray<AActor*> PendingDestroyActors;

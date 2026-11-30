@@ -218,7 +218,7 @@ namespace LuaBindingsDetail
 		// SpawnVehicle(위치, [회전], [액터 이름]) -> 액터. 설정은 만든 뒤 ConfigureVehicle로 한다.
 		Lua.set_function("SpawnVehicle", [](sol::this_environment Env, const FVector& Location, sol::optional<FRotator> Rotation, sol::optional<std::string> Name)
 		                 {
-			UWorld* World = WorldFromEnv(Env, "SpawnVehicle");
+			UWorld* World = WorldForSpawn(Env, "SpawnVehicle");
 			const FTransform Transform(Rotation.value_or(FRotator(0, 0, 0)), Location, FVector(1, 1, 1));
 			auto* Actor = World->SpawnActor<AWheeledVehicle>(Name ? FName(*Name) : NAME_None, &Transform);
 			return FLuaActorRef::Make(Actor); });
