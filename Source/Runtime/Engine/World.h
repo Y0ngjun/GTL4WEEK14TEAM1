@@ -34,6 +34,7 @@ class USkeletalMeshComponent;
 class ASkeletalMeshActor;
 class UNavigationSystemV1;
 class AWorldSettings;
+class AGameModeBase;
 
 struct FViewContext;
 
@@ -153,6 +154,8 @@ public:
 
 	APawn* GetPlayerPawn() const { return PlayerPawn; }
 	APlayerController* GetPlayerController() const { return PlayerController; }
+	// 이번 플레이의 GameMode. WorldSettings가 None이거나 플레이 중이 아니면 nullptr.
+	AGameModeBase* GetAuthGameMode() const { return AuthorityGameMode; }
 	bool IsPaused() const { return bIsPaused; }
 	void SetPaused(bool bPaused) { bIsPaused = bPaused; }
 	// 물리 바디를 만들고 시뮬레이션하는 월드인지: 시작한 Game/PIE, 또는 미리보기 물리를 켠 에디터 미리보기 월드
@@ -288,6 +291,7 @@ private:
 	ACameraActor* MainCamera = nullptr;
 	APawn* PlayerPawn = nullptr;
 	APlayerController* PlayerController = nullptr;
+	AGameModeBase* AuthorityGameMode = nullptr;
 	bool bIsPaused = false;
 	bool bBegunPlay = false;
 	bool bPreviewPhysicsEnabled = false;

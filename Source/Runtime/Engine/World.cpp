@@ -54,6 +54,7 @@
 #include "Components/ShapeComponent.h"
 
 #include "GameFramework/WorldSettings.h"
+#include "GameFramework/GameModeBase.h"
 
 // Debug
 #include "Asset/AssetManager.h"
@@ -983,6 +984,10 @@ void UWorld::ReleaseWorldReferences(AActor* Actor)
 		MainCamera = nullptr;
 		CreateMainCamera();
 	}
+	if (AuthorityGameMode == Actor)
+	{
+		AuthorityGameMode = nullptr;
+	}
 }
 
 void UWorld::FlushPendingDestroyActors()
@@ -1416,25 +1421,54 @@ void UWorld::BeginPlay()
 	if (PhysicsScene)
 		PhysicsScene->ResetTime();
 
-	// TODO : PlayerPawn, PlayerController Class 설정을 GameMode로 옮겨 수정 가능하게 바꿔야 한다.
-	if (!PlayerPawn)
+	AWorldSettings* WorldSettings = GetWorldSettings();
+	UClass* GameModeClass = WorldSettings ? WorldSettings->DefaultGameMode.Get() : nullptr;
+
+	if (GameModeClass)
 	{
-		for (AActor* Actor : PersistentLevel->GetActors())
+		// GameMode가 정한 클래스로 만든다. 맵에 배치된 Pawn은 플레이어로 쓰지 않는다.
+		if (!AuthorityGameMode)
+			AuthorityGameMode = Cast<AGameModeBase>(SpawnActor(GameModeClass));
+
+		if (AuthorityGameMode)
 		{
-			if (APawn* Pawn = Cast<APawn>(Actor))
-			{
-				PlayerPawn = Pawn;
-				break;
-			}
+			if (!PlayerController)
+				PlayerController = AuthorityGameMode->SpawnPlayerController();
+
+			// TODO: PlayerStart를 추가하면 선택한 PlayerStart의 위치와 Yaw를 넘긴다.
+			if (!PlayerPawn)
+				PlayerPawn = AuthorityGameMode->SpawnDefaultPawnAtTransform(FTransform::Identity);
+		}
+		else
+		{
+			KRS_LOG(Error, "Failed to spawn GameMode: {}", GameModeClass->Name);
 		}
 	}
-	if (!PlayerPawn)
+	else
 	{
-		FTransform Transform = MainCamera ? MainCamera->GetActorTransform() : FTransform::Identity;
-		PlayerPawn = SpawnActor<ADefaultPawn>(NAME_None, &Transform);
+		// GameMode가 None인 맵은 기존 방식을 유지한다.
+		// TODO: 모든 맵에 GameMode를 지정하면 이 코드를 지우고, None일 때 기본 GameMode를 쓴다.
+		if (!PlayerPawn)
+		{
+			for (AActor* Actor : PersistentLevel->GetActors())
+			{
+				if (APawn* Pawn = Cast<APawn>(Actor))
+				{
+					PlayerPawn = Pawn;
+					break;
+				}
+			}
+		}
+
+		if (!PlayerPawn)
+		{
+			FTransform Transform = MainCamera ? MainCamera->GetActorTransform() : FTransform::Identity;
+			PlayerPawn = SpawnActor<ADefaultPawn>(NAME_None, &Transform);
+		}
+
+		if (!PlayerController)
+			PlayerController = SpawnActor<AMyPlayerController>();
 	}
-	if (!PlayerController)
-		PlayerController = SpawnActor<AMyPlayerController>();
 
 	if (PlayerController)
 		PlayerController->SpawnPlayerCameraManager();
@@ -1519,6 +1553,7 @@ void UWorld::EndPlay()
 	}
 	PlayerController = nullptr;
 	PlayerPawn = nullptr;
+	AuthorityGameMode = nullptr;
 	bIsPaused = false;
 }
 
