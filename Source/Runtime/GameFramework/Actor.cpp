@@ -160,15 +160,19 @@ void AActor::Serialize(FStructuredArchive::FRecord Record)
 
 	if (Ar.HasAnyPortFlags(EPropertyPortFlags::PPF_Duplicate))
 	{
-		int32 Num = Components.Num();
+		TArray<UActorComponent*> SerializedComponents;
+		if (Ar.IsSaving())
+			for (auto* Component : Components)
+				if (Component && ShouldSerializeComponent(Component)) SerializedComponents.Add(Component);
+		int32 Num = SerializedComponents.Num();
 		FStructuredArchive::FArray ActorArray = Record.EnterArray("Components", Num);
 		if (Ar.IsLoading())
 			Components.SetNum(Num);
 		for (int32 i = 0; i < Num; ++i)
 		{
-			UObject* Obj = Components[i];
+			UObject* Obj = Ar.IsSaving() ? SerializedComponents[i] : nullptr;
 			ActorArray.EnterElement() << Obj;
-			Components[i] = static_cast<UActorComponent*>(Obj);
+			if (Ar.IsLoading()) Components[i] = static_cast<UActorComponent*>(Obj);
 		}
 
 		UObject* WorldObj = World;
@@ -191,7 +195,7 @@ void AActor::Serialize(FStructuredArchive::FRecord Record)
 	{
 		for (UActorComponent* Component : Components)
 		{
-			if (Component)
+			if (Component && ShouldSerializeComponent(Component))
 			{
 				SavedComponents.Add(Component);
 			}

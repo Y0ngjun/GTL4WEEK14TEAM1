@@ -22,12 +22,11 @@ namespace LandscapeFileFormatPng
 			return false;
 		}
 
-		// 파일 사이즈가 과하게 큰 경우는 현재 지원하지않음 (2.1GB)
-		// TODO : 파일사이즈를 넘어가는 경우 분할을 통해서 읽어오는 방식 사용가능
+		// Bound compressed input as well as decoded samples before allocation.
 		constexpr uint8 PngSignature[] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
 		constexpr int32 MaxCount = (std::numeric_limits<int32>::max)();
 		const std::streamoff FileSize = File.tellg();
-		if (FileSize < static_cast<std::streamoff>(sizeof(PngSignature)) || FileSize > MaxCount)
+		if (FileSize < static_cast<std::streamoff>(sizeof(PngSignature)) || FileSize > 64 * 1024 * 1024)
 		{
 			KRS_LOG(Error, "[Landscape] Invalid heightmap file size: {}", Filename);
 			return false;
@@ -55,6 +54,12 @@ namespace LandscapeFileFormatPng
 		int32 Width = 0;
 		int32 Height = 0;
 		int32 Channels = 0;
+		if (!stbi_info_from_memory(FileBytes.GetData(), FileBytes.Num(), &Width, &Height, &Channels) ||
+		    Width < 2 || Height < 2 || int64(Width) * Height > 4 * 1024 * 1024 || Channels != 1)
+		{
+			KRS_LOG(Error, "[Landscape] Expected single-channel PNG with at most 4194304 samples: {}", Filename);
+			return false;
+		}
 		const std::unique_ptr<stbi_us, decltype(&stbi_image_free)> Pixels(
 		    stbi_load_16_from_memory(FileBytes.GetData(), FileBytes.Num(), &Width, &Height, &Channels, 0),
 		    &stbi_image_free);

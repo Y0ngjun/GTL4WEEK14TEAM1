@@ -49,6 +49,7 @@ public:
 		GetScaleSnapSize = std::move(InGetScaleSnapSize);
 		DrawScaleSnapMenu = std::move(InDrawScaleSnapMenu);
 	}
+	void SetLandscapeAction(std::function<void()> Action) { OpenLandscape = std::move(Action); }
 	void Draw();
 
 	static constexpr float Height = 40.0f;
@@ -58,6 +59,7 @@ private:
 	void DrawPlayGroup();
 	void DrawPlayModeMenu();
 
+	std::function<void()> OpenLandscape;
 	bool bIsOpen = true;
 	TArray<FEditorCommand> Commands;
 	std::function<EPlayModeType()> GetPlayMode;

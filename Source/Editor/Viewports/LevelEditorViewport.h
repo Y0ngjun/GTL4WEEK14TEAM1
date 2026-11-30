@@ -23,6 +23,7 @@ public:
 	// UE의 FEditorViewportClient::DrawHelper와 같은 자리이고 UE에서도 public 멤버다.
 	// UE의 타입은 FEditorCommonDrawHelper이고 기반 클래스에 있다. 이 엔진은 그리드를 레벨 뷰포트만 그리므로 여기에 둔다.
 	FGridRenderer DrawHelper;
+	std::function<void(UWorld*)> DrawLandscapePreview;
 
 private:
 	// 씬 위에 액터마다 UUID 글자를 그린다.

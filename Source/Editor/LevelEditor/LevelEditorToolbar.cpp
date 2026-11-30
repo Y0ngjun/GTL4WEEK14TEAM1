@@ -77,6 +77,8 @@ void FLevelEditorToolbar::Draw()
 	if (bOpen)
 	{
 		DrawPlacementGroup();
+		ImGui::SameLine();
+		if (ImGui::Button("Landscape", {0, EditorCommandUI::GetToolbarButtonSize().y}) && OpenLandscape) OpenLandscape();
 		ImGui::SameLine(0.0f, EditorStyle::Scale(16.0f));
 		DrawPlayGroup();
 	}

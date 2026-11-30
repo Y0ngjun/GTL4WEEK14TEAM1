@@ -1,4 +1,5 @@
 #include "EnginePCH.h"
+#include "Editor/Landscape/LandscapeEditorPanel.h"
 #include "Editor/EditorUI/EditorStyle.h"
 
 #include "Editor/KurisuEd/EditorEngine.h"
@@ -375,6 +376,21 @@ void UEditorEngine::InitEditorRenderers()
 // 레벨 에디터 탭의 패널을 만들고 패널끼리, 패널과 월드·기즈모를 연결한다.
 void UEditorEngine::InitPanels()
 {
+	LandscapePanel = LevelEditorTab->AddPanel<FLandscapeEditorPanel>();
+	LandscapePanel->SetBindings([this]() { return GetEditorWorld(); }, [this]() { return !IsPlaying(); },
+	    [this](AActor* Actor)
+	    {
+		    OutlinerPanel->SelectActor(Actor);
+		    if (UndoHistory.CanRecord())
+		    {
+			    FActorUndoSnapshot Snapshot;
+			    if (EditorUndoUtils::CaptureActorSnapshot(Actor, Snapshot))
+				    UndoHistory.Push(EditorUndoUtils::MakeActorCreateDeleteCommand("Create Landscape", std::move(Snapshot), true));
+			    else UndoHistory.MarkDirty();
+		    }
+	    });
+	LevelEditorTab->GetToolbar()->SetLandscapeAction([this]() { LandscapePanel->Open(); });
+	LevelEditorTab->OnImportLandscape.Add([this]() { LandscapePanel->Open(true); });
 	DetailsPanel = LevelEditorTab->AddPanel<FDetailsPanel>();
 	DetailsPanel->SetImGuiRenderer(ImGuiRenderer.get());
 	// 기본 글꼴(Details 패널)이 정해진 다음에 로그 글꼴을 더한다.
@@ -572,8 +588,9 @@ void UEditorEngine::InitPanels()
 
 	for (int32 i = 0; i < 4; ++i)
 	{
-		if (FEditorViewportClient* Client = ViewportsPanel->GetViewportClient(i))
+		if (FLevelEditorViewportClient* Client = ViewportsPanel->GetViewportClient(i))
 		{
+			Client->DrawLandscapePreview = [this](UWorld* World) { if (LandscapePanel && World == GetEditorWorld()) LandscapePanel->DrawPreview(World); };
 			Client->SetWorld(EditorWorld);
 			AllViewportClients.Add(Client);
 		}
@@ -1747,6 +1764,7 @@ void UEditorEngine::PreExit()
 
 	LevelEditorTab = nullptr;
 	OutputLogPanel = nullptr;
+	LandscapePanel = nullptr;
 	DetailsPanel = nullptr;
 	if (EditorSettings)
 	{
