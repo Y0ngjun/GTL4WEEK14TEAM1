@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "PlayerStart.generated.h"
 
+class UBillboardComponent;
 class UCapsuleComponent;
 class UStaticMeshComponent;
 
@@ -22,4 +23,5 @@ public:
 private:
 	UCapsuleComponent* CapsuleComponent = nullptr;
 	UStaticMeshComponent* ArrowComponent = nullptr;
+	UBillboardComponent* BillboardComponent = nullptr;
 };
