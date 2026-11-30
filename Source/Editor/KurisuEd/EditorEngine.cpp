@@ -1118,14 +1118,16 @@ void UEditorEngine::Tick(const float DeltaTime)
 
 	// 월드를 Tick한다. PIE 중이면 게임 입력을 먼저 넘긴다. 이어서 에셋 에디터 Tick, 피킹과 기즈모 조작을 처리한다.
 	// 게임 입력 처리
-	if (PlayWorld)
-	{
-		// 툴바의 Eject/Possess는 UI를 그리는 도중에 눌리므로 여기서 전환한다.
-		if (bTogglePIESIERequested)
-			ToggleBetweenPIEandSIE();
-		TickPIEInput(DeltaTime);
-	}
+	// 툴바의 Eject/Possess는 UI를 그리는 도중에 눌리므로 여기서 전환한다.
+	if (PlayWorld && bTogglePIESIERequested)
+		ToggleBetweenPIEandSIE();
 	bTogglePIESIERequested = false;
+
+	if ((!PlayWorld || bIsSimulatingInEditor) && MainWindow && ::GetForegroundWindow() == MainWindow->GetHandle() &&
+		EditorManager->GetFocusedTab() == LevelEditorTab && ViewportsPanel->IsFocused())
+		ProcessNavMeshShortcut();
+	if (PlayWorld)
+		TickPIEInput(DeltaTime);
 
 	{
 		SCOPE_CYCLE_COUNTER(STAT_WorldTick);
@@ -2233,6 +2235,17 @@ void UEditorEngine::BuildNavigation()
 	}
 	KRS_LOG(Info, "[NavMesh] Build Navigation 완료: 지형 {}, 정적 메시 {}, 입력 삼각형 {}, 다각형 {}",
 		Result.LandscapeCount, Result.MeshComponentCount, Result.TriangleCount, Result.PolygonCount);
+}
+
+void UEditorEngine::ProcessNavMeshShortcut()
+{
+	constexpr FInputChord Shortcut{EKeyCode::P};
+	if (!EditorSettings || ImGui::GetIO().WantTextInput ||
+		ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup) || !Shortcut.IsPressedThisFrame())
+		return;
+
+	auto& ShowFlags = EditorSettings->GetMutableSettings().ShowFlags;
+	ShowFlags.NavMesh = !ShowFlags.NavMesh;
 }
 
 void UEditorEngine::OpenNavigationSettings()

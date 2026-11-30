@@ -317,6 +317,7 @@ private:
 	void SaveCurrentScene();
 	void SaveSceneAs();
 	void BuildNavigation();
+	void ProcessNavMeshShortcut();
 	void OpenNavigationSettings();
 	void DrawNavigationSettings();
 	FNavAgentProperties NavigationAgentDraft;

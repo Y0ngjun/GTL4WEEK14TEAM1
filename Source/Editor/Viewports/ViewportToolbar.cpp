@@ -19,8 +19,6 @@
 #include "GameFramework/Actor/DecalActor.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/Actor/KurisuCharacter.h"
-#include "GameFramework/Actor/MonsterTruckPawn.h"
-#include "GameFramework/Actor/ToyRoomActors.h"
 #include "GameFramework/WheeledVehicle.h"
 #include "Core/StatOverlay.h"
 #include "Core/Stats/LightweightStats.h"
@@ -665,11 +663,7 @@ void FViewportsPanel::DrawSpawnMenu(FEditorViewportClient& Client)
 	ImGui::SeparatorText("Basic");
 	Spawn("Camera", ACameraActor::StaticClass());
 	Spawn("Character", ACharacter::StaticClass());
-	Spawn("Kurisu Character", AKurisuCharacter::StaticClass());
-	Spawn("Monster Truck", AMonsterTruckPawn::StaticClass());
-	Spawn("Woody Toy", AWoodyToyActor::StaticClass());
-	Spawn("Toy Room Human", AToyRoomHumanActor::StaticClass());
-	Spawn("Toy Room Director", AToyRoomDirector::StaticClass());
+	Spawn("Kurisu", AKurisuCharacter::StaticClass());
 	Spawn("Text", ATextRenderActor::StaticClass());
 	ImGui::SeparatorText("Meshes");
 	Spawn("Skeletal Mesh", ASkeletalMeshActor::StaticClass());
