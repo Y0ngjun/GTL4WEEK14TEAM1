@@ -38,12 +38,13 @@ enum class ENavigationQueryResult : uint8
 	NoNavigationData,
 	NoPath,
 	Error,
+	PartialPath,
 };
 
 struct FNavigationPathResult
 {
 	ENavigationQueryResult Status = ENavigationQueryResult::NoNavigationData;
-	TArray<FVector> PathPoints; // Kurisu 월드 좌표. 완전한 경로일 때만 채운다.
+	TArray<FVector> PathPoints; // Kurisu 월드 좌표. 완전 경로와 부분 경로의 이동 지점.
 	int CorridorPolygonCount = 0;
 	const char* FailedAt = nullptr;
 };

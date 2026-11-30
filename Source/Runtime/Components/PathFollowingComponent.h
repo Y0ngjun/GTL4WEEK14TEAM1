@@ -9,6 +9,7 @@ enum class ENavigationPathFollowStatus : uint8
 	Following,
 	Reached,
 	Blocked,
+	ReachedPartialEnd,
 };
 
 // 한 층의 보행 경로를 따라갈 수평 입력 방향을 계산한다.
@@ -18,7 +19,7 @@ class UPathFollowingComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
-	bool SetPath(const TArray<FVector>& WorldPath, float InAcceptanceRadius);
+	bool SetPath(const TArray<FVector>& WorldPath, float InAcceptanceRadius, bool bPartial = false);
 	void Reset();
 	bool IsFollowing() const { return Status == ENavigationPathFollowStatus::Following; }
 	ENavigationPathFollowStatus GetStatus() const { return Status; }
@@ -31,5 +32,6 @@ private:
 	float AcceptanceRadiusSquared = 0.0f;
 	float ProgressReferenceDistance = -1.0f;
 	float TimeWithoutProgress = 0.0f;
+	bool bFollowingPartialPath = false;
 	ENavigationPathFollowStatus Status = ENavigationPathFollowStatus::Idle;
 };

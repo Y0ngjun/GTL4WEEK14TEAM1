@@ -3,7 +3,7 @@
 
 #include <cmath>
 
-bool UPathFollowingComponent::SetPath(const TArray<FVector>& WorldPath, float InAcceptanceRadius)
+bool UPathFollowingComponent::SetPath(const TArray<FVector>& WorldPath, float InAcceptanceRadius, bool bPartial)
 {
 	if (WorldPath.IsEmpty() || !std::isfinite(InAcceptanceRadius) || InAcceptanceRadius <= 0.0f)
 		return false;
@@ -13,6 +13,7 @@ bool UPathFollowingComponent::SetPath(const TArray<FVector>& WorldPath, float In
 	AcceptanceRadiusSquared = InAcceptanceRadius * InAcceptanceRadius;
 	ProgressReferenceDistance = -1.0f;
 	TimeWithoutProgress = 0.0f;
+	bFollowingPartialPath = bPartial;
 	Status = ENavigationPathFollowStatus::Following;
 	return true;
 }
@@ -23,6 +24,7 @@ void UPathFollowingComponent::Reset()
 	CurrentPointIndex = 0;
 	ProgressReferenceDistance = -1.0f;
 	TimeWithoutProgress = 0.0f;
+	bFollowingPartialPath = false;
 	Status = ENavigationPathFollowStatus::Idle;
 }
 
@@ -67,7 +69,9 @@ FVector UPathFollowingComponent::Update(const FVector& CurrentLocation, float De
 		ProgressReferenceDistance = -1.0f;
 	}
 
+	const ENavigationPathFollowStatus Completion = bFollowingPartialPath
+		? ENavigationPathFollowStatus::ReachedPartialEnd : ENavigationPathFollowStatus::Reached;
 	Reset();
-	Status = ENavigationPathFollowStatus::Reached;
+	Status = Completion;
 	return FVector::ZeroVector;
 }

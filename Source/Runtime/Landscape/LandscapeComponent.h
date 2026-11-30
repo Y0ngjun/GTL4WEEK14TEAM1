@@ -14,9 +14,14 @@ class ULandscapeComponent : public UPrimitiveComponent
 public:
 	ULandscapeComponent();
 	~ULandscapeComponent() override;
+	bool CanEditTransform() const override { return false; }
+	using Super::Serialize;
+	void Serialize(FStructuredArchive::FRecord Record) override;
 
 	// 전체 원본에서 이 컴포넌트에 해당하는 영역을 복사한다.
 	bool Initialize(const FLandscapeHeightfieldData& Source, int32 InSectionBaseX, int32 InSectionBaseY, int32 InComponentSizeQuads);
+	// Rebuild derived CPU/physics data while retaining the serialized component and transform.
+	bool RestoreHeightfield(const FLandscapeHeightfieldData& Source);
 
 	// 청크 전용 런타임 충돌 설정
 	UBodySetup* GetBodySetup() const override;
@@ -59,6 +64,7 @@ private:
 	TSharedPtr<const FLandscapeSharedBuffers> SharedBuffers;
 	TSharedPtr<const FLandscapeHeightmapResource> HeightmapResource;
 	UMaterial* LandscapeMaterial = nullptr;
+	FString MaterialPath;
 
 	mutable UBodySetup* LandscapeBodySetup = nullptr;
 };

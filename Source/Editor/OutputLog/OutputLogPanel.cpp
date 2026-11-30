@@ -870,6 +870,13 @@ void FOutputLogPanel::RegisterCommands()
 			case ENavigationQueryResult::Success:
 				FLog::Log(ELogVerbosity::Info, "[NavMesh] 월드 경로 추종 시작: 경로점 {}개.", Result.PathPoints.Num());
 				break;
+			case ENavigationQueryResult::PartialPath:
+			{
+				const FVector& End = Result.PathPoints.Last();
+				FLog::Log(ELogVerbosity::Info, "[NavMesh] 부분 경로 추종 시작: 도달 가능한 지점 ({:.1f}, {:.1f}, {:.1f})까지 이동합니다.",
+					End.X, End.Y, End.Z);
+				break;
+			}
 			case ENavigationQueryResult::NoNavigationData:
 				FLog::Log(ELogVerbosity::Warning, "[NavMesh] 내비메시가 없습니다. Play를 종료한 뒤 Build Navigation을 실행하세요.");
 				break;
