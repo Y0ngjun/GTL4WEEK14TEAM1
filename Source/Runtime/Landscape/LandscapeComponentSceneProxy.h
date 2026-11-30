@@ -14,6 +14,7 @@ public:
 	void GetDynamicMeshElements(FRenderQueue& Queue, const FViewContext& View) override;
 
 private:
-	FLandscapeVertexFactory VertexFactory;
+	TArray<TUniquePtr<FLandscapeVertexFactory>> VertexFactories;
+	int32 ForcedLOD = -1;
 	bool bReady = false;
 };

@@ -1,9 +1,11 @@
-// LOD 0, subsection 1개. 격자는 공유하고 높이는 컴포넌트별 원본 좌표로 읽는다.
+// Shared full-resolution vertices; LOD index buffers select samples.
 Texture2D<float4> LandscapeHeightmap : register(t16);
 cbuffer LandscapeVertexParameters : register(b12)
 {
     uint2 LandscapeSectionBase;
     uint2 LandscapeHeightmapSize;
+    uint LandscapeSubsectionSizeQuads;
+    uint3 LandscapePadding;
 };
 
 struct FVertexFactoryInput
@@ -13,7 +15,8 @@ struct FVertexFactoryInput
 
 FVFIntermediates VF_GetIntermediates(FVertexFactoryInput Input, float4x4 World, float4x4 NormalMatrix)
 {
-    uint2 Source = Input.Grid.xy + LandscapeSectionBase;
+    uint2 Local = Input.Grid.xy + Input.Grid.zw * LandscapeSubsectionSizeQuads;
+    uint2 Source = Local + LandscapeSectionBase;
     float4 Sample = LandscapeHeightmap.Load(int3(Source, 0));
     uint2 HeightBytes = uint2(round(saturate(Sample.rg) * 255.0));
     float Height = (float((HeightBytes.x << 8) | HeightBytes.y) - 32768.0) / 128.0;
@@ -22,5 +25,5 @@ FVFIntermediates VF_GetIntermediates(FVertexFactoryInput Input, float4x4 World, 
     float3 T = float3(N.z, 0.0, -N.x);
     T = dot(T, T) > 1e-8 ? normalize(T) : float3(1, 0, 0);
     float2 UV = float2(Source) / float2(LandscapeHeightmapSize - 1);
-    return VF_LocalToWorld(float3(Input.Grid.xy, Height), N, float4(T, 1), UV, float4(1, 1, 1, 1), World, NormalMatrix);
+    return VF_LocalToWorld(float3(Local, Height), N, float4(T, 1), UV, float4(1, 1, 1, 1), World, NormalMatrix);
 }

@@ -23,8 +23,11 @@ struct FLandscapeGridConfig
 	int32 SubsectionSizeQuads = 63;
 	int32 NumSubsections = 1;
 
-	// 첫 구현은 63셀, subsection 1개, LOD 0만 지원한다.
-	bool IsSupported() const { return SubsectionSizeQuads == 63 && NumSubsections == 1; }
+	// 2^n - 1 quads, 컴포넌트당 1x1 또는 2x2 subsection.
+	bool IsSupported() const { return SubsectionSizeQuads >= 7 && SubsectionSizeQuads <= 255 &&
+		                              ((SubsectionSizeQuads + 1) & SubsectionSizeQuads) == 0 && (NumSubsections == 1 || NumSubsections == 2); }
+	int32 GetComponentSizeQuads() const { return SubsectionSizeQuads * NumSubsections; }
+	int32 GetNumLODs() const;
 	uint32 GetKey() const { return (uint32(NumSubsections) << 16) | uint32(SubsectionSizeQuads); }
 };
 
@@ -32,9 +35,11 @@ namespace LandscapeRender
 {
 	// GPU 업로드 전의 임시 데이터. 실패하면 두 배열 모두 비운다.
 	bool BuildGrid(const FLandscapeGridConfig& Config, TArray<FLandscapeVertex>& OutVertices, TArray<uint32>& OutIndices);
+	bool BuildLODIndices(const FLandscapeGridConfig& Config, int32 LOD, TArray<uint32>& OutIndices);
+	int32 SelectLOD(float Distance, float ComponentRadius, int32 NumLODs, int32 ForcedLOD = -1);
 }
 
-// 높이 데이터와 무관한 불변 LOD 0 GPU 리소스. 동일 구성의 청크들이 공유한다.
+// 높이와 무관한 공유 정점 버퍼 및 LOD별 인덱스 버퍼. 경계는 모든 LOD에서 원본 해상도를 유지한다.
 class FLandscapeSharedBuffers
 {
 public:
@@ -45,7 +50,8 @@ public:
 	const FLandscapeGridConfig& GetConfig() const { return Config; }
 	uint32 GetNumVertices() const { return NumVertices; }
 	FVertexBuffer* GetVertexBuffer() const { return VertexBuffer.get(); }
-	FIndexBuffer* GetIndexBuffer() const { return IndexBuffer.get(); }
+	FIndexBuffer* GetIndexBuffer(int32 LOD = 0) const { return IndexBuffers[LOD].get(); }
+	int32 GetNumLODs() const { return Config.GetNumLODs(); }
 
 private:
 	friend class FLandscapeSharedBufferCache;
@@ -53,7 +59,7 @@ private:
 	FLandscapeGridConfig Config;
 	uint32 NumVertices = 0;
 	TUniquePtr<FVertexBuffer> VertexBuffer;
-	TUniquePtr<FIndexBuffer> IndexBuffer;
+	TArray<TUniquePtr<FIndexBuffer>> IndexBuffers;
 };
 
 // FRenderDevice가 소유한다. 렌더 리소스 생성과 같은 스레드에서 사용한다.

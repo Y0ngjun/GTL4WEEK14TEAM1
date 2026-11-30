@@ -5,6 +5,7 @@
 #include "Editor/Gizmo/Gizmo.h"
 #include "Editor/Settings/EditorSettings.h"
 #include "Engine/World.h"
+#include "Engine/Level.h"
 #include "Camera/CameraActor.h"
 #include "GameFramework/Actor/StaticMeshActor.h"
 #include "GameFramework/Actor/SkeletalMeshActor.h"
@@ -108,18 +109,18 @@ namespace
 		}
 	}
 
-	ALandscape* CreateFlatLandscapeForCheck(UWorld* World, bool bSlope = false)
+	ALandscape* CreateFlatLandscapeForCheck(UWorld* World, bool bSlope = false, FLandscapeGridConfig Config = {}, bool bCurved = false)
 	{
 		if (!World)
 		{
 			return nullptr;
 		}
 
-		constexpr int32 ComponentSizeQuads = 63;
+		const int32 ComponentSizeQuads = Config.GetComponentSizeQuads();
 		constexpr int32 ComponentCountPerAxis = 2;
 
 		// 정점 수
-		constexpr int32 Size = ComponentSizeQuads * ComponentCountPerAxis + 1;
+		const int32 Size = ComponentSizeQuads * ComponentCountPerAxis + 1;
 
 		// 전체 지형의 원본 높이 데이터를 만든다.
 		FLandscapeHeightfieldData Heightfield;
@@ -129,7 +130,7 @@ namespace
 
 		for (int32 Y = 0; Y < Size; ++Y)
 			for (int32 X = 0; X < Size; ++X)
-				Heightfield.Heights[Y * Size + X] = uint16(32768 + (bSlope ? X * 32 : 0));
+				Heightfield.Heights[Y * Size + X] = uint16(32768 + (bCurved ? int32(1800.0f * std::sin(X * 0.11f) * std::cos(Y * 0.09f)) : bSlope ? X * 16 : 0));
 
 		// 월드를 통해 실제 지형 액터를 생성한다.
 		ALandscape* Landscape = World->SpawnActor<ALandscape>();
@@ -153,7 +154,7 @@ namespace
 		Root->SetRelativeScale3D(FVector(100.0f, 100.0f, 100.0f));
 
 		// 4. 기존 Proxy 구현으로 청크들을 생성한다.
-		if (!Landscape->Initialize(Heightfield, ComponentSizeQuads))
+		if (!Landscape->Initialize(Heightfield, Config))
 		{
 			KRS_LOG(Error, "Landscape test: initialization failed");
 			Landscape->Destroy();
@@ -162,7 +163,7 @@ namespace
 
 		KRS_LOG(Info, "Landscape test: {} x {} vertices, {} components", Size, Size, Landscape->GetLandscapeComponents().Num());
 
-		if (!bSlope)
+		if (!bSlope && !bCurved && Config.SubsectionSizeQuads == 63 && Config.NumSubsections == 1)
 			CheckFlatLandscape(Landscape);
 		return Landscape;
 	}
@@ -685,6 +686,45 @@ void FViewportsPanel::DrawSpawnMenu(FEditorViewportClient& Client)
 	Spawn("Wheeled Vehicle", AWheeledVehicle::StaticClass());
 
 	ImGui::SeparatorText("Landscape");
+	static int32 SizeIndex = 3, SubsectionIndex = 0, Pattern = 2, ForcedLOD = -1;
+	static bool MixedLOD = false;
+	ImGui::Combo("Subsection quads", &SizeIndex, "7\0"
+	                                             "15\0"
+	                                             "31\0"
+	                                             "63\0"
+	                                             "127\0"
+	                                             "255\0");
+	ImGui::Combo("Subsections", &SubsectionIndex, "1 x 1\0"
+	                                              "2 x 2\0");
+	ImGui::Combo("Height pattern", &Pattern, "Flat\0"
+	                                         "Slope\0"
+	                                         "Hills\0");
+	ImGui::SliderInt("Forced LOD (-1 = auto)", &ForcedLOD, -1, 7);
+	ImGui::Checkbox("Alternate LOD 0 / coarsest", &MixedLOD);
+	if (ImGui::MenuItem("Create Configured Landscape"))
+	{
+		FLandscapeGridConfig Config{(1 << (SizeIndex + 3)) - 1, SubsectionIndex + 1};
+		if (ALandscape* Landscape = CreateFlatLandscapeForCheck(World, Pattern == 1, Config, Pattern == 2))
+		{
+			int32 I = 0;
+			for (ULandscapeComponent* C : Landscape->GetLandscapeComponents())
+				C->SetForcedLOD(MixedLOD ? ((I++ % 2) ? Config.GetNumLODs() - 1 : 0) : ForcedLOD);
+			if (OnActorSpawned)
+				OnActorSpawned(Landscape);
+		}
+	}
+	if (ImGui::MenuItem("Apply LOD to Existing Landscapes"))
+	{
+		for (ULevel* Level : World->GetLevels())
+			for (auto* Actor : Level->GetActors())
+				if (auto* Landscape = Cast<ALandscapeProxy>(Actor))
+				{
+					int32 I = 0;
+					for (ULandscapeComponent* C : Landscape->GetLandscapeComponents())
+						C->SetForcedLOD(MixedLOD && C->GetSharedBuffers() ? ((I++ % 2) ? C->GetSharedBuffers()->GetNumLODs() - 1 : 0) : ForcedLOD);
+				}
+	}
+
 
 	if (ImGui::MenuItem("Flat Landscape Test"))
 	{

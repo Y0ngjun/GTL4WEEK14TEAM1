@@ -1,6 +1,7 @@
 #pragma once
 #include "GameFramework/Actor.h"
 #include "LandscapeDataAccess.h"
+#include "LandscapeRender.h"
 #include "LandscapeProxy.generated.h"
 
 class ULandscapeComponent;
@@ -19,14 +20,13 @@ public:
 	ALandscapeProxy() = default;
 	virtual ~ALandscapeProxy() = 0;
 
-
 	bool Initialize(const FLandscapeHeightfieldData& InHeightfield, int32 InComponentSizeQuads);
+	bool Initialize(const FLandscapeHeightfieldData& InHeightfield, const FLandscapeGridConfig& Config);
 	const FLandscapeHeightfieldData& GetHeightfieldData() const { return Heightfield; }
 	const TArray<ULandscapeComponent*>& GetLandscapeComponents() const { return LandscapeComponents; }
 	int32 GetComponentSizeQuads() const { return ComponentSizeQuads; }
 
-
-	protected:
+protected:
 	FLandscapeHeightfieldData Heightfield;
 	// 언리얼도 LandscapeComponents를 ALandscapeProxy에 선언
 	TArray<ULandscapeComponent*> LandscapeComponents;

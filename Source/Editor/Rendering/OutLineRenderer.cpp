@@ -41,7 +41,7 @@ void FOutlineRenderer::SetMesh(UStaticMesh* InMesh)
 }
 
 // 카메라 거리 대신 View별 픽셀 크기와 고정 확장량으로 선택 Outline을 그린다.
-void FOutlineRenderer::OnRender(const FOutline& InOutline, const FMatrix& InViewProj, const FViewportSettings& Viewport)
+void FOutlineRenderer::OnRender(const FOutline& InOutline, const FMatrix& InViewProj, const FViewportSettings& Viewport, const FViewContext& Context)
 {
 	const TArray<UPrimitiveComponent*>& RawTargets = InOutline.GetTargets();
 	if (RawTargets.IsEmpty() || Viewport.Width == 0 || Viewport.Height == 0)
@@ -78,7 +78,7 @@ void FOutlineRenderer::OnRender(const FOutline& InOutline, const FMatrix& InView
 		else if (Cast<ULandscapeComponent>(Target) && Target->GetSceneProxy())
 		{
 			FRenderQueue Packets;
-			Target->GetSceneProxy()->GetDynamicMeshElements(Packets, FViewContext());
+			Target->GetSceneProxy()->GetDynamicMeshElements(Packets, Context);
 			if (!Packets.IsEmpty())
 				VertexFactory = Packets[0].VertexFactory;
 		}
@@ -140,5 +140,5 @@ FOutline::~FOutline() = default;
 
 void FOutline::Render(const FSceneView* View, const FViewportSettings& Viewport) const
 {
-	Renderer->OnRender(*this, View->ViewProjectionMatrix, Viewport);
+	Renderer->OnRender(*this, View->ViewProjectionMatrix, Viewport, View->ToViewContext());
 }

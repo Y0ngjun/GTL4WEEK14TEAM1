@@ -7,6 +7,14 @@
 
 bool ALandscapeProxy::Initialize(const FLandscapeHeightfieldData& InHeightfield, int32 InComponentSizeQuads)
 {
+	return Initialize(InHeightfield, FLandscapeGridConfig{InComponentSizeQuads, 1});
+}
+
+bool ALandscapeProxy::Initialize(const FLandscapeHeightfieldData& InHeightfield, const FLandscapeGridConfig& Config)
+{
+	if (!Config.IsSupported())
+		return false;
+	const int32 InComponentSizeQuads = Config.GetComponentSizeQuads();
 	if (!InHeightfield.IsValid() || InComponentSizeQuads <= 0)
 	{
 		return false;
@@ -28,7 +36,7 @@ bool ALandscapeProxy::Initialize(const FLandscapeHeightfieldData& InHeightfield,
 	TSharedPtr<const FLandscapeHeightmapResource> Heightmap;
 	if (FRenderDevice* Device = FRenderDevice::Get())
 	{
-		Grid = Device->GetLandscapeSharedBufferCache().GetOrCreate({InComponentSizeQuads, 1});
+		Grid = Device->GetLandscapeSharedBufferCache().GetOrCreate(Config);
 		Heightmap = FLandscapeHeightmapResource::Create(Device->GetDevice(), InHeightfield);
 		if (!Grid || !Heightmap)
 			return false;
@@ -37,7 +45,7 @@ bool ALandscapeProxy::Initialize(const FLandscapeHeightfieldData& InHeightfield,
 	const int32 NumQuadsX = InHeightfield.SizeX - 1;
 	const int32 NumQuadsY = InHeightfield.SizeY - 1;
 
-	if (NumQuadsX % InComponentSizeQuads != 0 ||  NumQuadsY % InComponentSizeQuads != 0)
+	if (NumQuadsX % InComponentSizeQuads != 0 || NumQuadsY % InComponentSizeQuads != 0)
 	{
 		return false;
 	}

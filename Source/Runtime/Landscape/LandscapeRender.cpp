@@ -3,42 +3,106 @@
 
 #include "Render/Buffer.h"
 
+int32 FLandscapeGridConfig::GetNumLODs() const
+{
+	if (!IsSupported())
+		return 0;
+	int32 Count = 0;
+	for (int32 V = SubsectionSizeQuads + 1; V > 1; V >>= 1)
+		++Count;
+	return Count;
+}
+
+int32 LandscapeRender::SelectLOD(float Distance, float ComponentRadius, int32 NumLODs, int32 ForcedLOD)
+{
+	if (NumLODs <= 1)
+		return 0;
+	if (ForcedLOD >= 0)
+		return std::min(ForcedLOD, NumLODs - 1);
+	float Threshold = std::max(ComponentRadius, 1.0f) * 4.0f;
+	int32 LOD = 0;
+	while (LOD + 1 < NumLODs && Distance > Threshold)
+	{
+		++LOD;
+		Threshold *= 2.0f;
+	}
+	return LOD;
+}
+
+bool LandscapeRender::BuildLODIndices(const FLandscapeGridConfig& Config, int32 LOD, TArray<uint32>& OutIndices)
+{
+	OutIndices.Reset();
+	if (!Config.IsSupported() || LOD < 0 || LOD >= Config.GetNumLODs())
+		return false;
+	const int32 Q = Config.SubsectionSizeQuads, V = Q + 1;
+	const int32 CoarseQuads = (V >> LOD) - 1;
+	// Every subsection boundary retains LOD 0 samples. Adjacent components can
+	// choose any LOD independently without cracks, including curved heightfields.
+	for (int32 SY = 0; SY < Config.NumSubsections; ++SY)
+		for (int32 SX = 0; SX < Config.NumSubsections; ++SX)
+		{
+			const uint32 Base = (SY * Config.NumSubsections + SX) * V * V;
+			auto Index = [&](int32 X, int32 Y)
+			{
+				return Base + uint32(Y * V + X);
+			};
+			auto Triangle = [&](uint32 A, uint32 B, uint32 C)
+			{
+				OutIndices.Add(A);
+				OutIndices.Add(B);
+				OutIndices.Add(C);
+			};
+			for (int32 Y = 0; Y < CoarseQuads; ++Y)
+				for (int32 X = 0; X < CoarseQuads; ++X)
+				{
+					const int32 X0 = X * Q / CoarseQuads, X1 = (X + 1) * Q / CoarseQuads;
+					const int32 Y0 = Y * Q / CoarseQuads, Y1 = (Y + 1) * Q / CoarseQuads;
+					if (LOD == 0 || (X0 > 0 && Y0 > 0 && X1 < Q && Y1 < Q))
+					{
+						Triangle(Index(X0, Y0), Index(X1, Y0), Index(X1, Y1));
+						Triangle(Index(X0, Y0), Index(X1, Y1), Index(X0, Y1));
+						continue;
+					}
+					// A fan subdivides only exterior edges; interior edges remain coarse.
+					const uint32 Center = Index((X0 + X1) / 2, (Y0 + Y1) / 2);
+					TArray<uint32> Ring;
+					Ring.Add(Index(X0, Y0));
+					if (Y0 == 0)
+						for (int32 I = X0 + 1; I < X1; ++I)
+							Ring.Add(Index(I, Y0));
+					Ring.Add(Index(X1, Y0));
+					if (X1 == Q)
+						for (int32 I = Y0 + 1; I < Y1; ++I)
+							Ring.Add(Index(X1, I));
+					Ring.Add(Index(X1, Y1));
+					if (Y1 == Q)
+						for (int32 I = X1 - 1; I > X0; --I)
+							Ring.Add(Index(I, Y1));
+					Ring.Add(Index(X0, Y1));
+					if (X0 == 0)
+						for (int32 I = Y1 - 1; I > Y0; --I)
+							Ring.Add(Index(X0, I));
+					for (int32 I = 0; I < Ring.Num(); ++I)
+						Triangle(Center, Ring[I], Ring[(I + 1) % Ring.Num()]);
+				}
+		}
+	return true;
+}
+
 bool LandscapeRender::BuildGrid(const FLandscapeGridConfig& Config, TArray<FLandscapeVertex>& OutVertices, TArray<uint32>& OutIndices)
 {
 	OutVertices.Reset();
 	OutIndices.Reset();
 	if (!Config.IsSupported())
 		return false;
-
-	const int32 SizeVerts = Config.SubsectionSizeQuads + 1;
-	OutVertices.Reserve(SizeVerts * SizeVerts);
-	for (int32 SubY = 0; SubY < Config.NumSubsections; ++SubY)
-		for (int32 SubX = 0; SubX < Config.NumSubsections; ++SubX)
-			for (int32 Y = 0; Y < SizeVerts; ++Y)
-				for (int32 X = 0; X < SizeVerts; ++X)
-					OutVertices.Add(FLandscapeVertex{
-					    uint8(X), uint8(Y), uint8(SubX), uint8(SubY)});
-
-	// LandscapeDataAccess와 같은 Z-up 삼각형 방향. 높이/컴포넌트에는 의존하지 않는다.
-	OutIndices.Reserve(Config.SubsectionSizeQuads * Config.SubsectionSizeQuads * 6);
-	for (int32 Y = 0; Y < Config.SubsectionSizeQuads; ++Y)
-	{
-		for (int32 X = 0; X < Config.SubsectionSizeQuads; ++X)
-		{
-			const uint32 A = uint32(Y * SizeVerts + X);
-			const uint32 B = A + 1;
-			const uint32 C = A + SizeVerts;
-			const uint32 D = C + 1;
-			OutIndices.Add(A);
-			OutIndices.Add(B);
-			OutIndices.Add(D);
-			OutIndices.Add(A);
-			OutIndices.Add(D);
-			OutIndices.Add(C);
-		}
-	}
-		
-	return true;
+	const int32 V = Config.SubsectionSizeQuads + 1;
+	OutVertices.Reserve(V * V * Config.NumSubsections * Config.NumSubsections);
+	for (int32 SY = 0; SY < Config.NumSubsections; ++SY)
+		for (int32 SX = 0; SX < Config.NumSubsections; ++SX)
+			for (int32 Y = 0; Y < V; ++Y)
+				for (int32 X = 0; X < V; ++X)
+					OutVertices.Add({uint8(X), uint8(Y), uint8(SX), uint8(SY)});
+	return BuildLODIndices(Config, 0, OutIndices);
 }
 
 FLandscapeSharedBuffers::~FLandscapeSharedBuffers() = default;
@@ -70,20 +134,26 @@ TSharedPtr<const FLandscapeSharedBuffers> FLandscapeSharedBufferCache::GetOrCrea
 	VertexDesc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
 	Buffers->VertexBuffer = MakeUnique<FVertexBuffer>(Device, VertexDesc, uint32(sizeof(FLandscapeVertex)), Vertices.GetData());
 
-	// 지원 격자는 정점 4096개다. 기존 RenderDevice 생성 경로와 같이 16비트로 압축한다.
-	TArray<uint16> CompactIndices;
-	CompactIndices.Reserve(Indices.Num());
-	for (uint32 Index : Indices)
-		CompactIndices.Add(uint16(Index));
-	D3D11_BUFFER_DESC IndexDesc{};
-	IndexDesc.Usage = D3D11_USAGE_IMMUTABLE;
-	IndexDesc.ByteWidth = uint32(CompactIndices.Num() * sizeof(uint16));
-	IndexDesc.BindFlags = D3D11_BIND_INDEX_BUFFER;
-	Buffers->IndexBuffer = MakeUnique<FIndexBuffer>(Device, IndexDesc, Indices.Num(), CompactIndices.GetData(), DXGI_FORMAT_R16_UINT);
-	if (!Buffers->VertexBuffer || !Buffers->VertexBuffer->GetBuffer() || !Buffers->IndexBuffer || !Buffers->IndexBuffer->GetBuffer())
+	for (int32 LOD = 0; LOD < Config.GetNumLODs(); ++LOD)
 	{
-		KRS_LOG(Error, "Landscape: failed to create shared grid GPU buffers");
-		return nullptr;
+		if (!LandscapeRender::BuildLODIndices(Config, LOD, Indices))
+			return nullptr;
+		TArray<uint16> Compact;
+		// Keep the reserved 0xffff index out of 16-bit draw calls.
+		const bool Use16 = Vertices.Num() < 65536;
+		if (Use16)
+			for (uint32 I : Indices)
+				Compact.Add(uint16(I));
+		D3D11_BUFFER_DESC Desc{};
+		Desc.Usage = D3D11_USAGE_IMMUTABLE;
+		Desc.ByteWidth = uint32(Indices.Num() * (Use16 ? sizeof(uint16) : sizeof(uint32)));
+		Desc.BindFlags = D3D11_BIND_INDEX_BUFFER;
+		auto Buffer = MakeUnique<FIndexBuffer>(Device, Desc, Indices.Num(),
+		                                       Use16 ? static_cast<const void*>(Compact.GetData()) : static_cast<const void*>(Indices.GetData()),
+		                                       Use16 ? DXGI_FORMAT_R16_UINT : DXGI_FORMAT_R32_UINT);
+		if (!Buffers->VertexBuffer->GetBuffer() || !Buffer->GetBuffer())
+			return nullptr;
+		Buffers->IndexBuffers.Add(std::move(Buffer));
 	}
 
 	Entries.emplace(Key, Buffers);

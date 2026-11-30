@@ -24,6 +24,12 @@ public:
 	UMaterial* GetMaterial(int32 SlotIndex) const override;
 	void SetMaterial(int32 SlotIndex, UMaterial* InMaterial) override;
 
+	void SetForcedLOD(int32 LOD)
+	{
+		ForcedLOD = std::max(-1, LOD);
+		MarkRenderStateDirty();
+	}
+	int32 GetForcedLOD() const { return ForcedLOD; }
 	int32 GetSectionBaseX() const { return SectionBaseX; }
 	int32 GetSectionBaseY() const { return SectionBaseY; }
 	int32 GetComponentSizeQuads() const { return ComponentSizeQuads; }
@@ -34,6 +40,7 @@ public:
 	}
 
 private:
+	int32 ForcedLOD = -1;
 	int32 SectionBaseX = 0;
 	int32 SectionBaseY = 0;
 	int32 ComponentSizeQuads = 0;

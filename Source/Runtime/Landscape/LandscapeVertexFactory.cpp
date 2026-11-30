@@ -6,22 +6,22 @@
 FLandscapeVertexFactory::~FLandscapeVertexFactory() = default;
 
 bool FLandscapeVertexFactory::Init(TSharedPtr<const FLandscapeSharedBuffers> InGrid,
-                                  TSharedPtr<const FLandscapeHeightmapResource> InHeightmap, int32 BaseX, int32 BaseY)
+                                   TSharedPtr<const FLandscapeHeightmapResource> InHeightmap, int32 BaseX, int32 BaseY, int32 LOD)
 {
-	if (!InGrid || !InHeightmap || !InHeightmap->GetSRV() || BaseX < 0 || BaseY < 0 ||
-	    uint64(BaseX) + InGrid->GetConfig().SubsectionSizeQuads >= InHeightmap->GetSizeX() ||
-	    uint64(BaseY) + InGrid->GetConfig().SubsectionSizeQuads >= InHeightmap->GetSizeY())
+	if (!InGrid || !InHeightmap || !InHeightmap->GetSRV() || BaseX < 0 || BaseY < 0 || LOD < 0 || LOD >= InGrid->GetNumLODs() ||
+	    uint64(BaseX) + InGrid->GetConfig().GetComponentSizeQuads() >= InHeightmap->GetSizeX() ||
+	    uint64(BaseY) + InGrid->GetConfig().GetComponentSizeQuads() >= InHeightmap->GetSizeY())
 		return false;
 	auto Constants = RenderCommand::CreateConstantBuffer(sizeof(FLandscapeVertexParameters));
 	if (!Constants || !Constants->GetBuffer())
 		return false;
-	FLandscapeVertexParameters Data{uint32(BaseX), uint32(BaseY), InHeightmap->GetSizeX(), InHeightmap->GetSizeY()};
+	FLandscapeVertexParameters Data{uint32(BaseX), uint32(BaseY), InHeightmap->GetSizeX(), InHeightmap->GetSizeY(), uint32(InGrid->GetConfig().SubsectionSizeQuads)};
 	RenderCommand::UpdateBufferData(Constants.get(), &Data, sizeof(Data));
 	Grid = std::move(InGrid);
 	Heightmap = std::move(InHeightmap);
 	Parameters = std::move(Constants);
 	VertexBuffer = Grid->GetVertexBuffer();
-	IndexBuffer = Grid->GetIndexBuffer();
+	IndexBuffer = Grid->GetIndexBuffer(LOD);
 	return true;
 }
 

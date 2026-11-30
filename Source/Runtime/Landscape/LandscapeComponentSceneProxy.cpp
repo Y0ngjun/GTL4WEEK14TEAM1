@@ -16,9 +16,19 @@ void FLandscapeComponentSceneProxy::UpdateRenderState()
 	bReady = false;
 	auto* Component = static_cast<ULandscapeComponent*>(GetComponent());
 	UMaterial* Material = Component->GetMaterial(0);
-	if (!Material || !VertexFactory.Init(Component->GetSharedBuffers(), Component->GetHeightmapResource(),
-	                                     Component->GetSectionBaseX(), Component->GetSectionBaseY()))
+	VertexFactories.Reset();
+	ForcedLOD = Component->GetForcedLOD();
+	if (!Material || !Component->GetSharedBuffers())
 		return;
+	for (int32 LOD = 0; LOD < Component->GetSharedBuffers()->GetNumLODs(); ++LOD)
+	{
+		auto Factory = MakeUnique<FLandscapeVertexFactory>();
+		if (!Factory->Init(Component->GetSharedBuffers(), Component->GetHeightmapResource(),
+		                   Component->GetSectionBaseX(), Component->GetSectionBaseY(), LOD))
+			return;
+		VertexFactories.Add(std::move(Factory));
+	}
+
 	auto State = MakeShared<FMeshRenderState>();
 	State->Sections.Add({Material, 0, Component->GetSharedBuffers()->GetIndexBuffer()->GetIndexCount()});
 	RenderState = std::move(State);
@@ -31,9 +41,11 @@ void FLandscapeComponentSceneProxy::GetDynamicMeshElements(FRenderQueue& Queue, 
 		return;
 	FRenderPacket& Packet = Queue.AddDefaulted_GetRef();
 	Packet.Proxy = this;
-	Packet.VertexFactory = &VertexFactory;
-	Packet.Material = GetSection(0).Material;
-	Packet.IndexCount = GetSection(0).IndexCount;
 	const FVector Delta = GetBounds().Center - View.CameraPosition;
+	const int32 LOD = LandscapeRender::SelectLOD(Delta.Length(), GetBounds().Extent.Length(),
+	                                             VertexFactories.Num(), View.bOrthographic && ForcedLOD < 0 ? 0 : ForcedLOD);
+	Packet.VertexFactory = VertexFactories[LOD].get();
+	Packet.Material = GetSection(0).Material;
+	Packet.IndexCount = Packet.VertexFactory->GetIndexBuffer()->GetIndexCount();
 	Packet.CameraToParticleDistance = Delta.Dot(Delta);
 }
