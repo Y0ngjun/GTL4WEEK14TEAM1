@@ -74,15 +74,6 @@ uint16 FLandscapeHeightfieldData::GetRawHeight(int32 X, int32 Y) const
 	return Heights[GetSampleIndex(X, Y)];
 }
 
-namespace
-{
-	// uint16 높이 데이터에서 로컬 높이 0을 나타내는 값
-	constexpr int32 LandscapeHeightZeroPoint = 32768;
-
-	// 로컬 높이 1에 해당하는 저장값의 변화량
-	constexpr float LandscapeHeightUnitsPerLocalUnit = 128.0f;
-}
-
 namespace LandscapeDataAccess
 {
 	float GetLocalHeight(uint16 Height)
@@ -94,6 +85,71 @@ namespace LandscapeDataAccess
 	FVector GetLocalVertex(const FLandscapeHeightfieldData& Data, int32 X, int32 Y)
 	{
 		return FVector(float(X), float(Y), GetLocalHeight(Data.GetRawHeight(X, Y)));
+	}
+
+	bool TryGetSurfaceAtWorldXY(const FLandscapeHeightfieldData& Data, const FMatrix& LandscapeToWorld, const FVector2& WorldXY, float& OutWorldZ, FVector& OutWorldNormal)
+	{
+		if (!Data.IsValid() || !IsSupportedTransform(LandscapeToWorld))
+		{
+			return false;
+		}
+
+		// 월드 축에 정렬된 격자의 간격과 높이 배율
+		const auto& Matrix = LandscapeToWorld.M;
+		const float CellSizeX = Matrix[0][0];
+		const float CellSizeY = Matrix[1][1];
+		const float HeightScale = Matrix[2][2];
+		if (CellSizeX <= 0.0f || CellSizeY <= 0.0f || HeightScale <= 0.0f ||
+		    Matrix[0][1] != 0.0f || Matrix[0][2] != 0.0f || Matrix[1][0] != 0.0f ||
+		    Matrix[1][2] != 0.0f || Matrix[2][0] != 0.0f || Matrix[2][1] != 0.0f)
+		{
+			return false;
+		}
+
+		const FVector WorldOrigin(Matrix[3][0], Matrix[3][1], Matrix[3][2]);
+		const float LastX = float(Data.SizeX - 1);
+		const float LastY = float(Data.SizeY - 1);
+		const float MaxWorldX = WorldOrigin.X + LastX * CellSizeX;
+		const float MaxWorldY = WorldOrigin.Y + LastY * CellSizeY;
+		if (!std::isfinite(MaxWorldX) || !std::isfinite(MaxWorldY) ||
+		    !(WorldXY.X >= WorldOrigin.X && WorldXY.X <= MaxWorldX &&
+		      WorldXY.Y >= WorldOrigin.Y && WorldXY.Y <= MaxWorldY))
+		{
+			return false;
+		}
+
+		// 마지막 샘플 경계의 마지막 셀 선택
+		const float GridX = WorldXY.X == MaxWorldX ? LastX : FMath::Min((WorldXY.X - WorldOrigin.X) / CellSizeX, LastX);
+		const float GridY = WorldXY.Y == MaxWorldY ? LastY : FMath::Min((WorldXY.Y - WorldOrigin.Y) / CellSizeY, LastY);
+		const int32 CellX = FMath::Min(FMath::FloorToInt(GridX), Data.SizeX - 2);
+		const int32 CellY = FMath::Min(FMath::FloorToInt(GridY), Data.SizeY - 2);
+		const float U = GridX - float(CellX);
+		const float V = GridY - float(CellY);
+
+		const float H00 = GetLocalHeight(Data.GetRawHeight(CellX, CellY));
+		const float H11 = GetLocalHeight(Data.GetRawHeight(CellX + 1, CellY + 1));
+		float DeltaX;
+		float DeltaY;
+
+		// BuildGridIndices와 같은 00–11 대각선의 삼각형 선택
+		if (U >= V)
+		{
+			const float H10 = GetLocalHeight(Data.GetRawHeight(CellX + 1, CellY));
+			DeltaX = H10 - H00;
+			DeltaY = H11 - H10;
+		}
+		else
+		{
+			const float H01 = GetLocalHeight(Data.GetRawHeight(CellX, CellY + 1));
+			DeltaX = H11 - H01;
+			DeltaY = H01 - H00;
+		}
+
+		// 같은 삼각형 평면의 월드 높이와 단위 노멀
+		OutWorldZ = WorldOrigin.Z + (H00 + U * DeltaX + V * DeltaY) * HeightScale;
+		OutWorldNormal = FVector(-DeltaX * HeightScale / CellSizeX,
+		                         -DeltaY * HeightScale / CellSizeY, 1.0f).GetSafeNormal();
+		return true;
 	}
 
 	FVector2 GetLandscapeUV(const FLandscapeHeightfieldData& Data, int32 X, int32 Y)

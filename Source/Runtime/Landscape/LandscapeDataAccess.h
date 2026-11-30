@@ -40,12 +40,22 @@ struct FLandscapeNavigationGeometry
 
 namespace LandscapeDataAccess
 {
+	// uint16 높이 데이터에서 로컬 높이 0을 나타내는 값
+	constexpr int32 LandscapeHeightZeroPoint = 32768;
+
+	// 로컬 높이 1에 해당하는 저장값의 변화량
+	constexpr float LandscapeHeightUnitsPerLocalUnit = 128.0f;
+
 	// 언리얼과 같은 높이 디코딩 규칙.
 	float GetLocalHeight(uint16 Height);
 
 	// 전체 지형 기준 로컬 정점.
 	// 반환: (X, Y, 디코딩한 높이)
 	FVector GetLocalVertex(const FLandscapeHeightfieldData& Data, int32 X, int32 Y);
+
+	// 양수 스케일로 월드 XY에 정렬된 격자의 높이와 면 노멀 조회
+	// 전체 격자는 루트 행렬, 청크는 배치가 반영된 청크 월드 행렬
+	bool TryGetSurfaceAtWorldXY(const FLandscapeHeightfieldData& Data, const FMatrix& LandscapeToWorld, const FVector2& WorldXY, float& OutWorldZ, FVector& OutWorldNormal);
 
 	// 전체 지형 기준 0~1 UV.
 	FVector2 GetLandscapeUV(const FLandscapeHeightfieldData& Data, int32 X, int32 Y);

@@ -1,11 +1,25 @@
 #include "EnginePCH.h"
 #include "LandscapeComponent.h"
-
 #include "LandscapeProxy.h"
 #include "Components/SceneComponent.h"
 #include "UObject/Casts.h"
 #include "LandscapeComponentSceneProxy.h"
 #include "Asset/AssetManager.h"
+#include "Physics/BodySetup.h"
+
+ULandscapeComponent::ULandscapeComponent()
+{
+	Mobility = EComponentMobility::Static;
+	BodyInstance.bSimulatePhysics = false;
+	BodyInstance.SetCollisionProfileName(FName("BlockAll"));
+}
+
+ULandscapeComponent::~ULandscapeComponent()
+{
+	DestroyPhysicsState();
+	delete LandscapeBodySetup;
+}
+
 
 bool ULandscapeComponent::Initialize(const FLandscapeHeightfieldData& Source, int32 InSectionBaseX, int32 InSectionBaseY, int32 InComponentSizeQuads)
 {
@@ -84,8 +98,25 @@ bool ULandscapeComponent::Initialize(const FLandscapeHeightfieldData& Source, in
 	return true;
 }
 
-void ULandscapeComponent::SetRenderResources(TSharedPtr<const FLandscapeSharedBuffers> InGrid,
-                                            TSharedPtr<const FLandscapeHeightmapResource> InHeightmap)
+UBodySetup* ULandscapeComponent::GetBodySetup() const
+{
+	if (!Heightfield.IsValid())
+	{
+		return nullptr;
+	}
+	if (!LandscapeBodySetup)
+	{
+		LandscapeBodySetup = NewObject<UBodySetup>(const_cast<ULandscapeComponent*>(this));
+		if (LandscapeBodySetup)
+		{
+			LandscapeBodySetup->HeightfieldData = &Heightfield;
+		}
+	}
+
+	return LandscapeBodySetup;
+}
+
+void ULandscapeComponent::SetRenderResources(TSharedPtr<const FLandscapeSharedBuffers> InGrid, TSharedPtr<const FLandscapeHeightmapResource> InHeightmap)
 {
 	SharedBuffers = std::move(InGrid);
 	HeightmapResource = std::move(InHeightmap);
@@ -111,8 +142,7 @@ void ULandscapeComponent::SetMaterial(int32 SlotIndex, UMaterial* InMaterial)
 	}
 }
 
-FLandscapeComponentDataInterface::FLandscapeComponentDataInterface(const ULandscapeComponent& InComponent)
-    : Component(InComponent)
+FLandscapeComponentDataInterface::FLandscapeComponentDataInterface(const ULandscapeComponent& InComponent) : Component(InComponent)
 {
 }
 
@@ -135,3 +165,5 @@ FVector FLandscapeComponentDataInterface::GetWorldVertex(int32 LocalX, int32 Loc
 {
 	return Component.GetWorldMatrix().TransformPosition(GetLocalVertex(LocalX, LocalY));
 }
+
+

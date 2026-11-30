@@ -12,14 +12,24 @@ class ULandscapeComponent : public UPrimitiveComponent
 	GENERATED_BODY()
 
 public:
+	ULandscapeComponent();
+	~ULandscapeComponent() override;
+
 	// 전체 원본에서 이 컴포넌트에 해당하는 영역을 복사한다.
 	bool Initialize(const FLandscapeHeightfieldData& Source, int32 InSectionBaseX, int32 InSectionBaseY, int32 InComponentSizeQuads);
-	void SetRenderResources(TSharedPtr<const FLandscapeSharedBuffers> InGrid,
-	                        TSharedPtr<const FLandscapeHeightmapResource> InHeightmap);
-	const TSharedPtr<const FLandscapeSharedBuffers>& GetSharedBuffers() const { return SharedBuffers; }
-	const TSharedPtr<const FLandscapeHeightmapResource>& GetHeightmapResource() const { return HeightmapResource; }
+
+	// 청크 전용 런타임 충돌 설정
+	UBodySetup* GetBodySetup() const override;
+
+	void SetRenderResources(TSharedPtr<const FLandscapeSharedBuffers> InGrid, TSharedPtr<const FLandscapeHeightmapResource> InHeightmap);
+
+	const TSharedPtr<const FLandscapeSharedBuffers>& GetSharedBuffers() const {	return SharedBuffers; }
+
+	const TSharedPtr<const FLandscapeHeightmapResource>& GetHeightmapResource() const {	return HeightmapResource; }
+
 	FPrimitiveSceneProxy* CreateSceneProxy() override;
 	FBox CalcLocalBounds() const override { return LocalBounds; }
+
 	int32 GetNumMaterials() const override { return 1; }
 	UMaterial* GetMaterial(int32 SlotIndex) const override;
 	void SetMaterial(int32 SlotIndex, UMaterial* InMaterial) override;
@@ -29,15 +39,14 @@ public:
 		ForcedLOD = std::max(-1, LOD);
 		MarkRenderStateDirty();
 	}
+
 	int32 GetForcedLOD() const { return ForcedLOD; }
+
 	int32 GetSectionBaseX() const { return SectionBaseX; }
 	int32 GetSectionBaseY() const { return SectionBaseY; }
 	int32 GetComponentSizeQuads() const { return ComponentSizeQuads; }
 
-	const FLandscapeHeightfieldData& GetHeightfieldData() const
-	{
-		return Heightfield;
-	}
+	const FLandscapeHeightfieldData& GetHeightfieldData() const	{ return Heightfield; }
 
 private:
 	int32 ForcedLOD = -1;
@@ -50,4 +59,6 @@ private:
 	TSharedPtr<const FLandscapeSharedBuffers> SharedBuffers;
 	TSharedPtr<const FLandscapeHeightmapResource> HeightmapResource;
 	UMaterial* LandscapeMaterial = nullptr;
+
+	mutable UBodySetup* LandscapeBodySetup = nullptr;
 };
