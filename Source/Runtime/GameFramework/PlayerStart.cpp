@@ -2,6 +2,7 @@
 #include "GameFramework/PlayerStart.h"
 
 #include "Asset/AssetManager.h"
+#include "Components/BillboardComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 
@@ -32,4 +33,23 @@ APlayerStart::APlayerStart()
 	ArrowComponent->SetCastShadow(false);
 	ArrowComponent->SetReceiveShadow(false);
 	ArrowComponent->bReceivesDecals = false;
+
+	// 에디터에서 PlayerStart를 알아보고 클릭해서 선택할 수 있게 하는 아이콘.
+	BillboardComponent = CreateDefaultSubobject<UBillboardComponent>("UBillboardComponent");
+	BillboardComponent->SetEditorIcon(true);
+	BillboardComponent->SetIconSize(100.0f);
+	BillboardComponent->SetHiddenInGame(true);
+	BillboardComponent->SetHiddenInDetails(true);
+	BillboardComponent->SetupAttachment(CapsuleComponent);
+	BillboardComponent->SetCollisionProfileName(FName("NoCollision"));
+	BillboardComponent->bGenerateOverlapEvents = false;
+
+	UMaterial* Base = UAssetManager::GetAssetByPath<UMaterial>("BillboardMaterial");
+	UTexture2D* Icon = UAssetManager::Get().LoadTexture("Engine/Icons/PlayerStart.png");
+	if (Base && Icon)
+	{
+		UMaterial* IconMat = UMaterial::CreateInstance(Base);
+		IconMat->Textures[0] = Icon;
+		BillboardComponent->SetMaterial(0, IconMat);
+	}
 }

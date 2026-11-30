@@ -4,6 +4,8 @@
 #include "LandscapeComponent.h"
 #include "Components/SceneComponent.h"
 #include "Render/RenderDevice.h"
+#include "Asset/AssetManager.h"
+#include "Render/Material.h"
 
 bool ALandscapeProxy::Initialize(const FLandscapeHeightfieldData& InHeightfield, int32 InComponentSizeQuads)
 {
@@ -12,7 +14,7 @@ bool ALandscapeProxy::Initialize(const FLandscapeHeightfieldData& InHeightfield,
 
 bool ALandscapeProxy::Initialize(const FLandscapeHeightfieldData& InHeightfield, const FLandscapeGridConfig& Config)
 {
-	if (!Config.IsSupported())
+	if (!ValidateSize(InHeightfield.SizeX, InHeightfield.SizeY, Config))
 		return false;
 	const int32 InComponentSizeQuads = Config.GetComponentSizeQuads();
 	if (!InHeightfield.IsValid() || InComponentSizeQuads <= 0)
@@ -104,15 +106,111 @@ bool ALandscapeProxy::Initialize(const FLandscapeHeightfieldData& InHeightfield,
 				return false;
 			}
 			Component->SetRenderResources(Grid, Heightmap);
+			Component->SetMaterial(0, MaterialPath.empty() ? nullptr : UAssetManager::GetAssetByPath<UMaterial>(MaterialPath));
 		}
 	}
 
 	// 모든 청크의 초기화가 성공한 뒤 전체 지형 데이터를 확정한다.
 	Heightfield = InHeightfield;
 	ComponentSizeQuads = InComponentSizeQuads;
+	GridConfig = Config;
 
 	// 완성된 청크들을 월드에 등록
 	RegisterAllComponents();
 
 	return true;
+}
+
+
+bool ALandscapeProxy::ValidateSize(int32 X, int32 Y, const FLandscapeGridConfig& Config)
+{
+	if (!Config.IsSupported() || X < 2 || Y < 2 || int64(X) * Y > MaxSamples ||
+	    X > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION || Y > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION)
+		return false;
+	const int32 Q = Config.GetComponentSizeQuads();
+	return (X - 1) % Q == 0 && (Y - 1) % Q == 0 && int64((X - 1) / Q) * ((Y - 1) / Q) <= MaxComponents;
+}
+
+bool ALandscapeProxy::ShouldSerializeComponent(const UActorComponent* Component) const
+{
+	return LandscapeComponents.Find(const_cast<ULandscapeComponent*>(Cast<ULandscapeComponent>(Component))) == INDEX_NONE;
+}
+
+void ALandscapeProxy::SetLandscapeMaterial(UMaterial* Material)
+{
+	MaterialPath = Material ? Material->GetPath() : FString();
+	for (auto* Component : LandscapeComponents) Component->SetMaterial(0, Material);
+}
+
+void ALandscapeProxy::RegisterAllComponents()
+{
+	if (bPendingRebuild)
+	{
+		bPendingRebuild = false;
+		FLandscapeHeightfieldData Source = Heightfield;
+		if (!Initialize(Source, GridConfig))
+			KRS_LOG(Error, "Landscape: could not rebuild components for {}", GetName());
+	}
+	Super::RegisterAllComponents();
+}
+
+void ALandscapeProxy::Serialize(FStructuredArchive::FRecord Record)
+{
+	FArchive& Ar = Record.GetUnderlyingArchive();
+	if (Ar.IsLoading())
+	{
+		const auto Previous = LandscapeComponents;
+		LandscapeComponents.Reset();
+		for (auto* Component : Previous) DestroyComponent(Component);
+	}
+	Super::Serialize(Record);
+	// Optional for levels written before Landscape persistence was introduced.
+	auto Slot = Record.TryEnterField("Landscape", Ar.IsSaving());
+	if (!Slot) return;
+	auto Data = Slot.GetValue().EnterRecord();
+	int32 Version = 1;
+	Data << SA_VALUE("Version", Version);
+	Data << SA_VALUE("SizeX", Heightfield.SizeX) << SA_VALUE("SizeY", Heightfield.SizeY);
+	Data << SA_VALUE("SubsectionSizeQuads", GridConfig.SubsectionSizeQuads) << SA_VALUE("NumSubsections", GridConfig.NumSubsections);
+	Data << SA_VALUE("Material", MaterialPath);
+	// Fixed-width hex preserves uint16 samples, is endian-independent and avoids JSON number arrays.
+	FString Encoded;
+	if (Ar.IsSaving())
+	{
+		static constexpr char Digits[] = "0123456789abcdef";
+		Encoded.reserve(size_t(Heightfield.Heights.Num()) * 4);
+		for (uint16 H : Heightfield.Heights)
+			for (int Shift = 12; Shift >= 0; Shift -= 4) Encoded.push_back(Digits[(H >> Shift) & 15]);
+	}
+	Data << SA_VALUE("HeightsHex", Encoded);
+	if (Ar.IsLoading())
+	{
+		if (Version != 1 || !ValidateSize(Heightfield.SizeX, Heightfield.SizeY, GridConfig) ||
+		    Encoded.size() != size_t(Heightfield.SizeX) * Heightfield.SizeY * 4)
+		{
+			Ar.SetError();
+			KRS_LOG(Error, "Landscape: invalid saved heightfield for {}", GetName());
+			return;
+		}
+		Heightfield.Heights.SetNum(Heightfield.SizeX * Heightfield.SizeY);
+		for (int32 I = 0; I < Heightfield.Heights.Num(); ++I)
+		{
+			uint16 H = 0;
+			for (int32 N = 0; N < 4; ++N)
+			{
+				const char C = Encoded[size_t(I) * 4 + N];
+				const int32 V = C >= '0' && C <= '9' ? C - '0' : C >= 'a' && C <= 'f' ? C - 'a' + 10 : -1;
+				if (V < 0) { Ar.SetError(); return; }
+				H = uint16((H << 4) | V);
+			}
+			Heightfield.Heights[I] = H;
+		}
+		bPendingRebuild = true;
+		// Duplicate readers finish component deserialization later; World registers after the graph is read.
+		if (!Ar.HasAnyPortFlags(EPropertyPortFlags::PPF_Duplicate))
+		{
+			RegisterAllComponents();
+			if (LandscapeComponents.IsEmpty()) Ar.SetError();
+		}
+	}
 }

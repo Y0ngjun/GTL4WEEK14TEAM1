@@ -48,6 +48,8 @@
 
 #include "EditorEngine.generated.h"
 
+class FLandscapeEditorPanel;
+
 inline constexpr int32 InvalidViewIndex = -1;
 
 UCLASS()
@@ -205,6 +207,7 @@ private:
 	FLevelEditorTab* LevelEditorTab = nullptr;
 	FOutputLogPanel* OutputLogPanel = nullptr;
 
+	FLandscapeEditorPanel* LandscapePanel = nullptr;
 	FDetailsPanel* DetailsPanel = nullptr;
 	TUniquePtr<FEditorSettingsManager> EditorSettings;
 	FViewportsPanel* ViewportsPanel = nullptr;

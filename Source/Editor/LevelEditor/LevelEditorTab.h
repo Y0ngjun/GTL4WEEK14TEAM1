@@ -21,6 +21,7 @@ public:
 	// 패널 배치는 FImGuiRenderer가 엔진 기본 imgui.ini를 다시 읽어 되돌린다.
 	void ResetLayout() override { EditorDock::ReopenPanels(Panels); }
 
+	TDelegate<> OnImportLandscape;
 	TDelegate<> OnNewScene;
 	TDelegate<> OnOpenScene;
 	TDelegate<> OnSaveScene;
