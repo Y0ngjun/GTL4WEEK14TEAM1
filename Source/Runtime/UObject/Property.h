@@ -14,6 +14,10 @@
 
 class UObject;
 class UScriptStruct;
+class UClass;
+
+template <typename T>
+class TSubclassOf;
 
 // 프로퍼티 지정자 (UE: ObjectMacros.h의 EPropertyFlags)
 enum EPropertyFlags : uint32
@@ -199,6 +203,18 @@ public:
 	void SerializeItem(FStructuredArchive::FSlot Slot, void* Value) const override;
 };
 
+// TSubclassOf<T> 멤버. 에셋 참조가 아니므로 FObjectProperty를 상속하지 않고, 클래스 이름으로 저장한다.
+using FClassProperty_Super = TProperty<UClass*, FProperty>;
+class FClassProperty : public FClassProperty_Super
+{
+	DECLARE_FIELD(FClassProperty, FClassProperty_Super)
+
+public:
+	UClass* MetaClass = nullptr; // 선택할 수 있는 최상위 클래스 (TSubclassOf<APawn>이면 APawn)
+
+	void SerializeItem(FStructuredArchive::FSlot Slot, void* Value) const override;
+};
+
 // UObject 포인터 (UE: FObjectProperty). json에는 에셋 경로를 쓴다.
 using FObjectProperty_Super = TProperty<UObject*, FProperty>;
 class FObjectProperty : public FObjectProperty_Super
@@ -322,6 +338,12 @@ template <typename T>
 struct TPropertyTypeFor<TArray<T>>
 {
 	using Type = FArrayProperty;
+};
+
+template <typename T>
+struct TPropertyTypeFor<TSubclassOf<T>>
+{
+	using Type = FClassProperty;
 };
 
 // meta를 쓸 수 있는 타입. KHT가 만든 static_assert가 이걸로 검사한다.
