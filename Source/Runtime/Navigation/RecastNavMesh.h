@@ -19,6 +19,8 @@ public:
 		FNavigationDebugData* DebugData = nullptr) const;
 	bool GatherDebugGeometry(FNavigationDebugData& DebugData) const;
 	bool CopyFrom(const FRecastNavMesh& Source);
+	const TArray<uint8>& GetTileData() const { return TileData; }
+	bool RestoreTileData(TArray<uint8>&& Data);
 	void Reset();
 	bool HasData() const { return NavMesh != nullptr; }
 

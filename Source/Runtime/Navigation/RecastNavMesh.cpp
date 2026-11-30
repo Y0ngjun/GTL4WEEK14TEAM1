@@ -28,6 +28,77 @@ namespace
 	{
 		return std::isfinite(Position.X) && std::isfinite(Position.Y) && std::isfinite(Position.Z);
 	}
+
+	// Detour는 타일 버퍼 내부를 직접 참조한다. 씬에서 읽은 타일은 초기화 전에 검증한다.
+	bool IsValidSavedTile(const TArray<uint8>& Data)
+	{
+		if (Data.Num() < static_cast<int32>(sizeof(dtMeshHeader)))
+			return false;
+
+		const uint8* Bytes = Data.GetData();
+		dtMeshHeader Header;
+		std::memcpy(&Header, Bytes, sizeof(Header));
+		if (Header.magic != DT_NAVMESH_MAGIC || Header.version != DT_NAVMESH_VERSION ||
+			Header.x != 0 || Header.y != 0 || Header.layer != 0 ||
+			Header.polyCount <= 0 || Header.vertCount < 3 ||
+			Header.maxLinkCount <= 0 || Header.detailMeshCount != Header.polyCount ||
+			Header.detailVertCount < 0 || Header.detailTriCount <= 0 || Header.bvNodeCount < 0 ||
+			Header.offMeshConCount != 0 || Header.offMeshBase != Header.polyCount)
+			return false;
+
+		const auto AlignedSize = [](size_t Count, size_t ElementSize)
+		{ return (Count * ElementSize + 3) & ~size_t(3); };
+		const size_t Vertices = AlignedSize(1, sizeof(dtMeshHeader));
+		const size_t Polygons = Vertices + AlignedSize(Header.vertCount, 3 * sizeof(float));
+		const size_t Links = Polygons + AlignedSize(Header.polyCount, sizeof(dtPoly));
+		const size_t Details = Links + AlignedSize(Header.maxLinkCount, sizeof(dtLink));
+		const size_t DetailVertices = Details + AlignedSize(Header.detailMeshCount, sizeof(dtPolyDetail));
+		const size_t DetailTriangles = DetailVertices + AlignedSize(Header.detailVertCount, 3 * sizeof(float));
+		const size_t Tree = DetailTriangles + AlignedSize(Header.detailTriCount, 4);
+		const size_t End = Tree + AlignedSize(Header.bvNodeCount, sizeof(dtBVNode));
+		if (End != static_cast<size_t>(Data.Num()) ||
+			!IsFinite(ToWorldPosition(Header.bmin)) || !IsFinite(ToWorldPosition(Header.bmax)) ||
+			Header.bmax[0] <= Header.bmin[0] || Header.bmax[2] <= Header.bmin[2] ||
+			!std::isfinite(Header.bvQuantFactor) || Header.bvQuantFactor <= 0.0f)
+			return false;
+
+		for (int Index = 0; Index < Header.polyCount; ++Index)
+		{
+			dtPoly Poly;
+			std::memcpy(&Poly, Bytes + Polygons + Index * sizeof(Poly), sizeof(Poly));
+			if (Poly.getType() != DT_POLYTYPE_GROUND || Poly.vertCount < 3 || Poly.vertCount > DT_VERTS_PER_POLYGON)
+				return false;
+			for (int Edge = 0; Edge < Poly.vertCount; ++Edge)
+			{
+				const unsigned short Neighbor = Poly.neis[Edge];
+				if (Poly.verts[Edge] >= Header.vertCount ||
+					((Neighbor & DT_EXT_LINK) ? (Neighbor & 0x7fff) > 7 : Neighbor > Header.polyCount))
+					return false;
+			}
+
+			dtPolyDetail Detail;
+			std::memcpy(&Detail, Bytes + Details + Index * sizeof(Detail), sizeof(Detail));
+			if (size_t(Detail.vertBase) + Detail.vertCount > size_t(Header.detailVertCount) ||
+				size_t(Detail.triBase) + Detail.triCount > size_t(Header.detailTriCount))
+				return false;
+			for (int Triangle = 0; Triangle < Detail.triCount; ++Triangle)
+			{
+				const uint8* Corners = Bytes + DetailTriangles + (size_t(Detail.triBase) + Triangle) * 4;
+				const int VertexCount = Poly.vertCount + Detail.vertCount;
+				if (Corners[0] >= VertexCount || Corners[1] >= VertexCount || Corners[2] >= VertexCount)
+					return false;
+			}
+		}
+
+		for (int Index = 0; Index < Header.bvNodeCount; ++Index)
+		{
+			dtBVNode Node;
+			std::memcpy(&Node, Bytes + Tree + Index * sizeof(Node), sizeof(Node));
+			if (Node.i >= Header.polyCount || Node.i < Index - Header.bvNodeCount)
+				return false;
+		}
+		return true;
+	}
 }
 
 const char* FNavAgentProperties::GetValidationError() const
@@ -81,6 +152,16 @@ bool FRecastNavMesh::CopyFrom(const FRecastNavMesh& Source)
 		return false;
 
 	TileData = Source.TileData;
+	return true;
+}
+
+bool FRecastNavMesh::RestoreTileData(TArray<uint8>&& Data)
+{
+	Reset();
+	if (!IsValidSavedTile(Data) || !LoadTile(Data.GetData(), Data.Num()))
+		return false;
+
+	TileData = std::move(Data);
 	return true;
 }
 

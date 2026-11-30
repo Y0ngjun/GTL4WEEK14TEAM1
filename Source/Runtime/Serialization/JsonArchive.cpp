@@ -14,6 +14,8 @@
 #include "Asset/AssetManager.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Navigation/NavigationSystem.h"
+#include <limits>
 
 #include "Serialization/MemoryWriter.h"
 #include "Serialization/MemoryReader.h"
@@ -25,6 +27,47 @@
 namespace
 {
 	constexpr int32 SceneVersion = 5; // 월드 단위 cm
+	constexpr int32 NavigationDataVersion = 1;
+
+	FString EncodeNavigationTile(const TArray<uint8>& Data)
+	{
+		constexpr char Digits[] = "0123456789abcdef";
+		FString Hex(static_cast<size_t>(Data.Num()) * 2, '0');
+		for (int32 Index = 0; Index < Data.Num(); ++Index)
+		{
+			const uint8 Byte = Data[Index];
+			const size_t Offset = static_cast<size_t>(Index) * 2;
+			Hex[Offset] = Digits[Byte >> 4];
+			Hex[Offset + 1] = Digits[Byte & 0xf];
+		}
+		return Hex;
+	}
+
+	bool DecodeNavigationTile(const FString& Hex, TArray<uint8>& OutData)
+	{
+		const size_t Count = Hex.size() / 2;
+		if (Count == 0 || Hex.size() % 2 != 0 || Count > std::numeric_limits<int32>::max())
+			return false;
+
+		const auto DigitValue = [](char Char) -> int
+		{
+			if (Char >= '0' && Char <= '9')
+				return Char - '0';
+			if (Char >= 'a' && Char <= 'f')
+				return Char - 'a' + 10;
+			return -1;
+		};
+		OutData.SetNum(static_cast<int32>(Count));
+		for (size_t Index = 0; Index < Count; ++Index)
+		{
+			const int High = DigitValue(Hex[Index * 2]);
+			const int Low = DigitValue(Hex[Index * 2 + 1]);
+			if (High < 0 || Low < 0)
+				return false;
+			OutData[static_cast<int32>(Index)] = static_cast<uint8>((High << 4) | Low);
+		}
+		return true;
+	}
 }
 
 bool FJsonArchive::SaveWorldToBytes(UWorld* World, TArray<uint8>& OutBytes)
@@ -43,6 +86,15 @@ bool FJsonArchive::SaveWorldToBytes(UWorld* World, TArray<uint8>& OutBytes)
 		int32 Version = SceneVersion;
 		Root << SA_VALUE("Version", Version);
 		World->Serialize(Root.EnterRecord("World"));
+
+		const UNavigationSystemV1* Navigation = World->GetNavigationSystem();
+		if (Navigation && Navigation->IsNavigationBuilt())
+		{
+			auto Entry = Root.EnterRecord("NavigationData");
+			int32 DataVersion = NavigationDataVersion;
+			FString Tile = EncodeNavigationTile(Navigation->GetBuiltTileData());
+			Entry << SA_VALUE("Version", DataVersion) << SA_VALUE("Tile", Tile);
+		}
 
 		Ar.Close();
 	}
@@ -76,6 +128,21 @@ bool FJsonArchive::LoadWorldFromBytes(UWorld* World, const TArray<uint8>& Bytes)
 
 	World->ClearWorld();
 	World->Serialize(Root.EnterRecord("World"));
+	if (auto Slot = Root.TryEnterField("NavigationData", false))
+	{
+		auto Entry = Slot.GetValue().EnterRecord();
+		int32 DataVersion = 0;
+		FString Tile;
+		Entry << SA_VALUE("Version", DataVersion) << SA_VALUE("Tile", Tile);
+
+		UNavigationSystemV1* Navigation = World->GetNavigationSystem();
+		TArray<uint8> Data;
+		if (DataVersion != NavigationDataVersion || !Navigation ||
+			!DecodeNavigationTile(Tile, Data) || !Navigation->RestoreBuiltTileData(std::move(Data)))
+		{
+			KRS_LOG(Warning, "[NavMesh] Scene navigation data could not be loaded. Rebuild navigation and save the scene.");
+		}
+	}
 	Ar.Close();
 
 	World->GetScene().BuildBVH();
@@ -105,18 +172,23 @@ bool FJsonArchive::SaveWorld(UWorld* World, const FString& Path)
 
 bool FJsonArchive::LoadWorld(UWorld* World, const FString& Path)
 {
-	if (!std::filesystem::exists(FPaths::FromUtf8(FPaths::ResolveContentPath(Path))))
+	const auto ResolvedPath = FPaths::FromUtf8(FPaths::ResolveContentPath(Path));
+	if (!std::filesystem::exists(ResolvedPath))
 	{
 		KRS_LOG(Warning, "{} is Not Exist!", Path);
 		return false;
 	}
 
-	std::ifstream File(FPaths::FromUtf8(FPaths::ResolveContentPath(Path)), std::ios::binary);
+	std::ifstream File(ResolvedPath, std::ios::binary);
 	if (!File.is_open())
 		return false;
 
 	TArray<uint8> Bytes;
-	Bytes.SetNum(static_cast<int32>(std::filesystem::file_size(Path)));
+	std::error_code Error;
+	const auto FileSize = std::filesystem::file_size(ResolvedPath, Error);
+	if (Error || FileSize > std::numeric_limits<int32>::max())
+		return false;
+	Bytes.SetNum(static_cast<int32>(FileSize));
 	File.read(reinterpret_cast<char*>(Bytes.GetData()), Bytes.Num());
 	if (File.fail())
 		return false;

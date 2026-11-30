@@ -113,6 +113,25 @@ bool UNavigationSystemV1::IsNavigationBuilt() const
 	return NavMesh->HasData();
 }
 
+const TArray<uint8>& UNavigationSystemV1::GetBuiltTileData() const
+{
+	return NavMesh->GetTileData();
+}
+
+bool UNavigationSystemV1::RestoreBuiltTileData(TArray<uint8>&& Data)
+{
+	DebugData = {};
+	if (!NavMesh->RestoreTileData(std::move(Data)))
+		return false;
+
+	if (!NavMesh->GatherDebugGeometry(DebugData))
+	{
+		DebugData = {};
+		KRS_LOG(Warning, "[NavMesh] Could not restore navigation debug geometry.");
+	}
+	return true;
+}
+
 void UNavigationSystemV1::Clear()
 {
 	NavMesh->Reset();

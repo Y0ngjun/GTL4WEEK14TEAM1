@@ -23,6 +23,8 @@ public:
 	FNavigationPathResult FindPathToLocationSynchronously(const FVector& Start, const FVector& Goal);
 	bool IsNavigationBuilt() const;
 	const FNavigationDebugData& GetDebugData() const { return DebugData; }
+	const TArray<uint8>& GetBuiltTileData() const;
+	bool RestoreBuiltTileData(TArray<uint8>&& Data);
 
 	void Clear();
 	bool CopyBuiltDataFrom(const UNavigationSystemV1& Source);
