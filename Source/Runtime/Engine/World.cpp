@@ -55,6 +55,7 @@
 
 #include "GameFramework/WorldSettings.h"
 #include "GameFramework/GameModeBase.h"
+#include "GameFramework/PlayerStart.h"
 
 // Debug
 #include "Asset/AssetManager.h"
@@ -1435,9 +1436,12 @@ void UWorld::BeginPlay()
 			if (!PlayerController)
 				PlayerController = AuthorityGameMode->SpawnPlayerController();
 
-			// TODO: PlayerStart를 추가하면 선택한 PlayerStart의 위치와 Yaw를 넘긴다.
 			if (!PlayerPawn)
-				PlayerPawn = AuthorityGameMode->SpawnDefaultPawnAtTransform(FTransform::Identity);
+			{
+				// TODO: 레벨을 이동할 때 받은 태그를 넘긴다.
+				APlayerStart* StartSpot = AuthorityGameMode->FindPlayerStart(NAME_None);
+				PlayerPawn = AuthorityGameMode->SpawnDefaultPawnFor(StartSpot);
+			}
 		}
 		else
 		{

@@ -20,6 +20,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/Actor/KurisuCharacter.h"
 #include "GameFramework/WheeledVehicle.h"
+#include "GameFramework/PlayerStart.h"
 #include "Core/StatOverlay.h"
 #include "Core/Stats/LightweightStats.h"
 #include <algorithm>
@@ -662,6 +663,7 @@ void FViewportsPanel::DrawSpawnMenu(FEditorViewportClient& Client)
 	};
 	ImGui::SeparatorText("Basic");
 	Spawn("Camera", ACameraActor::StaticClass());
+	Spawn("Player Start", APlayerStart::StaticClass());
 	Spawn("Character", ACharacter::StaticClass());
 	Spawn("Kurisu", AKurisuCharacter::StaticClass());
 	Spawn("Text", ATextRenderActor::StaticClass());
