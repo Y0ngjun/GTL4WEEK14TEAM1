@@ -19,6 +19,7 @@
 #include "GameFramework/Actor/DecalActor.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/Actor/KurisuCharacter.h"
+#include "GameFramework/Actor/LevelTransitionTrigger.h"
 #include "GameFramework/WheeledVehicle.h"
 #include "GameFramework/PlayerStart.h"
 #include "Core/StatOverlay.h"
@@ -664,6 +665,7 @@ void FViewportsPanel::DrawSpawnMenu(FEditorViewportClient& Client)
 	ImGui::SeparatorText("Basic");
 	Spawn("Camera", ACameraActor::StaticClass());
 	Spawn("Player Start", APlayerStart::StaticClass());
+	Spawn("Level Transition Trigger", ALevelTransitionTrigger::StaticClass());
 	Spawn("Character", ACharacter::StaticClass());
 	Spawn("Kurisu", AKurisuCharacter::StaticClass());
 	Spawn("Text", ATextRenderActor::StaticClass());
