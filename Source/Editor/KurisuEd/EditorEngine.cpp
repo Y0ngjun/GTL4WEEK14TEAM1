@@ -2210,12 +2210,12 @@ void UEditorEngine::BuildNavigation()
 	const FNavigationBuildResult Result = Navigation->Build(Agent);
 	if (Result.FailedAt)
 	{
-		KRS_LOG(Warning, "[NavMesh] Build Navigation 실패: {} (메시 {}, 삼각형 {})",
-			Result.FailedAt, Result.MeshComponentCount, Result.TriangleCount);
+		KRS_LOG(Warning, "[NavMesh] Build Navigation 실패: {} (지형 {}, 정적 메시 {}, 삼각형 {})",
+			Result.FailedAt, Result.LandscapeCount, Result.MeshComponentCount, Result.TriangleCount);
 		return;
 	}
-	KRS_LOG(Info, "[NavMesh] Build Navigation 완료: 메시 {}, 입력 삼각형 {}, 다각형 {}",
-		Result.MeshComponentCount, Result.TriangleCount, Result.PolygonCount);
+	KRS_LOG(Info, "[NavMesh] Build Navigation 완료: 지형 {}, 정적 메시 {}, 입력 삼각형 {}, 다각형 {}",
+		Result.LandscapeCount, Result.MeshComponentCount, Result.TriangleCount, Result.PolygonCount);
 }
 
 void UEditorEngine::OpenNavigationSettings()

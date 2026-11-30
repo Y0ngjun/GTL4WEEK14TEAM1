@@ -17,6 +17,7 @@ struct FNavAgentProperties
 struct FNavigationBuildResult
 {
 	int MeshComponentCount = 0;
+	int LandscapeCount = 0;
 	int WalkableTriangleCount = 0;
 	int TriangleCount = 0;
 	int GridSizeX = 0;

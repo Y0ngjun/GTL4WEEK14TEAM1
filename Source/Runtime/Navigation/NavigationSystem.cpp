@@ -1,34 +1,37 @@
 #include "EnginePCH.h"
 #include "Navigation/NavigationSystem.h"
 #include "Navigation/RecastNavMesh.h"
+#include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Level.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
+#include "Landscape/LandscapeProxy.h"
 
 #include <cmath>
+#include <limits>
 
 namespace
 {
-	bool AppendStaticMesh(const UStaticMeshComponent& Component, TArray<float>& Vertices, TArray<int>& Triangles)
+	template <typename FGetWorldVertex>
+	bool AppendGeometry(int32 VertexCount, const TArray<uint32>& Indices, bool bFlipWinding,
+		FGetWorldVertex GetWorldVertex, TArray<float>& Vertices, TArray<int>& Triangles)
 	{
-		const FStaticMeshData* Mesh = Component.GetMeshData();
-		if (!Mesh || Mesh->Indices.IsEmpty() || Mesh->Indices.Num() % 3 != 0 || Mesh->Vertices.IsEmpty())
+		constexpr int32 MaxArraySize = std::numeric_limits<int32>::max();
+		if (VertexCount <= 0 || Indices.IsEmpty() || Indices.Num() % 3 != 0 ||
+			VertexCount > (MaxArraySize - Vertices.Num()) / 3 ||
+			Indices.Num() > MaxArraySize - Triangles.Num())
 			return false;
 
-		const FMatrix World = Component.GetWorldMatrix();
-		const float Determinant = World.Determinant();
-		if (!std::isfinite(Determinant) || Determinant == 0.0f)
-			return false;
-		for (const uint32 Index : Mesh->Indices)
-			if (Index >= static_cast<uint32>(Mesh->Vertices.Num()))
+		for (const uint32 Index : Indices)
+			if (Index >= static_cast<uint32>(VertexCount))
 				return false;
 
 		const int OldFloatCount = Vertices.Num();
 		const int BaseVertex = OldFloatCount / 3;
-		for (const FVertex& Vertex : Mesh->Vertices)
+		for (int32 Index = 0; Index < VertexCount; ++Index)
 		{
-			const FVector Position = World.TransformPosition(Vertex.Position);
+			const FVector Position = GetWorldVertex(Index);
 			if (!std::isfinite(Position.X) || !std::isfinite(Position.Y) || !std::isfinite(Position.Z))
 			{
 				Vertices.SetNum(OldFloatCount);
@@ -38,15 +41,42 @@ namespace
 			Vertices.Add(Position.Z);
 			Vertices.Add(Position.Y);
 		}
-		// Y/Z 교환은 면을 뒤집는다. 월드 변환에 미러가 있으면 두 반전이 상쇄된다.
-		const bool bFlipWinding = Determinant > 0.0f;
-		for (int Index = 0; Index < Mesh->Indices.Num(); Index += 3)
+		for (int32 Index = 0; Index < Indices.Num(); Index += 3)
 		{
-			Triangles.Add(BaseVertex + static_cast<int>(Mesh->Indices[Index]));
-			Triangles.Add(BaseVertex + static_cast<int>(Mesh->Indices[Index + (bFlipWinding ? 2 : 1)]));
-			Triangles.Add(BaseVertex + static_cast<int>(Mesh->Indices[Index + (bFlipWinding ? 1 : 2)]));
+			Triangles.Add(BaseVertex + static_cast<int>(Indices[Index]));
+			Triangles.Add(BaseVertex + static_cast<int>(Indices[Index + (bFlipWinding ? 2 : 1)]));
+			Triangles.Add(BaseVertex + static_cast<int>(Indices[Index + (bFlipWinding ? 1 : 2)]));
 		}
 		return true;
+	}
+
+	bool AppendStaticMesh(const UStaticMeshComponent& Component, TArray<float>& Vertices, TArray<int>& Triangles)
+	{
+		const FStaticMeshData* Mesh = Component.GetMeshData();
+		if (!Mesh)
+			return false;
+
+		const FMatrix World = Component.GetWorldMatrix();
+		const float Determinant = World.Determinant();
+		if (!std::isfinite(Determinant) || Determinant == 0.0f)
+			return false;
+
+		// Y/Z 교환은 면을 뒤집는다. 월드 변환에 미러가 있으면 두 반전이 상쇄된다.
+		return AppendGeometry(Mesh->Vertices.Num(), Mesh->Indices, Determinant > 0.0f,
+			[&](int32 Index) { return World.TransformPosition(Mesh->Vertices[Index].Position); },
+			Vertices, Triangles);
+	}
+
+	bool AppendLandscape(const ALandscapeProxy& Actor, TArray<float>& Vertices, TArray<int>& Triangles)
+	{
+		FLandscapeNavigationGeometry Geometry;
+		const USceneComponent* Root = Actor.GetRootComponent();
+		if (!Root || !LandscapeDataAccess::ExportNavigationGeometry(Actor.GetHeightfieldData(), Root->GetWorldMatrix(), Geometry))
+			return false;
+
+		// 지형 내보내기는 방향을 보존하는 변환만 지원하므로 Y/Z 교환 후 인덱스를 뒤집는다.
+		return AppendGeometry(Geometry.WorldVertices.Num(), Geometry.Indices, true,
+			[&](int32 Index) { return Geometry.WorldVertices[Index]; }, Vertices, Triangles);
 	}
 }
 
@@ -74,7 +104,7 @@ FNavigationBuildResult UNavigationSystemV1::Build(const FNavAgentProperties& Age
 	}
 	TArray<float> Vertices;
 	TArray<int> Triangles;
-	int MeshComponentCount = 0;
+	FNavigationBuildResult Result;
 	for (const ULevel* Level : World->GetLevels())
 	{
 		if (!Level)
@@ -83,24 +113,37 @@ FNavigationBuildResult UNavigationSystemV1::Build(const FNavAgentProperties& Age
 		{
 			if (!Actor || !Actor->GetActorEnableCollision() || Cast<APawn>(Actor) || World->IsPendingDestroy(Actor))
 				continue;
+			// 렌더 청크의 현재 LOD와 관계없이 액터의 전체 원본 격자를 한 번만 수집한다.
+			if (const auto* Landscape = Cast<ALandscapeProxy>(Actor); Landscape && Landscape->GetHeightfieldData().IsValid())
+			{
+				if (!AppendLandscape(*Landscape, Vertices, Triangles))
+				{
+					KRS_LOG(Warning, "[NavMesh] Could not export LOD 0 geometry for landscape '{}'.", Landscape->GetName());
+					Result.FailedAt = "landscape LOD 0 geometry";
+					Result.TriangleCount = Triangles.Num() / 3;
+					return Result;
+				}
+				++Result.LandscapeCount;
+			}
 			for (const auto* Component : Actor->GetComponents())
 			{
 				const auto* Mesh = Cast<UStaticMeshComponent>(Component);
 				if (Mesh && Mesh->IsRegistered() && Mesh->CanEverAffectNavigation() &&
 					!Mesh->IsEditorIcon() && !Mesh->IsSimulatingPhysics() && AppendStaticMesh(*Mesh, Vertices, Triangles))
-					++MeshComponentCount;
+					++Result.MeshComponentCount;
 			}
 		}
 	}
-	FNavigationBuildResult Result = NavMesh->Build(Vertices.GetData(), Vertices.Num() / 3,
+	FNavigationBuildResult MeshResult = NavMesh->Build(Vertices.GetData(), Vertices.Num() / 3,
 		Triangles.GetData(), Triangles.Num() / 3, Agent, true);
-	Result.MeshComponentCount = MeshComponentCount;
-	if (!Result.FailedAt && !NavMesh->GatherDebugGeometry(DebugData))
+	MeshResult.MeshComponentCount = Result.MeshComponentCount;
+	MeshResult.LandscapeCount = Result.LandscapeCount;
+	if (!MeshResult.FailedAt && !NavMesh->GatherDebugGeometry(DebugData))
 	{
 		DebugData = {};
 		KRS_LOG(Warning, "[NavMesh] Could not build navigation debug geometry.");
 	}
-	return Result;
+	return MeshResult;
 }
 
 FNavigationPathResult UNavigationSystemV1::FindPathToLocationSynchronously(const FVector& Start, const FVector& Goal)
