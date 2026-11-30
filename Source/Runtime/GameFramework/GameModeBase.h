@@ -20,7 +20,7 @@ public:
 	// 플레이어 컨트롤러를 새로 Spawn하고 반환한다.
 	virtual APlayerController* SpawnPlayerController();
 
-	// 주어진 태그로 PlayerStart를 찾는다. 일치하는 태그가 없으면 가장 첫 PlayerStart를, 아예 없으면 nullptr 반환
+	// 주어진 태그로 PlayerStart를 찾는다. 일치하는 태그가 없으면 태그가 없는 PlayerStart 중 첫번째를, 그래도 없으면 그냥 첫 PlayerStart를, 아예 없으면 nullptr 반환
 	virtual APlayerStart* FindPlayerStart(FName IncomingTag) const;
 
 	// StartSpot의 위치와 Yaw로 기본 Pawn을 만든다. StartSpot이 없으면 월드 원점을 쓴다.

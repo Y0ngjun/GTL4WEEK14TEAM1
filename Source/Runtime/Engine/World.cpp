@@ -1438,8 +1438,8 @@ void UWorld::BeginPlay()
 
 			if (!PlayerPawn)
 			{
-				// TODO: 레벨을 이동할 때 받은 태그를 넘긴다.
-				APlayerStart* StartSpot = AuthorityGameMode->FindPlayerStart(NAME_None);
+				// 이동할 때 받은 태그로 찾는다. 처음 시작했거나 태그가 없으면 기본 시작 지점을 쓴다.
+				APlayerStart* StartSpot = AuthorityGameMode->FindPlayerStart(URL.Portal);
 				PlayerPawn = AuthorityGameMode->SpawnDefaultPawnFor(StartSpot);
 			}
 		}
@@ -1452,6 +1452,10 @@ void UWorld::BeginPlay()
 	{
 		// GameMode가 None인 맵은 기존 방식을 유지한다.
 		// TODO: 모든 맵에 GameMode를 지정하면 이 코드를 지우고, None일 때 기본 GameMode를 쓴다.
+
+		if (!URL.Portal.IsNone())
+			KRS_LOG(Warning, "PlayerStart tag '{}' is ignored because GameMode is None", URL.Portal.ToString());
+
 		if (!PlayerPawn)
 		{
 			for (AActor* Actor : PersistentLevel->GetActors())

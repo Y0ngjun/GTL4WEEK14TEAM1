@@ -219,6 +219,9 @@ public:
 	                             const USkeletalMeshComponent* Component = nullptr,
 	                             int32 SectionIndex = INDEX_NONE) const;
 
+	// 이 월드를 열 때 쓴 이동 정보. LoadMap에서 설정하며, 처음 시작한 월드에서는 비어 있다.
+	FURL URL;
+
 private:
 	// UPROPERTY가 아니므로 PIE 복제 시 원본 씬 포인터를 복사하지 않는다.
 	// 다른 월드 멤버보다 나중에 파괴되도록 먼저 선언한다.
