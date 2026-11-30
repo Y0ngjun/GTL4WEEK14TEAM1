@@ -48,6 +48,8 @@ void FLevelEditorTab::DrawMenuBar()
 
 		ImGui::Separator();
 
+		if (ImGui::MenuItem("Import Landscape...")) OnImportLandscape.Broadcast();
+
 		if (ImGui::BeginMenu("Import FBX"))
 		{
 			if (ImGui::MenuItem("Static Mesh..."))

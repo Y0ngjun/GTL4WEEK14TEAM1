@@ -203,6 +203,7 @@ void FLevelEditorViewportClient::Draw(const FSceneView* View, FScenePassCallback
 		Callbacks.Overlays.EditorLines = [this, &SceneView, &Settings, LineBatcher, Gizmo, Outline, bDrawSelectedLight, bDrawCascadeBounds]
 		{
 			LineBatcher->BeginFrame();
+			if (DrawLandscapePreview) DrawLandscapePreview(GetWorld());
 			if (bDrawCascadeBounds)
 			{
 				FSceneRenderData& Data = RenderData;

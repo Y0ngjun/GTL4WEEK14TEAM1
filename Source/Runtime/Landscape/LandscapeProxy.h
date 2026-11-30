@@ -26,7 +26,20 @@ public:
 	const TArray<ULandscapeComponent*>& GetLandscapeComponents() const { return LandscapeComponents; }
 	int32 GetComponentSizeQuads() const { return ComponentSizeQuads; }
 
+	using Super::Serialize;
+	void Serialize(FStructuredArchive::FRecord Record) override;
+	void RegisterAllComponents() override;
+	void SetLandscapeMaterial(UMaterial* Material);
+	const FLandscapeGridConfig& GetGridConfig() const { return GridConfig; }
+	static constexpr int64 MaxSamples = 4 * 1024 * 1024;
+	static constexpr int32 MaxComponents = 1024;
+	static bool ValidateSize(int32 SizeX, int32 SizeY, const FLandscapeGridConfig& Config);
+
 protected:
+	bool ShouldSerializeComponent(const UActorComponent* Component) const override;
+	FLandscapeGridConfig GridConfig;
+	FString MaterialPath;
+	bool bPendingRebuild = false;
 	FLandscapeHeightfieldData Heightfield;
 	// 언리얼도 LandscapeComponents를 ALandscapeProxy에 선언
 	TArray<ULandscapeComponent*> LandscapeComponents;

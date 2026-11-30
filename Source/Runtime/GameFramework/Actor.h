@@ -93,6 +93,7 @@ public:
 	virtual void PostConstruct() override;
 
 protected:
+	virtual bool ShouldSerializeComponent(const UActorComponent* Component) const { return true; }
 	virtual void OnDefaultSubobjectCreated(UObject* Subobject) override;
 	// TSet<TObjectPtr<UActorComponent>> OwnedComponents;
 	TArray<UActorComponent*> Components;

@@ -430,6 +430,13 @@ void UWorld::UpdatePhysicsOverlaps()
 			Actor->getShapes(&Shape, 1, ShapeIndex);
 			if (!Shape->getFlags().isSet(physx::PxShapeFlag::eSCENE_QUERY_SHAPE))
 				continue;
+			// 씬 overlap의 검사 형상으로 사용할 수 없는 타입 제외
+			// 씬의 검사 대상 및 물리 충돌 형상으로는 계속 사용한다(언리얼4과 유사한 방식)
+			const auto GeometryType = Shape->getGeometryType();
+			if (GeometryType == physx::PxGeometryType::eHEIGHTFIELD || GeometryType == physx::PxGeometryType::eTRIANGLEMESH)
+			{
+				continue;
+			}
 			physx::PxOverlapBuffer Buffer(Touches.data(), MaxQueryHits);
 			Phys->GetPhysXScene()->overlap(Shape->getGeometry().any(), physx::PxShapeExt::getGlobalPose(*Shape, *Actor), Buffer, FilterData, &Filter);
 			++Counters.OverlapQueries.Current;
