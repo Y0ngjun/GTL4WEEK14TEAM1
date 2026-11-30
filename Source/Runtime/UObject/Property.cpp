@@ -51,6 +51,35 @@ void FObjectProperty::SerializeItem(FStructuredArchive::FSlot Slot, void* Value)
 	}
 }
 
+// ---- FClassProperty ----
+
+void FClassProperty::SerializeItem(FStructuredArchive::FSlot Slot, void* Value) const
+{
+	UClass*& Class = GetPropertyValue(Value);
+
+	// 포인터는 실행할 때마다 달라지므로 클래스 이름으로 저장한다. None은 빈 문자열이다.
+	FString ClassName = Class ? Class->Name : FString();
+	Slot << ClassName;
+
+	if (!Slot.GetUnderlyingArchive().IsLoading())
+		return;
+
+	if (ClassName.empty())
+	{
+		Class = nullptr;
+		return;
+	}
+
+	UClass* LoadedClass = FindClass(ClassName);
+	if (!LoadedClass || !MetaClass || !LoadedClass->IsChildOf(MetaClass))
+	{
+		KRS_LOG(Warning, "Load: '{}' cannot use class '{}', keeping default", Name, ClassName);
+		return;
+	}
+
+	Class = LoadedClass;
+}
+
 // ---- FEnumProperty ----
 
 void FEnumProperty::SerializeItem(FStructuredArchive::FSlot Slot, void* Value) const

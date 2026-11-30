@@ -1,6 +1,5 @@
 #include "EnginePCH.h"
 #include "LandscapeDataAccess.h"
-#include "LandscapeComponent.h"
 
 #include <cassert>
 #include <cmath>
@@ -88,8 +87,7 @@ namespace LandscapeDataAccess
 		return FVector(float(X), float(Y), GetLocalHeight(Data.GetRawHeight(X, Y)));
 	}
 
-	bool TryGetSurfaceAtWorldXY(const FLandscapeHeightfieldData& Data, const FMatrix& LandscapeToWorld,
-	                           const FVector2& WorldXY, float& OutWorldZ, FVector& OutWorldNormal)
+	bool TryGetSurfaceAtWorldXY(const FLandscapeHeightfieldData& Data, const FMatrix& LandscapeToWorld, const FVector2& WorldXY, float& OutWorldZ, FVector& OutWorldNormal)
 	{
 		if (!Data.IsValid() || !IsSupportedTransform(LandscapeToWorld))
 		{
@@ -289,29 +287,4 @@ namespace LandscapeDataAccess
 
 		return true;
 	}
-}
-
-FLandscapeComponentDataInterface::FLandscapeComponentDataInterface(const ULandscapeComponent& InComponent) : Component(InComponent)
-{
-}
-
-uint16 FLandscapeComponentDataInterface::GetHeight(int32 LocalX, int32 LocalY) const
-{
-	return Component.GetHeightfieldData().GetRawHeight(LocalX, LocalY);
-}
-
-float FLandscapeComponentDataInterface::GetLocalHeight(int32 LocalX, int32 LocalY) const
-{
-	return LandscapeDataAccess::GetLocalHeight(GetHeight(LocalX, LocalY));
-}
-
-FVector FLandscapeComponentDataInterface::GetLocalVertex(int32 LocalX, int32 LocalY) const
-{
-
-	return FVector(float(LocalX), float(LocalY), GetLocalHeight(LocalX, LocalY));
-}
-
-FVector FLandscapeComponentDataInterface::GetWorldVertex(int32 LocalX, int32 LocalY) const
-{
-	return Component.GetWorldMatrix().TransformPosition(GetLocalVertex(LocalX, LocalY));
 }

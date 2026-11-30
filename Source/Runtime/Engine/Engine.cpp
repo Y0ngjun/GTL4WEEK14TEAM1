@@ -116,8 +116,6 @@ void UEngine::DestroyWorldContext(UWorld* InWorld)
 			    ContextType == EWorldType::Game ||
 			    ContextType == EWorldType::EditorPreview)
 			{
-				if (MainAudioDevice)
-					MainAudioDevice->Flush(InWorld);
 				DestroyWorld(InWorld);
 			}
 			break;
@@ -129,45 +127,50 @@ void UEngine::DestroyWorld(UWorld* InWorld)
 {
 	if (!InWorld)
 		return;
-	ACameraActor* Camera = InWorld->GetMainCamera();
-	const bool bOwnsCamera = Camera && !Camera->GetLevel();
-	InWorld->SetMainCamera(nullptr);
-	InWorld->ClearWorld();
-	for (ULevel* Level : InWorld->GetLevels())
-		delete Level;
-	if (bOwnsCamera)
-		delete Camera;
+
+	InWorld->DestroyWorld();
+
+	// 이 월드에서 재생하던 오디오를 모두 정리
+	if (MainAudioDevice)
+		MainAudioDevice->Flush(InWorld);
+
 	delete InWorld;
 }
 
-void UEngine::SetClientTravel(UWorld* InWorld, const FString& MapPath)
+void UEngine::SetClientTravel(UWorld* InWorld, const FURL& URL)
 {
+	if (!InWorld || InWorld->IsTearingDown() || URL.Map.empty())
+		return;
+
 	if (FWorldContext* Context = GetWorldContextFromWorld(InWorld))
-		Context->TravelURL = MapPath;
+		Context->TravelURL = URL;
 }
 
 void UEngine::TickWorldTravel(FWorldContext& Context)
 {
-	if (Context.TravelURL.empty())
+	if (Context.TravelURL.Map.empty())
 		return;
-	const FString MapPath = Context.TravelURL;
-	Context.TravelURL.clear();
-	LoadMap(Context, MapPath);
+
+	// 새 월드의 BeginPlay에서 다시 이동을 요청할 수 있으므로, 복사하고 비운 뒤 맵을 연다.
+	const FURL URL = Context.TravelURL;
+	Context.TravelURL = FURL();
+	LoadMap(Context, URL);
 }
 
-bool UEngine::LoadMap(FWorldContext& Context, const FString& MapPath)
+bool UEngine::LoadMap(FWorldContext& Context, const FURL& URL)
 {
 	// 새 월드를 먼저 읽는다. 파일이 없거나 깨졌으면 지금 월드를 그대로 둔다.
 	UWorld* NewWorld = UWorld::CreateWorld(Context.WorldType, true);
 	if (!NewWorld)
 		return false;
-	if (!FJsonArchive::LoadWorld(NewWorld, MapPath))
+	if (!FJsonArchive::LoadWorld(NewWorld, URL.Map))
 	{
-		KRS_LOG(Error, "Failed to load map: {}", MapPath);
+		KRS_LOG(Error, "Failed to load map: {}", URL.Map);
 		DestroyWorld(NewWorld);
 		return false;
 	}
 
+	NewWorld->URL = URL;
 	PreLoadMap(Context);
 	if (Context.GameViewport)
 	{
@@ -183,7 +186,7 @@ bool UEngine::LoadMap(FWorldContext& Context, const FString& MapPath)
 	NewWorld->BeginPlay();
 	PostLoadMap(Context);
 
-	KRS_LOG(Info, "Map loaded: {}", MapPath);
+	KRS_LOG(Info, "Map loaded: {} (PlayerStart: {})", URL.Map, URL.Portal.ToString());
 	return true;
 }
 

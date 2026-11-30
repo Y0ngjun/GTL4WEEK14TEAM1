@@ -1,4 +1,5 @@
 #include "EnginePCH.h"
+#include "Navigation/NavigationSystem.h"
 #include "Render/LineBatcher.h"
 #include "World.h"
 #include "Level.h"
@@ -51,6 +52,10 @@
 #include "Engine/Engine.h"
 #include "Launch/LaunchEngineLoop.h"
 #include "Components/ShapeComponent.h"
+
+#include "GameFramework/WorldSettings.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/PlayerStart.h"
 
 // Debug
 #include "Asset/AssetManager.h"
@@ -200,6 +205,13 @@ UWorld::UWorld()
 
 UWorld::~UWorld()
 {
+	// 종료 시 UObject 일괄 정리에서 이미 삭제됐으면 검색 결과는 nullptr이다.
+	delete GetNavigationSystem();
+}
+
+UNavigationSystemV1* UWorld::GetNavigationSystem() const
+{
+	return FindObjectFast<UNavigationSystemV1>(const_cast<UWorld*>(this), FName("NavigationSystem"));
 }
 
 bool UWorld::Init(FPhysicsSystem* PhysicsSystem)
@@ -232,6 +244,7 @@ bool UWorld::Init(FPhysicsSystem* PhysicsSystem)
 	PersistentLevel->SetWorld(this);
 	Levels.Add(PersistentLevel);
 	CurrentLevel = PersistentLevel;
+	NewObject<UNavigationSystemV1>(this, FName("NavigationSystem"), EObjectFlags::RF_Transient);
 
 	// 카메라 생성
 	CreateMainCamera();
@@ -247,6 +260,11 @@ AActor* UWorld::DuplicateActor(AActor* Source)
 {
 	if (!Source || bBegunPlay)
 		return nullptr;
+
+	// WorldSettings는 레벨마다 하나만 둬야 하므로 복사하지 않는다.
+	if (Cast<AWorldSettings>(Source))
+		return nullptr;
+
 	FObjectDuplicationParameters Params(Source, PersistentLevel);
 	Params.DestName = MakeUniqueObjectName(PersistentLevel, Source->GetClass(), Source->GetFName());
 	AActor* Copy = Cast<AActor>(StaticDuplicateObjectEx(Params));
@@ -263,8 +281,16 @@ AActor* UWorld::SpawnActor(UClass* Class, FName InName, const FTransform* Transf
 {
 	if (!Class)
 		return nullptr;
+
 	if (!Class->IsChildOf(AActor::StaticClass()))
 		return nullptr;
+
+	// 월드를 파괴하는 도중에 액터를 생성하면 무시한다
+	if (bIsTearingDown)
+	{
+		KRS_LOG(Warning, "SpawnActor : world is tearing down. Class = {}", Class->Name);
+		return nullptr;
+	}
 
 	// 1. ObjectFactory로 Actor 생성
 	AActor* NewActor = NewObject<AActor>(PersistentLevel, Class, InName);
@@ -771,6 +797,9 @@ void UWorld::PreviewWorldTick(float DeltaTime)
 
 void UWorld::ClearWorld()
 {
+	if (UNavigationSystemV1* NavigationSystem = GetNavigationSystem())
+		NavigationSystem->Clear();
+
 	// 지연 삭제 대기 중인 액터는 이미 레벨에서 빠져 있으므로 따로 해제한다.
 	FlushPendingDestroyActors();
 
@@ -818,6 +847,32 @@ void UWorld::ClearWorld()
 	KRS_LOG(Info, "ClearWorld : {} actors remain", PersistentLevel->GetActorNum());
 }
 
+void UWorld::DestroyWorld()
+{
+	// 이미 파괴 중이라면 스킵
+	if (bIsTearingDown)
+		return;
+
+	// 파괴 플래그를 true로 지정
+	bIsTearingDown = true;
+
+	// 월드 내의 모든 액터/컴포넌트, 씬 프록시등을 정리한다.
+	ClearWorld();
+
+	// ClearWorld가 끝나면 MainCamera는 레벨에 속하지 않은 카메라이므로 직접 지운다.
+	ACameraActor* Camera = MainCamera;
+	SetMainCamera(nullptr);
+	delete Camera;
+
+	// 모든 레벨들을 할당 해제.
+	for (ULevel* Level : Levels)
+		delete Level;
+
+	Levels.Reset();
+	PersistentLevel = nullptr;
+	CurrentLevel = nullptr;
+}
+
 // 메인 카메라 생성
 void UWorld::CreateMainCamera()
 {
@@ -862,6 +917,38 @@ int32 UWorld::GetActorNum()
 	return PersistentLevel->GetActorNum();
 }
 
+AWorldSettings* UWorld::GetWorldSettings() const
+{
+	if (!PersistentLevel)
+		return nullptr;
+
+	AWorldSettings* Found = nullptr;
+	for (AActor* Actor : PersistentLevel->GetActors())
+	{
+		AWorldSettings* Settings = Cast<AWorldSettings>(Actor);
+		if (!Settings)
+			continue;
+
+		if (Found)
+		{
+			// 하나의 레벨에 여러개의 WorldSettings가 있으면 경고 표시
+			// 이 경우, 처음으로 찾은 WorldSettings를 사용
+			KRS_LOG(Warning, "Multiple WorldSettings found. Using '{}'", Found->GetName());
+			break;
+		}
+		Found = Settings;
+	}
+	return Found;
+}
+
+AWorldSettings* UWorld::EnsureWorldSettings()
+{
+	if (AWorldSettings* Settings = GetWorldSettings())
+		return Settings;
+
+	return SpawnActor<AWorldSettings>();
+}
+
 void UWorld::SetOnActorDestroyedCallback(FOnWorldActorDestroyed InCallback)
 {
 	GWorldActorDestroyedCallback = std::move(InCallback);
@@ -898,6 +985,10 @@ void UWorld::ReleaseWorldReferences(AActor* Actor)
 		MainCamera = nullptr;
 		CreateMainCamera();
 	}
+	if (AuthorityGameMode == Actor)
+	{
+		AuthorityGameMode = nullptr;
+	}
 }
 
 void UWorld::FlushPendingDestroyActors()
@@ -917,6 +1008,9 @@ void UWorld::FlushPendingDestroyActors()
 bool UWorld::DestroyActor(AActor* Actor)
 {
 	if (!Actor)
+		return false;
+
+	if (Cast<AWorldSettings>(Actor) && GetWorldSettings() == Actor)
 		return false;
 
 	// 이번 Tick에 이미 정리된 액터. 두 번 EndPlay/delete되지 않게 막는다.
@@ -1328,25 +1422,61 @@ void UWorld::BeginPlay()
 	if (PhysicsScene)
 		PhysicsScene->ResetTime();
 
-	// TODO : PlayerPawn, PlayerController Class 설정을 GameMode로 옮겨 수정 가능하게 바꿔야 한다.
-	if (!PlayerPawn)
+	AWorldSettings* WorldSettings = GetWorldSettings();
+	UClass* GameModeClass = WorldSettings ? WorldSettings->DefaultGameMode.Get() : nullptr;
+
+	if (GameModeClass)
 	{
-		for (AActor* Actor : PersistentLevel->GetActors())
+		// GameMode가 정한 클래스로 만든다. 맵에 배치된 Pawn은 플레이어로 쓰지 않는다.
+		if (!AuthorityGameMode)
+			AuthorityGameMode = Cast<AGameModeBase>(SpawnActor(GameModeClass));
+
+		if (AuthorityGameMode)
 		{
-			if (APawn* Pawn = Cast<APawn>(Actor))
+			if (!PlayerController)
+				PlayerController = AuthorityGameMode->SpawnPlayerController();
+
+			if (!PlayerPawn)
 			{
-				PlayerPawn = Pawn;
-				break;
+				// 이동할 때 받은 태그로 찾는다. 처음 시작했거나 태그가 없으면 기본 시작 지점을 쓴다.
+				APlayerStart* StartSpot = AuthorityGameMode->FindPlayerStart(URL.Portal);
+				PlayerPawn = AuthorityGameMode->SpawnDefaultPawnFor(StartSpot);
 			}
 		}
+		else
+		{
+			KRS_LOG(Error, "Failed to spawn GameMode: {}", GameModeClass->Name);
+		}
 	}
-	if (!PlayerPawn)
+	else
 	{
-		FTransform Transform = MainCamera ? MainCamera->GetActorTransform() : FTransform::Identity;
-		PlayerPawn = SpawnActor<ADefaultPawn>(NAME_None, &Transform);
+		// GameMode가 None인 맵은 기존 방식을 유지한다.
+		// TODO: 모든 맵에 GameMode를 지정하면 이 코드를 지우고, None일 때 기본 GameMode를 쓴다.
+
+		if (!URL.Portal.IsNone())
+			KRS_LOG(Warning, "PlayerStart tag '{}' is ignored because GameMode is None", URL.Portal.ToString());
+
+		if (!PlayerPawn)
+		{
+			for (AActor* Actor : PersistentLevel->GetActors())
+			{
+				if (APawn* Pawn = Cast<APawn>(Actor))
+				{
+					PlayerPawn = Pawn;
+					break;
+				}
+			}
+		}
+
+		if (!PlayerPawn)
+		{
+			FTransform Transform = MainCamera ? MainCamera->GetActorTransform() : FTransform::Identity;
+			PlayerPawn = SpawnActor<ADefaultPawn>(NAME_None, &Transform);
+		}
+
+		if (!PlayerController)
+			PlayerController = SpawnActor<AMyPlayerController>();
 	}
-	if (!PlayerController)
-		PlayerController = SpawnActor<AMyPlayerController>();
 
 	if (PlayerController)
 		PlayerController->SpawnPlayerCameraManager();
@@ -1431,6 +1561,7 @@ void UWorld::EndPlay()
 	}
 	PlayerController = nullptr;
 	PlayerPawn = nullptr;
+	AuthorityGameMode = nullptr;
 	bIsPaused = false;
 }
 
@@ -1467,6 +1598,12 @@ UWorld* UWorld::GetDuplicatedWorldForPIE(UWorld* InWorld)
 	Params.PortFlags = EPropertyPortFlags::PPF_DuplicateForPIE;
 
 	StaticDuplicateObjectEx(Params);
+	const UNavigationSystemV1* SourceNavigation = InWorld->GetNavigationSystem();
+	UNavigationSystemV1* PIENavigation = PIEWorld->GetNavigationSystem();
+	if (SourceNavigation && PIENavigation && !PIENavigation->CopyBuiltDataFrom(*SourceNavigation))
+	{
+		KRS_LOG(Warning, "[NavMesh] Could not load the editor navigation data in PIE.");
+	}
 	return PIEWorld;
 }
 

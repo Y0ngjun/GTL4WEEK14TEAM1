@@ -1312,7 +1312,7 @@ void FSceneRenderer::GatherRenderPackets(FScene& Scene, FSceneRenderData& Data,
 				if (!Primitive || !Primitive->IsVisible())
 					continue;
 
-				if (Proxy->IsSkinned() && !View.bShowSkeletalMesh)
+				if (Proxy->GetProxyType() == FPrimitiveSceneProxy::EPT_SkeletalMesh && !View.bShowSkeletalMesh)
 					continue;
 
 				const int32 FirstNew = RenderQueue.Num();

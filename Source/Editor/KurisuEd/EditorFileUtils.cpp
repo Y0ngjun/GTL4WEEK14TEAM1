@@ -46,6 +46,7 @@ bool FEditorFileUtils::NewScene(UWorld* World)
 		return false;
 
 	World->ClearWorld();
+	World->EnsureWorldSettings();
 
 	CurrentScenePath.clear();
 

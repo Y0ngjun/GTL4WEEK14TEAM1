@@ -55,8 +55,7 @@ namespace LandscapeDataAccess
 
 	// 양수 스케일로 월드 XY에 정렬된 격자의 높이와 면 노멀 조회
 	// 전체 격자는 루트 행렬, 청크는 배치가 반영된 청크 월드 행렬
-	bool TryGetSurfaceAtWorldXY(const FLandscapeHeightfieldData& Data, const FMatrix& LandscapeToWorld,
-	                           const FVector2& WorldXY, float& OutWorldZ, FVector& OutWorldNormal);
+	bool TryGetSurfaceAtWorldXY(const FLandscapeHeightfieldData& Data, const FMatrix& LandscapeToWorld, const FVector2& WorldXY, float& OutWorldZ, FVector& OutWorldNormal);
 
 	// 전체 지형 기준 0~1 UV.
 	FVector2 GetLandscapeUV(const FLandscapeHeightfieldData& Data, int32 X, int32 Y);

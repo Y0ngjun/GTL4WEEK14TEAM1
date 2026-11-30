@@ -3,6 +3,8 @@
 #include "GameFramework/Actor.h"
 #include "Input/InputSystem.h"
 #include "Core/Misc/Optional.h"
+#include "Components/PathFollowingComponent.h"
+#include "Navigation/NavigationTypes.h"
 #include "PlayerController.generated.h"
 
 class APawn;
@@ -21,6 +23,11 @@ public:
 	void Possess(APawn* InPawn);
 	void UnPossess();
 	APawn* GetPawn() const { return PossessedPawn; }
+	FNavigationPathResult MoveToLocation(const FVector& Goal, float AcceptanceRadius = 12.0f);
+	bool RequestFollowPath(const TArray<FVector>& WorldPath, float AcceptanceRadius);
+	void StopFollowingPath();
+	bool IsFollowingPath() const { return PathFollowingComponent->IsFollowing(); }
+	ENavigationPathFollowStatus GetPathFollowStatus() const { return PathFollowingComponent->GetStatus(); }
 	// UI를 통과한 클릭 눌림은 뷰포트 내부 좌표를 함께 전달
 	virtual void InputKey(int32 Key, bool bDown, const FVector2* ViewportPosition = nullptr);
 	bool IsKeyDown(int32 Key) const { return Key >= 0 && Key < 256 && bKeyDown[Key]; }
@@ -55,6 +62,7 @@ public:
 private:
 	APlayerCameraManager* PlayerCameraManager = nullptr;
 	APawn* PossessedPawn = nullptr;
+	UPathFollowingComponent* PathFollowingComponent = nullptr;
 	bool bKeyDown[256]{};
 	TOptional<bool> ShowMouseCursorOverride;
 	int32 IgnoreLookInput = 0;

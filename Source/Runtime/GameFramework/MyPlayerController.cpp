@@ -4,7 +4,6 @@
 #include "Camera/PlayerCameraManager.h"
 #include "UI/ViewfinderWidget.h"
 #include "GameFramework/Actor/MyCharacter.h"
-#include "GameFramework/Actor/KurisuCharacter.h"
 #include "GameFramework/WheeledVehicle.h"
 #include "Components/WheeledVehicleMovementComponent.h"
 #include "Engine/World.h"
@@ -111,7 +110,7 @@ bool AMyPlayerController::HandlePhotoKey(int32 Key)
 		Photo->TriggerShutter();
 		return true;
 	}
-	// 카메라를 들고 있는 동안 우클릭 공격, 점프, E 슬라이드·R 구르기는 막는다 (Q/E는 카메라 위아래로 쓴다)
+	// 카메라를 들고 있는 동안 점프와 차량 되돌리기 입력을 막는다 (Q/E는 카메라 위아래로 쓴다)
 	if (Key == static_cast<int32>(EKeyCode::RButton) || Key == static_cast<int32>(EKeyCode::Space) ||
 		Key == static_cast<int32>(EKeyCode::E) || Key == static_cast<int32>(EKeyCode::R))
 		return true;
@@ -179,20 +178,10 @@ void AMyPlayerController::InputKey(int32 Key, bool bDown, const FVector2* Viewpo
 
 	if (Key == static_cast<int32>(EKeyCode::LButton))
 	{
-		if (AKurisuCharacter* Kurisu = Cast<AKurisuCharacter>(GetPawn()))
-		{
-			Kurisu->Jab();
-		}
-		else if (AMyCharacter* MyCharacter = Cast<AMyCharacter>(GetPawn()))
+		if (AMyCharacter* MyCharacter = Cast<AMyCharacter>(GetPawn()))
 		{
 			MyCharacter->Attack();
 		}
-	}
-
-	if (auto* Kurisu = Cast<AKurisuCharacter>(GetPawn())) {
-		if (Key == static_cast<int32>(EKeyCode::RButton)) Kurisu->Punch();
-		if (Key == static_cast<int32>(EKeyCode::R)) Kurisu->Roll();
-		if (Key == static_cast<int32>(EKeyCode::E)) Kurisu->Slide();
 	}
 
 	if (Key == static_cast<int32>(EKeyCode::Space))

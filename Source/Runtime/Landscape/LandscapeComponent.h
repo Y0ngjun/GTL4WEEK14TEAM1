@@ -2,6 +2,8 @@
 
 #include "Components/PrimitiveComponent.h"
 #include "LandscapeDataAccess.h"
+#include "LandscapeHeightmap.h"
+#include "LandscapeRender.h"
 #include "LandscapeComponent.generated.h"
 
 UCLASS()
@@ -19,20 +21,44 @@ public:
 	// 청크 전용 런타임 충돌 설정
 	UBodySetup* GetBodySetup() const override;
 
+	void SetRenderResources(TSharedPtr<const FLandscapeSharedBuffers> InGrid, TSharedPtr<const FLandscapeHeightmapResource> InHeightmap);
+
+	const TSharedPtr<const FLandscapeSharedBuffers>& GetSharedBuffers() const {	return SharedBuffers; }
+
+	const TSharedPtr<const FLandscapeHeightmapResource>& GetHeightmapResource() const {	return HeightmapResource; }
+
+	FPrimitiveSceneProxy* CreateSceneProxy() override;
+	FBox CalcLocalBounds() const override { return LocalBounds; }
+
+	int32 GetNumMaterials() const override { return 1; }
+	UMaterial* GetMaterial(int32 SlotIndex) const override;
+	void SetMaterial(int32 SlotIndex, UMaterial* InMaterial) override;
+
+	void SetForcedLOD(int32 LOD)
+	{
+		ForcedLOD = std::max(-1, LOD);
+		MarkRenderStateDirty();
+	}
+
+	int32 GetForcedLOD() const { return ForcedLOD; }
+
 	int32 GetSectionBaseX() const { return SectionBaseX; }
 	int32 GetSectionBaseY() const { return SectionBaseY; }
 	int32 GetComponentSizeQuads() const { return ComponentSizeQuads; }
 
-	const FLandscapeHeightfieldData& GetHeightfieldData() const
-	{
-		return Heightfield;
-	}
+	const FLandscapeHeightfieldData& GetHeightfieldData() const	{ return Heightfield; }
 
 private:
+	int32 ForcedLOD = -1;
 	int32 SectionBaseX = 0;
 	int32 SectionBaseY = 0;
 	int32 ComponentSizeQuads = 0;
 
 	FLandscapeHeightfieldData Heightfield;
+	FBox LocalBounds{FVector(0, 0, -1), FVector(0, 0, 1)};
+	TSharedPtr<const FLandscapeSharedBuffers> SharedBuffers;
+	TSharedPtr<const FLandscapeHeightmapResource> HeightmapResource;
+	UMaterial* LandscapeMaterial = nullptr;
+
 	mutable UBodySetup* LandscapeBodySetup = nullptr;
 };

@@ -5,6 +5,7 @@
 #include "Editor/Gizmo/Gizmo.h"
 #include "Editor/Settings/EditorSettings.h"
 #include "Engine/World.h"
+#include "Engine/Level.h"
 #include "Camera/CameraActor.h"
 #include "GameFramework/Actor/StaticMeshActor.h"
 #include "GameFramework/Actor/SkeletalMeshActor.h"
@@ -18,14 +19,157 @@
 #include "GameFramework/Actor/DecalActor.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/Actor/KurisuCharacter.h"
-#include "GameFramework/Actor/MonsterTruckPawn.h"
-#include "GameFramework/Actor/ToyRoomActors.h"
+#include "GameFramework/Actor/LevelTransitionTrigger.h"
 #include "GameFramework/WheeledVehicle.h"
+#include "GameFramework/PlayerStart.h"
 #include "Core/StatOverlay.h"
 #include "Core/Stats/LightweightStats.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <initializer_list>
+
+#include "Landscape/Landscape.h"
+#include "Landscape/LandscapeComponent.h"
+#include "Components/SceneComponent.h"
+#include "Core/EngineLog.h"
+#include <cassert>
+
+// 테스트 용(삭제 예정)
+namespace
+{
+	void CheckFlatLandscape(ALandscape* Landscape)
+	{
+		assert(Landscape);
+
+		const auto& Components = Landscape->GetLandscapeComponents();
+
+		assert(Components.Num() == 4);
+
+		// Release에서도 개수가 다르면 아래 배열 접근을 진행하지 않는다.
+		if (Components.Num() != 4)
+		{
+			return;
+		}
+
+		for (int32 Index = 0; Index < 4; ++Index)
+		{
+			const ULandscapeComponent* Component = Components[Index];
+			assert(Component);
+
+			const int32 ExpectedX = (Index % 2) * 63;
+			const int32 ExpectedY = (Index / 2) * 63;
+
+			const auto& Data = Component->GetHeightfieldData();
+			const FVector Location = Component->GetRelativeLocation();
+
+			assert(Component->GetOwner() == Landscape);
+			assert(Component->GetAttachParent() == Landscape->GetRootComponent());
+			assert(Component->IsRegistered());
+
+			assert(Component->GetComponentSizeQuads() == 63);
+			assert(Component->GetSectionBaseX() == ExpectedX);
+			assert(Component->GetSectionBaseY() == ExpectedY);
+
+			assert(Data.SizeX == 64);
+			assert(Data.SizeY == 64);
+			assert(Data.Heights.Num() == 64 * 64);
+
+			assert(Location.X == float(ExpectedX));
+			assert(Location.Y == float(ExpectedY));
+			assert(Location.Z == 0.0f);
+
+			for (uint16 Height : Data.Heights)
+			{
+				assert(Height == 32768);
+			}
+
+			KRS_LOG(
+			    Info,
+			    "Landscape component {}: base=({}, {}), size={}x{}",
+			    Index,
+			    ExpectedX,
+			    ExpectedY,
+			    Data.SizeX,
+			    Data.SizeY);
+		}
+
+		// 네 청크 사이의 모든 공유 경계를 확인한다.
+		for (int32 I = 0; I <= 63; ++I)
+		{
+			const auto& A = Components[0]->GetHeightfieldData();
+			const auto& B = Components[1]->GetHeightfieldData();
+			const auto& C = Components[2]->GetHeightfieldData();
+			const auto& D = Components[3]->GetHeightfieldData();
+
+			assert(A.GetRawHeight(63, I) == B.GetRawHeight(0, I));
+			assert(C.GetRawHeight(63, I) == D.GetRawHeight(0, I));
+
+			assert(A.GetRawHeight(I, 63) == C.GetRawHeight(I, 0));
+			assert(B.GetRawHeight(I, 63) == D.GetRawHeight(I, 0));
+		}
+	}
+
+	ALandscape* CreateFlatLandscapeForCheck(UWorld* World, bool bSlope = false, FLandscapeGridConfig Config = {}, bool bCurved = false)
+	{
+		if (!World)
+		{
+			return nullptr;
+		}
+
+		const int32 ComponentSizeQuads = Config.GetComponentSizeQuads();
+		constexpr int32 ComponentCountPerAxis = 2;
+
+		// 정점 수
+		const int32 Size = ComponentSizeQuads * ComponentCountPerAxis + 1;
+
+		// 전체 지형의 원본 높이 데이터를 만든다.
+		FLandscapeHeightfieldData Heightfield;
+		Heightfield.SizeX = Size;
+		Heightfield.SizeY = Size;
+		Heightfield.Heights.SetNum(Size * Size);
+
+		for (int32 Y = 0; Y < Size; ++Y)
+			for (int32 X = 0; X < Size; ++X)
+				Heightfield.Heights[Y * Size + X] = uint16(32768 + (bCurved ? int32(1800.0f * std::sin(X * 0.11f) * std::cos(Y * 0.09f)) : bSlope ? X * 16 : 0));
+
+		// 월드를 통해 실제 지형 액터를 생성한다.
+		ALandscape* Landscape = World->SpawnActor<ALandscape>();
+
+		if (!Landscape)
+		{
+			return nullptr;
+		}
+
+		USceneComponent* Root = Landscape->GetRootComponent();
+
+		if (!Root)
+		{
+			Landscape->Destroy();
+			return nullptr;
+		}
+
+		// 3. 이번 확인에서는 원점, 정점 간격 100cm를 사용한다.
+		Root->SetMobility(EComponentMobility::Static);
+		Root->SetRelativeLocation(FVector(0.0f, 0.0f, 0.0f));
+		Root->SetRelativeScale3D(FVector(100.0f, 100.0f, 100.0f));
+
+		// 4. 기존 Proxy 구현으로 청크들을 생성한다.
+		if (!Landscape->Initialize(Heightfield, Config))
+		{
+			KRS_LOG(Error, "Landscape test: initialization failed");
+			Landscape->Destroy();
+			return nullptr;
+		}
+
+		KRS_LOG(Info, "Landscape test: {} x {} vertices, {} components", Size, Size, Landscape->GetLandscapeComponents().Num());
+
+		if (!bSlope && !bCurved && Config.SubsectionSizeQuads == 63 && Config.NumSubsections == 1)
+			CheckFlatLandscape(Landscape);
+		return Landscape;
+	}
+}
+
 
 namespace
 {
@@ -520,12 +664,10 @@ void FViewportsPanel::DrawSpawnMenu(FEditorViewportClient& Client)
 	};
 	ImGui::SeparatorText("Basic");
 	Spawn("Camera", ACameraActor::StaticClass());
+	Spawn("Player Start", APlayerStart::StaticClass());
+	Spawn("Level Transition Trigger", ALevelTransitionTrigger::StaticClass());
 	Spawn("Character", ACharacter::StaticClass());
-	Spawn("Kurisu Character", AKurisuCharacter::StaticClass());
-	Spawn("Monster Truck", AMonsterTruckPawn::StaticClass());
-	Spawn("Woody Toy", AWoodyToyActor::StaticClass());
-	Spawn("Toy Room Human", AToyRoomHumanActor::StaticClass());
-	Spawn("Toy Room Director", AToyRoomDirector::StaticClass());
+	Spawn("Kurisu", AKurisuCharacter::StaticClass());
 	Spawn("Text", ATextRenderActor::StaticClass());
 	ImGui::SeparatorText("Meshes");
 	Spawn("Skeletal Mesh", ASkeletalMeshActor::StaticClass());
@@ -541,6 +683,63 @@ void FViewportsPanel::DrawSpawnMenu(FEditorViewportClient& Client)
 	Spawn("Particle System", AParticleSystemActor::StaticClass());
 	ImGui::SeparatorText("Car");
 	Spawn("Wheeled Vehicle", AWheeledVehicle::StaticClass());
+
+	ImGui::SeparatorText("Landscape");
+	static int32 SizeIndex = 3, SubsectionIndex = 0, Pattern = 2, ForcedLOD = -1;
+	static bool MixedLOD = false;
+	ImGui::Combo("Subsection quads", &SizeIndex, "7\0"
+	                                             "15\0"
+	                                             "31\0"
+	                                             "63\0"
+	                                             "127\0"
+	                                             "255\0");
+	ImGui::Combo("Subsections", &SubsectionIndex, "1 x 1\0"
+	                                              "2 x 2\0");
+	ImGui::Combo("Height pattern", &Pattern, "Flat\0"
+	                                         "Slope\0"
+	                                         "Hills\0");
+	ImGui::SliderInt("Forced LOD (-1 = auto)", &ForcedLOD, -1, 7);
+	ImGui::Checkbox("Alternate LOD 0 / coarsest", &MixedLOD);
+	if (ImGui::MenuItem("Create Configured Landscape"))
+	{
+		FLandscapeGridConfig Config{(1 << (SizeIndex + 3)) - 1, SubsectionIndex + 1};
+		if (ALandscape* Landscape = CreateFlatLandscapeForCheck(World, Pattern == 1, Config, Pattern == 2))
+		{
+			int32 I = 0;
+			for (ULandscapeComponent* C : Landscape->GetLandscapeComponents())
+				C->SetForcedLOD(MixedLOD ? ((I++ % 2) ? Config.GetNumLODs() - 1 : 0) : ForcedLOD);
+			if (OnActorSpawned)
+				OnActorSpawned(Landscape);
+		}
+	}
+	if (ImGui::MenuItem("Apply LOD to Existing Landscapes"))
+	{
+		for (ULevel* Level : World->GetLevels())
+			for (auto* Actor : Level->GetActors())
+				if (auto* Landscape = Cast<ALandscapeProxy>(Actor))
+				{
+					int32 I = 0;
+					for (ULandscapeComponent* C : Landscape->GetLandscapeComponents())
+						C->SetForcedLOD(MixedLOD && C->GetSharedBuffers() ? ((I++ % 2) ? C->GetSharedBuffers()->GetNumLODs() - 1 : 0) : ForcedLOD);
+				}
+	}
+
+
+	if (ImGui::MenuItem("Flat Landscape Test"))
+	{
+		ALandscape* Landscape = CreateFlatLandscapeForCheck(World);
+
+		if (Landscape && OnActorSpawned)
+		{
+			OnActorSpawned(Landscape);
+		}
+	}
+	if (ImGui::MenuItem("Sloped Landscape Test"))
+	{
+		if (ALandscape* Landscape = CreateFlatLandscapeForCheck(World, true); Landscape && OnActorSpawned)
+			OnActorSpawned(Landscape);
+	}
+
 	ImGui::EndDisabled();
 	if (World)
 		ImGui::TextDisabled("%d actors", World->GetActorNum());
@@ -578,109 +777,98 @@ float FViewportsPanel::GetLocationSnapSize() const
 	return EditorSettings ? EditorSettings->GetSettings().LocationSnapSize : 1.0f;
 }
 
+namespace
+{
+	struct FSnapMenuStyle
+	{
+		const char* Title;
+		const char* PresetFormat;
+		const char* InputFormat;
+		float DragSpeed;
+		float MinStep;
+		float MaxStep;
+		float SelectionTolerance;
+		bool bClearStepWhenOff = false;
+	};
+
+	void DrawSnapSettings(const FSnapMenuStyle& Style, std::initializer_list<float> Presets,
+		bool& bEnabled, float& Step)
+	{
+		ImGui::SeparatorText(Style.Title);
+		if (ImGui::MenuItem("Off", nullptr, !(bEnabled && Step > 0.0f)))
+		{
+			bEnabled = false;
+			if (Style.bClearStepWhenOff)
+				Step = 0.0f;
+		}
+
+		for (const float Preset : Presets)
+		{
+			char Label[24];
+			std::snprintf(Label, sizeof(Label), Style.PresetFormat, Preset);
+			if (ImGui::MenuItem(Label, nullptr, bEnabled && std::fabs(Step - Preset) < Style.SelectionTolerance))
+			{
+				Step = Preset;
+				bEnabled = true;
+			}
+		}
+
+		ImGui::SeparatorText("Custom Step");
+		ImGui::SetNextItemWidth(-FLT_MIN);
+		if (ImGui::DragFloat("##SnapStep", &Step, Style.DragSpeed, Style.MinStep, Style.MaxStep, Style.InputFormat))
+		{
+			Step = FMath::Clamp(Step, Style.MinStep, Style.MaxStep);
+			bEnabled = Step > 0.0f;
+		}
+	}
+}
+
 void FViewportsPanel::DrawSnapMenu()
 {
 	if (!EditorSettings)
 		return;
 	FEditorSettings& Settings = EditorSettings->GetMutableSettings();
-
-	ImGui::SeparatorText("Snap");
-	const bool bSnapOn = IsLocationSnapEnabled();
-	if (ImGui::MenuItem("Off", nullptr, !bSnapOn))
-		SetLocationSnapEnabled(false);
-	for (const float Preset : {1.0f, 5.0f, 10.0f, 50.0f, 100.0f, 500.0f, 1000.0f})
-	{
-		char Label[24];
-		std::snprintf(Label, sizeof(Label), "%g##SnapPreset", Preset);
-		const bool bSelected = bSnapOn && std::fabs(Settings.LocationSnapSize - Preset) < 1e-4f;
-		if (ImGui::MenuItem(Label, nullptr, bSelected))
-		{
-			Settings.LocationSnapSize = Preset;
-			Settings.bLocationSnap = true;
-		}
-	}
-	ImGui::SetNextItemWidth(EditorStyle::Scale(120.0f));
-	if (ImGui::DragFloat("Snap size (cm)", &Settings.LocationSnapSize, 1.0f, 0.0f, 100000.0f, "%.2g"))
-	{
-		Settings.LocationSnapSize = FMath::Clamp(Settings.LocationSnapSize, 0.0f, 100000.0f);
-		Settings.bLocationSnap = Settings.LocationSnapSize > 0.0f;
-	}
+	DrawSnapSettings({"Location Snap", "%g cm", "%.2g cm", 1.0f, 0.0f, 100000.0f, 1e-4f, true},
+		{1.0f, 5.0f, 10.0f, 50.0f, 100.0f, 500.0f, 1000.0f}, Settings.bLocationSnap, Settings.LocationSnapSize);
 }
 
 bool FViewportsPanel::IsRotationSnapEnabled() const
 {
-    return EditorSettings && EditorSettings->GetSettings().bRotationSnap;
+	return EditorSettings && EditorSettings->GetSettings().bRotationSnap;
 }
 
 float FViewportsPanel::GetRotationSnapDegrees() const
 {
-    return EditorSettings ? EditorSettings->GetSettings().RotationSnapDegrees : 5.0f;
+	return EditorSettings ? EditorSettings->GetSettings().RotationSnapDegrees : 5.0f;
 }
 
 bool FViewportsPanel::IsScaleSnapEnabled() const
 {
-    return EditorSettings && EditorSettings->GetSettings().bScaleSnap;
+	return EditorSettings && EditorSettings->GetSettings().bScaleSnap;
 }
 
 float FViewportsPanel::GetScaleSnapSize() const
 {
-    return EditorSettings ? EditorSettings->GetSettings().ScaleSnapSize : 0.25f;
+	return EditorSettings ? EditorSettings->GetSettings().ScaleSnapSize : 0.25f;
 }
 
-// 회전 스냅: 끄기와 자주 쓰는 각도 목록
 void FViewportsPanel::DrawRotationSnapMenu()
 {
-    if (!EditorSettings) return;
-    FEditorSettings& Settings = EditorSettings->GetMutableSettings();
-
-    ImGui::SeparatorText("Rotation Snap");
-    if (ImGui::MenuItem("Off", nullptr, !Settings.bRotationSnap))
-        Settings.bRotationSnap = false;
-    for (const float Preset : { 5.0f, 10.0f, 15.0f, 30.0f, 45.0f, 60.0f, 90.0f, 120.0f })
-    {
-        char Label[24];
-        std::snprintf(Label, sizeof(Label), "%g°##RotSnapPreset", Preset);
-        const bool bSelected = Settings.bRotationSnap && std::fabs(Settings.RotationSnapDegrees - Preset) < 1e-3f;
-        if (ImGui::MenuItem(Label, nullptr, bSelected))
-        {
-            Settings.RotationSnapDegrees = Preset;
-            Settings.bRotationSnap = true;
-        }
-    }
-    ImGui::SetNextItemWidth(EditorStyle::Scale(120.0f));
-    if (ImGui::DragFloat("Degrees", &Settings.RotationSnapDegrees, 0.5f, 0.1f, 180.0f, "%.1f°"))
-    {
-        Settings.RotationSnapDegrees = FMath::Clamp(Settings.RotationSnapDegrees, 0.1f, 180.0f);
-        Settings.bRotationSnap = true;
-    }
+	if (!EditorSettings)
+		return;
+	FEditorSettings& Settings = EditorSettings->GetMutableSettings();
+	DrawSnapSettings({"Rotation Snap", "%g°", "%.1f°", 0.5f, 0.1f, 180.0f, 1e-3f},
+		{5.0f, 10.0f, 15.0f, 30.0f, 45.0f, 60.0f, 90.0f, 120.0f},
+		Settings.bRotationSnap, Settings.RotationSnapDegrees);
 }
 
-// 크기 스냅: 끄기와 자주 쓰는 배율 간격 목록
 void FViewportsPanel::DrawScaleSnapMenu()
 {
-    if (!EditorSettings) return;
-    FEditorSettings& Settings = EditorSettings->GetMutableSettings();
-
-    ImGui::SeparatorText("Scale Snap");
-    if (ImGui::MenuItem("Off", nullptr, !Settings.bScaleSnap))
-        Settings.bScaleSnap = false;
-    for (const float Preset : { 0.0625f, 0.125f, 0.25f, 0.5f, 1.0f, 10.0f })
-    {
-        char Label[24];
-        std::snprintf(Label, sizeof(Label), "%g##ScaleSnapPreset", Preset);
-        const bool bSelected = Settings.bScaleSnap && std::fabs(Settings.ScaleSnapSize - Preset) < 1e-5f;
-        if (ImGui::MenuItem(Label, nullptr, bSelected))
-        {
-            Settings.ScaleSnapSize = Preset;
-            Settings.bScaleSnap = true;
-        }
-    }
-    ImGui::SetNextItemWidth(EditorStyle::Scale(120.0f));
-    if (ImGui::DragFloat("Step", &Settings.ScaleSnapSize, 0.01f, 0.001f, 100.0f, "%.4g"))
-    {
-        Settings.ScaleSnapSize = FMath::Clamp(Settings.ScaleSnapSize, 0.001f, 100.0f);
-        Settings.bScaleSnap = true;
-    }
+	if (!EditorSettings)
+		return;
+	FEditorSettings& Settings = EditorSettings->GetMutableSettings();
+	DrawSnapSettings({"Scale Snap", "%g", "%.4g", 0.01f, 0.001f, 100.0f, 1e-5f},
+		{0.0625f, 0.125f, 0.25f, 0.5f, 1.0f, 10.0f}, Settings.bScaleSnap, Settings.ScaleSnapSize);
 }
 
 void FViewportsPanel::DrawGridMenu()
@@ -701,3 +889,4 @@ void FViewportsPanel::DrawGridMenu()
 	if (ImGui::DragInt("Grid size (10 cm)", &Spacing, 1.0f, 1, 100000, "%d"))
 		Spacing = FMath::Clamp(Spacing, 1, 100000);
 }
+

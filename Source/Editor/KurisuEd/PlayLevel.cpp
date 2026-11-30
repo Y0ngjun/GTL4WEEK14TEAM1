@@ -220,6 +220,9 @@ void UEditorEngine::TickPIEInput(float DeltaTime)
 		return;
 	}
 
+	if (!bIsSimulatingInEditor)
+		ProcessNavMeshShortcut();
+
 	if (FInputSystem::IsKeyPressed(EKeyCode::F8))
 		ToggleBetweenPIEandSIE();
 	if (FInputSystem::IsKeyPressed(EKeyCode::Escape))
