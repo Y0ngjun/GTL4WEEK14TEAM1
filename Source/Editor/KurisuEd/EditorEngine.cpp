@@ -54,6 +54,7 @@
 
 #include "Components/ShapeComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Runtime/Navigation/NavigationDebug.h"
 
 #include "Physics/Collision.h"
 
@@ -2356,10 +2357,19 @@ void UEditorEngine::DrawPIEDebug(UWorld* World, const FMatrix& ViewProjection)
 	FLineBatcher* LineBatcher = World->LineBatcher.get();
 
 	// root는 바닥 높이라 가려지기 쉬우므로 깊이 테스트 없이 따로 그린다 (항상 위에 보임)
-	if (Settings.ShowFlags.RootBone)
+	if (Settings.ShowFlags.RootBone || Settings.ShowFlags.NavMesh)
 	{
 		LineBatcher->BeginFrame();
-		DrawSkeletalRootDebug(World, LineBatcher);
+		if (Settings.ShowFlags.RootBone)
+		{
+			DrawSkeletalRootDebug(World, LineBatcher);
+		}
+
+		if (Settings.ShowFlags.NavMesh)
+		{
+			FNavigationDebug::DrawNavMesh(World, LineBatcher);
+		}
+
 		LineBatcher->SetDepthTest(false);
 		LineBatcher->OnRender(ViewProjection);
 		LineBatcher->SetDepthTest(true);
