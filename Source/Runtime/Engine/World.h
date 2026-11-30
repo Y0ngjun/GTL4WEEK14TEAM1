@@ -33,6 +33,8 @@ class USkinnedMeshComponent;
 class USkeletalMeshComponent;
 class ASkeletalMeshActor;
 class UNavigationSystemV1;
+class AWorldSettings;
+class AGameModeBase;
 
 struct FViewContext;
 
@@ -66,7 +68,7 @@ public:
 	template <class T>
 	T* SpawnActor(FName InName = NAME_None, const FTransform* Transform = nullptr)
 	{
-		return CastChecked<T>(SpawnActor(T::StaticClass(), InName, Transform));
+		return Cast<T>(SpawnActor(T::StaticClass(), InName, Transform));
 	}
 
 	void Tick(float RealDeltaTime);
@@ -91,7 +93,12 @@ public:
 	bool OverlapMultiByChannel(TArray<FOverlapResult>& OutOverlaps, const FVector& Pos, const FQuat& Rot, ECollisionChannel TraceChannel,
 	                           const FCollisionShape& Shape, const FCollisionQueryParams& Params = FCollisionQueryParams()) const;
 
+	// 월드를 초기 상태로 정리한다.
 	void ClearWorld();
+
+	// 월드를 메모리에서 할당 해제할 수 있도록 파괴한다.
+	void DestroyWorld();
+
 	UNavigationSystemV1* GetNavigationSystem() const;
 
 	void CreateMainCamera();
@@ -109,6 +116,11 @@ public:
 	void SetCurrentLevel(ULevel* InLevel) { CurrentLevel = InLevel; }
 
 	int32 GetActorNum();
+
+	// PersistentLevel의 WorldSettings를 찾는다. 없으면 nullptr.
+	AWorldSettings* GetWorldSettings() const;
+	// WorldSettings가 없으면 만든다. PIE 월드는 에디터 월드에서 복제되므로 호출하지 않는다.
+	AWorldSettings* EnsureWorldSettings();
 
 	// Tick 도중이면 정리(EndPlay, 컴포넌트/틱 해제)만 즉시 하고 메모리 해제는 Tick 끝으로 미룬다.
 	bool DestroyActor(AActor* Actor);
@@ -138,8 +150,12 @@ public:
 	void BeginPlay();
 	void EndPlay();
 	bool HasBegunPlay() const { return bBegunPlay; }
+	bool IsTearingDown() const { return bIsTearingDown; }
+
 	APawn* GetPlayerPawn() const { return PlayerPawn; }
 	APlayerController* GetPlayerController() const { return PlayerController; }
+	// 이번 플레이의 GameMode. WorldSettings가 None이거나 플레이 중이 아니면 nullptr.
+	AGameModeBase* GetAuthGameMode() const { return AuthorityGameMode; }
 	bool IsPaused() const { return bIsPaused; }
 	void SetPaused(bool bPaused) { bIsPaused = bPaused; }
 	// 물리 바디를 만들고 시뮬레이션하는 월드인지: 시작한 Game/PIE, 또는 미리보기 물리를 켠 에디터 미리보기 월드
@@ -261,6 +277,9 @@ private:
 
 	TQueue<AActor*> BeginPlayList;
 
+	// 이 월드를 파괴하고 있는지 나타낸다. 액터 생성과 레벨 이동 요청을 막는다.
+	bool bIsTearingDown = false;
+
 	// Tick 도중 Destroy된 액터. 콜백/이터레이터가 해제된 메모리를 밟지 않도록 Tick 끝에서 delete한다.
 	TArray<AActor*> PendingDestroyActors;
 	bool bIsTicking = false;
@@ -272,6 +291,7 @@ private:
 	ACameraActor* MainCamera = nullptr;
 	APawn* PlayerPawn = nullptr;
 	APlayerController* PlayerController = nullptr;
+	AGameModeBase* AuthorityGameMode = nullptr;
 	bool bIsPaused = false;
 	bool bBegunPlay = false;
 	bool bPreviewPhysicsEnabled = false;

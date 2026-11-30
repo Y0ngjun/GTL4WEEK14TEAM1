@@ -7,7 +7,6 @@
 FSkeletalMeshSceneProxy::FSkeletalMeshSceneProxy(USkinnedMeshComponent* InComponent)
     : FPrimitiveSceneProxy(InComponent)
 {
-	bSkinned = true;
 }
 
 void FSkeletalMeshSceneProxy::UpdateRenderState()

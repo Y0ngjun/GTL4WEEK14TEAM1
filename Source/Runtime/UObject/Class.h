@@ -58,6 +58,11 @@ public:
 			{
 				Property->PropertyClass = std::remove_pointer_t<T>::StaticClass();
 			}
+			else if constexpr (std::is_same_v<TPropertyClass, FClassProperty>)
+			{
+				static_assert(std::is_standard_layout_v<T>, "TSubclassOf must contain only a UClass pointer.");
+				Property->MetaClass = T::ElementType::StaticClass();
+			}
 			else if constexpr (std::is_same_v<TPropertyClass, FEnumProperty>)
 			{
 				static_assert(TEnumInfo<T>::bReflected, "An enum used as a UPROPERTY needs UENUM().");

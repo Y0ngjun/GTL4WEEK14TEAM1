@@ -53,6 +53,9 @@
 #include "Launch/LaunchEngineLoop.h"
 #include "Components/ShapeComponent.h"
 
+#include "GameFramework/WorldSettings.h"
+#include "GameFramework/GameModeBase.h"
+
 // Debug
 #include "Asset/AssetManager.h"
 #include "GameFramework/Actor/SkeletalMeshActor.h"
@@ -256,6 +259,11 @@ AActor* UWorld::DuplicateActor(AActor* Source)
 {
 	if (!Source || bBegunPlay)
 		return nullptr;
+
+	// WorldSettings는 레벨마다 하나만 둬야 하므로 복사하지 않는다.
+	if (Cast<AWorldSettings>(Source))
+		return nullptr;
+
 	FObjectDuplicationParameters Params(Source, PersistentLevel);
 	Params.DestName = MakeUniqueObjectName(PersistentLevel, Source->GetClass(), Source->GetFName());
 	AActor* Copy = Cast<AActor>(StaticDuplicateObjectEx(Params));
@@ -272,8 +280,16 @@ AActor* UWorld::SpawnActor(UClass* Class, FName InName, const FTransform* Transf
 {
 	if (!Class)
 		return nullptr;
+
 	if (!Class->IsChildOf(AActor::StaticClass()))
 		return nullptr;
+
+	// 월드를 파괴하는 도중에 액터를 생성하면 무시한다
+	if (bIsTearingDown)
+	{
+		KRS_LOG(Warning, "SpawnActor : world is tearing down. Class = {}", Class->Name);
+		return nullptr;
+	}
 
 	// 1. ObjectFactory로 Actor 생성
 	AActor* NewActor = NewObject<AActor>(PersistentLevel, Class, InName);
@@ -830,6 +846,32 @@ void UWorld::ClearWorld()
 	KRS_LOG(Info, "ClearWorld : {} actors remain", PersistentLevel->GetActorNum());
 }
 
+void UWorld::DestroyWorld()
+{
+	// 이미 파괴 중이라면 스킵
+	if (bIsTearingDown)
+		return;
+
+	// 파괴 플래그를 true로 지정
+	bIsTearingDown = true;
+
+	// 월드 내의 모든 액터/컴포넌트, 씬 프록시등을 정리한다.
+	ClearWorld();
+
+	// ClearWorld가 끝나면 MainCamera는 레벨에 속하지 않은 카메라이므로 직접 지운다.
+	ACameraActor* Camera = MainCamera;
+	SetMainCamera(nullptr);
+	delete Camera;
+
+	// 모든 레벨들을 할당 해제.
+	for (ULevel* Level : Levels)
+		delete Level;
+
+	Levels.Reset();
+	PersistentLevel = nullptr;
+	CurrentLevel = nullptr;
+}
+
 // 메인 카메라 생성
 void UWorld::CreateMainCamera()
 {
@@ -874,6 +916,38 @@ int32 UWorld::GetActorNum()
 	return PersistentLevel->GetActorNum();
 }
 
+AWorldSettings* UWorld::GetWorldSettings() const
+{
+	if (!PersistentLevel)
+		return nullptr;
+
+	AWorldSettings* Found = nullptr;
+	for (AActor* Actor : PersistentLevel->GetActors())
+	{
+		AWorldSettings* Settings = Cast<AWorldSettings>(Actor);
+		if (!Settings)
+			continue;
+
+		if (Found)
+		{
+			// 하나의 레벨에 여러개의 WorldSettings가 있으면 경고 표시
+			// 이 경우, 처음으로 찾은 WorldSettings를 사용
+			KRS_LOG(Warning, "Multiple WorldSettings found. Using '{}'", Found->GetName());
+			break;
+		}
+		Found = Settings;
+	}
+	return Found;
+}
+
+AWorldSettings* UWorld::EnsureWorldSettings()
+{
+	if (AWorldSettings* Settings = GetWorldSettings())
+		return Settings;
+
+	return SpawnActor<AWorldSettings>();
+}
+
 void UWorld::SetOnActorDestroyedCallback(FOnWorldActorDestroyed InCallback)
 {
 	GWorldActorDestroyedCallback = std::move(InCallback);
@@ -910,6 +984,10 @@ void UWorld::ReleaseWorldReferences(AActor* Actor)
 		MainCamera = nullptr;
 		CreateMainCamera();
 	}
+	if (AuthorityGameMode == Actor)
+	{
+		AuthorityGameMode = nullptr;
+	}
 }
 
 void UWorld::FlushPendingDestroyActors()
@@ -929,6 +1007,9 @@ void UWorld::FlushPendingDestroyActors()
 bool UWorld::DestroyActor(AActor* Actor)
 {
 	if (!Actor)
+		return false;
+
+	if (Cast<AWorldSettings>(Actor) && GetWorldSettings() == Actor)
 		return false;
 
 	// 이번 Tick에 이미 정리된 액터. 두 번 EndPlay/delete되지 않게 막는다.
@@ -1340,25 +1421,54 @@ void UWorld::BeginPlay()
 	if (PhysicsScene)
 		PhysicsScene->ResetTime();
 
-	// TODO : PlayerPawn, PlayerController Class 설정을 GameMode로 옮겨 수정 가능하게 바꿔야 한다.
-	if (!PlayerPawn)
+	AWorldSettings* WorldSettings = GetWorldSettings();
+	UClass* GameModeClass = WorldSettings ? WorldSettings->DefaultGameMode.Get() : nullptr;
+
+	if (GameModeClass)
 	{
-		for (AActor* Actor : PersistentLevel->GetActors())
+		// GameMode가 정한 클래스로 만든다. 맵에 배치된 Pawn은 플레이어로 쓰지 않는다.
+		if (!AuthorityGameMode)
+			AuthorityGameMode = Cast<AGameModeBase>(SpawnActor(GameModeClass));
+
+		if (AuthorityGameMode)
 		{
-			if (APawn* Pawn = Cast<APawn>(Actor))
-			{
-				PlayerPawn = Pawn;
-				break;
-			}
+			if (!PlayerController)
+				PlayerController = AuthorityGameMode->SpawnPlayerController();
+
+			// TODO: PlayerStart를 추가하면 선택한 PlayerStart의 위치와 Yaw를 넘긴다.
+			if (!PlayerPawn)
+				PlayerPawn = AuthorityGameMode->SpawnDefaultPawnAtTransform(FTransform::Identity);
+		}
+		else
+		{
+			KRS_LOG(Error, "Failed to spawn GameMode: {}", GameModeClass->Name);
 		}
 	}
-	if (!PlayerPawn)
+	else
 	{
-		FTransform Transform = MainCamera ? MainCamera->GetActorTransform() : FTransform::Identity;
-		PlayerPawn = SpawnActor<ADefaultPawn>(NAME_None, &Transform);
+		// GameMode가 None인 맵은 기존 방식을 유지한다.
+		// TODO: 모든 맵에 GameMode를 지정하면 이 코드를 지우고, None일 때 기본 GameMode를 쓴다.
+		if (!PlayerPawn)
+		{
+			for (AActor* Actor : PersistentLevel->GetActors())
+			{
+				if (APawn* Pawn = Cast<APawn>(Actor))
+				{
+					PlayerPawn = Pawn;
+					break;
+				}
+			}
+		}
+
+		if (!PlayerPawn)
+		{
+			FTransform Transform = MainCamera ? MainCamera->GetActorTransform() : FTransform::Identity;
+			PlayerPawn = SpawnActor<ADefaultPawn>(NAME_None, &Transform);
+		}
+
+		if (!PlayerController)
+			PlayerController = SpawnActor<AMyPlayerController>();
 	}
-	if (!PlayerController)
-		PlayerController = SpawnActor<AMyPlayerController>();
 
 	if (PlayerController)
 		PlayerController->SpawnPlayerCameraManager();
@@ -1443,6 +1553,7 @@ void UWorld::EndPlay()
 	}
 	PlayerController = nullptr;
 	PlayerPawn = nullptr;
+	AuthorityGameMode = nullptr;
 	bIsPaused = false;
 }
 

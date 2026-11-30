@@ -51,6 +51,14 @@ namespace LuaBindingsDetail
 		return World;
 	}
 
+	UWorld* WorldForSpawn(sol::this_environment& ThisEnv, const char* FuncName)
+	{
+		UWorld* World = WorldFromEnv(ThisEnv, FuncName);
+		if (World->IsTearingDown())
+			throw sol::error(FString(FuncName) + " cannot spawn actors while the world is tearing down.");
+		return World;
+	}
+
 	void AddPendingDestroy(const FLuaActorRef& Ref)
 	{
 		PendingDestroies.Add(Ref);

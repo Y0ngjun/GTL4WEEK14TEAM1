@@ -10,7 +10,6 @@ FParticleSystemSceneProxy::FParticleSystemSceneProxy(UParticleSystemComponent* I
     : FPrimitiveSceneProxy(InComponent)
 {
 	bCastsShadow = false;
-	bParticleSystem = true;
 }
 
 void FParticleSystemSceneProxy::UpdateRenderState()

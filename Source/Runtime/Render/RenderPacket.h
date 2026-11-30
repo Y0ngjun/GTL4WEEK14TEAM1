@@ -34,7 +34,11 @@ inline const FVertexFactory* GetPacketVertexFactory(const FRenderPacket& Packet)
 {
 	if (Packet.VertexFactory)
 		return Packet.VertexFactory;
-	return Packet.Mesh ? Packet.Mesh->GetVertexFactory() : nullptr;
+
+	if (Packet.Mesh)
+		return Packet.Mesh->GetVertexFactory();
+
+	return nullptr;
 }
 
 struct FViewContext
