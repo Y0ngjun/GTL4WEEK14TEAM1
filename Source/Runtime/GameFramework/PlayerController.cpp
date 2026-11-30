@@ -82,7 +82,7 @@ void APlayerController::UnPossess()
 	PossessedPawn = nullptr;
 }
 
-void APlayerController::InputKey(int32 Key, bool bDown)
+void APlayerController::InputKey(int32 Key, bool bDown, const FVector2* /*ViewportPosition*/)
 {
 	if (Key < 0 || Key >= 256)
 		return;
@@ -123,6 +123,8 @@ void APlayerController::InputKey(int32 Key, bool bDown)
 
 void APlayerController::InputAxis(EGameInputAxis Axis, float Delta)
 {
+	if (IgnoreLookInput > 0)
+		return;
 	if (Axis == EGameInputAxis::MouseX)
 		MouseAxisX += Delta;
 	else if (Axis == EGameInputAxis::MouseY)
@@ -133,6 +135,7 @@ void APlayerController::ClearInputState()
 {
 	std::memset(bKeyDown, 0, sizeof(bKeyDown));
 	MouseAxisX = MouseAxisY = 0.0f;
+	ResetFrameInput();
 }
 void APlayerController::SpawnPlayerCameraManager()
 {
@@ -148,5 +151,16 @@ void APlayerController::UpdateCameraManager(float DeltaTime)
 	if (PlayerCameraManager)
 	{
 		PlayerCameraManager->UpdateCamera(DeltaTime);
+	}
+}
+
+void APlayerController::SetIgnoreLookInput(bool bIgnore)
+{
+	// 기존 이동 입력 차단과 같은 방식으로 요청 횟수 관리
+	IgnoreLookInput = bIgnore ? IgnoreLookInput + 1 : (std::max)(IgnoreLookInput - 1, 0);
+	if (bIgnore)
+	{
+		// 차단 전에 들어온 이동량이 다음 틱에서 카메라를 돌리지 않도록 초기화
+		MouseAxisX = MouseAxisY = 0.0f;
 	}
 }

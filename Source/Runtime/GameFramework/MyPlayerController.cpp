@@ -7,6 +7,7 @@
 #include "GameFramework/Actor/KurisuCharacter.h"
 #include "GameFramework/WheeledVehicle.h"
 #include "Components/WheeledVehicleMovementComponent.h"
+#include "Engine/World.h"
 
 namespace
 {
@@ -117,12 +118,36 @@ bool AMyPlayerController::HandlePhotoKey(int32 Key)
 	return false;
 }
 
-void AMyPlayerController::InputKey(int32 Key, bool bDown)
+void AMyPlayerController::ResetFrameInput()
+{
+	// 지난 프레임의 미소비 클릭이 나중에 실행되지 않도록 정리
+	PendingCursorClick.Reset();
+}
+
+void AMyPlayerController::SetWorldClickEnabled(bool bEnabled)
+{
+	bWorldClickEnabled = bEnabled;
+	if (!bEnabled)
+	{
+		// 공격 동작으로 돌아갈 때 남은 피킹 클릭 정리
+		ResetFrameInput();
+	}
+}
+
+TOptional<FVector2> AMyPlayerController::ConsumeCursorClick()
+{
+	// 같은 클릭으로 레이를 반복해서 쏘지 않도록 반환 전에 슬롯 정리
+	const TOptional<FVector2> Click = PendingCursorClick;
+	PendingCursorClick.Reset();
+	return Click;
+}
+
+void AMyPlayerController::InputKey(int32 Key, bool bDown, const FVector2* ViewportPosition)
 {
 	// Super가 bKeyDown을 갱신하므로, 눌림 순간 판정은 호출 전에 이전 상태를 잡아 둔다
 	const bool bJustPressed = bDown && !IsKeyDown(Key);
 	const bool bJustReleased = !bDown && IsKeyDown(Key);
-	Super::InputKey(Key, bDown);
+	Super::InputKey(Key, bDown, ViewportPosition);
 
 	// 차량: Space 핸드브레이크 (누르는 동안). WASD는 AddMovementInput으로 이동 컴포넌트가 받는다.
 	if (Key == static_cast<int32>(EKeyCode::Space) && (bJustPressed || bJustReleased) &&
@@ -141,9 +166,23 @@ void AMyPlayerController::InputKey(int32 Key, bool bDown)
 
 	if (HandlePhotoKey(Key)) return;
 
+	if (Key == static_cast<int32>(EKeyCode::RButton) && bWorldClickEnabled)
+	{
+		// 화면 안에서 누른 우클릭 좌표를 이번 Lua 틱까지 보관
+		const UWorld* World = GetWorld();
+		if (ViewportPosition && World && !World->IsPaused())
+		{
+			PendingCursorClick.Emplace(*ViewportPosition);
+		}
+		return;
+	}
+
 	if (Key == static_cast<int32>(EKeyCode::LButton))
 	{
-		if (auto* Kurisu = Cast<AKurisuCharacter>(GetPawn())) { Kurisu->Jab(); }
+		if (AKurisuCharacter* Kurisu = Cast<AKurisuCharacter>(GetPawn()))
+		{
+			Kurisu->Jab();
+		}
 		else if (AMyCharacter* MyCharacter = Cast<AMyCharacter>(GetPawn()))
 		{
 			MyCharacter->Attack();

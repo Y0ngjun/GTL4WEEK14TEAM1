@@ -41,20 +41,64 @@ void FGameViewportClient::MouseMove(FViewport* Viewport, int32 X, int32 Y)
 	HandleUIMouseMove(X, Y);
 }
 
+bool FGameViewportClient::TryGetViewportMousePosition(FVector2& OutPosition) const
+{
+	// 표시 영역과 렌더 타깃이 준비되고 커서가 화면 내부에 있는지 검사
+	if (Rect.Width <= 0.0f || Rect.Height <= 0.0f || UIMouseX < 0 || UIMouseY < 0 ||
+	    static_cast<uint32>(UIMouseX) >= Width || static_cast<uint32>(UIMouseY) >= Height)
+		return false;
+	// 렌더 타깃 픽셀을 표시 뷰포트의 왼쪽 위 기준 픽셀로 환산
+	OutPosition.X = static_cast<float>(UIMouseX) * Rect.Width / static_cast<float>(Width);
+	OutPosition.Y = static_cast<float>(UIMouseY) * Rect.Height / static_cast<float>(Height);
+	return true;
+}
+
+bool FGameViewportClient::SetMouseCaptureMode(EMouseCaptureMode InMode)
+{
+	// 게임 빌드는 자유 커서 사용, 상시 캡처는 기존 PIE 경로에서 처리
+	const bool bSupportsPermanentCapture = World && World->IsPlayInEditor();
+	if (InMode != EMouseCaptureMode::NoCapture &&
+	    (InMode != EMouseCaptureMode::CapturePermanently || !bSupportsPermanentCapture))
+	{
+		return false;
+	}
+
+	MouseCaptureMode = InMode;
+	return true;
+}
+
+void FGameViewportClient::ApplyMouseCursorVisibility(bool bVisible)
+{
+	const bool bShouldHide = !bVisible;
+	if (bMouseCursorHidden == bShouldHide)
+		return;
+
+	// Windows 표시 카운터가 누적되지 않도록 상태가 바뀔 때만 호출
+	::ShowCursor(bVisible ? TRUE : FALSE);
+	bMouseCursorHidden = bShouldHide;
+}
+
 bool FGameViewportClient::InputKey(FViewport* Viewport, int32 Key, bool bDown)
 {
 	if (HandleUIKey(Key, bDown))
 		return true;
 
-	if (World)
+	APlayerController* PC = World ? World->GetPlayerController() : nullptr;
+	if (!PC)
 	{
-		if (APlayerController* PC = World->GetPlayerController())
-		{
-			PC->InputKey(Key, bDown);
-			return true;
-		}
+		return false;
 	}
-	return false;
+	// 좌·우 버튼을 누른 순간의 표시 뷰포트 기준 좌표
+	FVector2 MousePosition;
+	const bool bRightButton = Key == static_cast<int32>(EKeyCode::RButton);
+	const bool bMousePressed = bDown && (bRightButton || Key == static_cast<int32>(EKeyCode::LButton));
+
+	// UI 위 우클릭은 키 상태만 전달하기 위한 좌표 제외
+	const bool bHasPosition = bMousePressed && TryGetViewportMousePosition(MousePosition) &&
+	    (!bRightButton ||!HitTestUI(static_cast<float>(UIMouseX), static_cast<float>(UIMouseY)));
+
+	PC->InputKey(Key, bDown, bHasPosition ? &MousePosition : nullptr);
+	return true;
 }
 
 bool FGameViewportClient::InputAxis(FViewport* Viewport, int32 ControllerId, EGameInputAxis AxisKey, float Delta, float DeltaTime)
@@ -75,6 +119,25 @@ bool FGameViewportClient::InputAxis(FViewport* Viewport, int32 ControllerId, EGa
 
 void FGameViewportClient::LostFocus()
 {
+	// 게임 입력 영역을 떠날 때 이 뷰포트가 숨겼던 커서 복원
+	ApplyMouseCursorVisibility(true);
+
+	// 영역을 벗어난 뒤에도 버튼이 호버 상태로 남지 않도록 정리
+	if (HoveredWidget)
+	{
+		UWidget* Widget = HoveredWidget;
+		HoveredWidget = nullptr;
+		Widget->OnMouseLeave();
+	}
+
+	// 화면 밖에서 버튼을 떼는 경우를 위해 UI 눌림 취소
+	if (PressedWidget)
+	{
+		UWidget* Widget = PressedWidget;
+		PressedWidget = nullptr;
+		Widget->OnMouseButtonUp(false);
+	}
+
 	if (World)
 	{
 		if (APlayerController* PC = World->GetPlayerController())
@@ -82,34 +145,55 @@ void FGameViewportClient::LostFocus()
 	}
 }
 
-bool FGameViewportClient::ScreenToWorldRay(
-    float X, float Y, FRay* OutRay)
+bool FGameViewportClient::ScreenToWorldRay(float X, float Y, FRay* OutRay)
 {
-	assert(OutRay);
+	const FRect& DisplayRect = GetRect();
+	const FViewContext& View = LastRenderedView;
 
-	const FRect& Rect = GetRect();
-
-	if (!CameraComponent ||
-	    Rect.Width <= 0.0f || Rect.Height <= 0.0f ||
-	    Width == 0 || Height == 0)
+	// 그려진 뷰와 표시 영역 내부의 좌표가 준비된 경우에만 역투영
+	if (!OutRay || View.Width == 0 || View.Height == 0 ||
+	    DisplayRect.Width <= 0.0f || DisplayRect.Height <= 0.0f ||
+	    X < 0.0f || Y < 0.0f || X >= DisplayRect.Width || Y >= DisplayRect.Height)
 	{
 		return false;
 	}
 
-	if (X < 0.0f || Y < 0.0f ||
-	    X >= Rect.Width || Y >= Rect.Height)
+	// 역행렬 존재 여부 확인
+	const float Determinant = View.ViewProjection.Determinant();
+	if (!std::isfinite(Determinant) || FMath::IsNearlyZero(Determinant))
 	{
 		return false;
 	}
 
-	const float RenderX = X * Width / Rect.Width;
-	const float RenderY = Y * Height / Rect.Height;
+	// 표시 영역 내부 픽셀을 오른쪽 +X, 위쪽 +Y인 NDC로 변환
+	const float NdcX = 2.0f * X / DisplayRect.Width - 1.0f;
+	const float NdcY = 1.0f - 2.0f * Y / DisplayRect.Height;
+	const FMatrix InvViewProjection = View.ViewProjection.Inverse();
 
-	*OutRay = CameraComponent->DeProjection(
-	    FVector2(RenderX, RenderY),
-	    static_cast<float>(Width),
-	    static_cast<float>(Height));
+	// 엔진의 행 벡터 규약으로 같은 픽셀의 근평면 점과 내부 깊이 점 복원
+	// 방향에만 쓸 두 번째 점은 원평면 대신 깊이 0.5를 사용해 작은 W 회피
+	const FVector4 NearH = FVector4(NdcX, NdcY, 0.0f, 1.0f) * InvViewProjection;
+	const FVector4 MidH = FVector4(NdcX, NdcY, 0.5f, 1.0f) * InvViewProjection;
+	if (!std::isfinite(NearH.W) || FMath::IsNearlyZero(NearH.W) ||
+	    !std::isfinite(MidH.W) || FMath::IsNearlyZero(MidH.W))
+	{
+		return false;
+	}
 
+	const FVector NearPoint(NearH.X / NearH.W, NearH.Y / NearH.W, NearH.Z / NearH.W);
+	const FVector MidPoint(MidH.X / MidH.W, MidH.Y / MidH.W, MidH.Z / MidH.W);
+
+	// 원근은 카메라 위치, 직교는 클릭 위치의 근평면 점에서 레이 시작
+	const FVector Origin = View.bOrthographic ? NearPoint : View.CameraPosition;
+	const FVector Direction = MidPoint - Origin;
+	const float LengthSquared = Direction.SizeSquared();
+	if (!std::isfinite(LengthSquared) || LengthSquared <= 0.0f)
+	{
+		return false;
+	}
+
+	OutRay->Origin = Origin;
+	OutRay->Direction = Direction * (1.0f / std::sqrt(LengthSquared));
 	return true;
 }
 
@@ -137,6 +221,11 @@ void FGameViewportClient::SetWorld(UWorld* InWorld)
 	RenderData.ResetScene();
 	CameraComponent = nullptr;
 	World = InWorld;
+	// 이전 월드의 카메라 뷰를 지우고 새 월드의 기본 캡처 정책으로 초기화
+	LastRenderedView = {};
+	MouseCaptureMode = World && World->IsPlayInEditor()
+	                       ? EMouseCaptureMode::CapturePermanently
+	                       : EMouseCaptureMode::NoCapture;
 }
 
 FSceneView FGameViewportClient::CalcSceneView(const FRect& InViewRect)
@@ -248,7 +337,10 @@ void FGameViewportClient::SetCameraComponent(UCameraComponent* InCameraComponent
 bool FGameViewportClient::Draw(FRenderer* Renderer, FUIRenderer* UIRenderer)
 {
 	if (!World || !Renderer || !Width || !Height)
+	{
+		LastRenderedView = {};
 		return false;
+	}
 
 	// 카메라를 뷰·투영 행렬로 바꾼다.
 	const FRect ViewRect{0.0f, 0.0f, static_cast<float>(Width), static_cast<float>(Height)};
@@ -266,7 +358,8 @@ bool FGameViewportClient::Draw(FRenderer* Renderer, FUIRenderer* UIRenderer)
   Options.ShowFlags.LensFlares = true;
  }
  SceneRenderer.InitViews(Renderer, Options);
-	return SceneRenderer.Render(Renderer, ViewTargets, Options,
+ const bool bHasViewCamera = CameraComponent != nullptr || (PCM && PCM->HasCameraCache());
+ const bool bRendered = SceneRenderer.Render(Renderer, ViewTargets, Options,
 	                            [this, UIRenderer, Renderer, Photo, &SceneView](FScenePassCallbacks& Callbacks)
 	                            {
 		                            // 게임 UI는 씬 위에 그려야 하므로 그 시점에 불릴 함수로 등록한다.
@@ -290,6 +383,10 @@ bool FGameViewportClient::Draw(FRenderer* Renderer, FUIRenderer* UIRenderer)
 		                            if (DebugDrawDelegate)
 			                            DebugDrawDelegate(SceneView, Callbacks.Overlays);
 	                            });
+
+ // 게임 렌더 타깃을 성공적으로 그린 실제 카메라 뷰만 다음 입력에 제공
+ LastRenderedView = bRendered && bHasViewCamera ? SceneView.ToViewContext() : FViewContext{};
+ return bRendered;
 }
 
 void FGameViewportClient::Resize(uint32 InWidth, uint32 InHeight)
@@ -298,7 +395,7 @@ void FGameViewportClient::Resize(uint32 InWidth, uint32 InHeight)
 	{
 		return;
 	}
-
+	LastRenderedView = {};
 	Width = InWidth;
 	Height = InHeight;
 
@@ -317,6 +414,7 @@ void FGameViewportClient::Reset()
 	ClearViewportWidgets();
 
 	RenderData.ResetScene();
+	LastRenderedView = {};
 	LostFocus();
 	World = nullptr;
 	GameInstance = nullptr;

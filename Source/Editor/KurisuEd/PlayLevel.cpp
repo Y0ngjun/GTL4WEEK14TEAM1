@@ -26,6 +26,7 @@
 #include "GameFramework/Actor/SpotLightActor.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/DefaultPawn.h"
+#include "GameFramework/PlayerController.h"
 #include "Components/StaticMeshComponent.h"
 #include "Math/BoxSphereBounds.h"
 #include "Components/PointLightComponent.h"
@@ -147,6 +148,15 @@ void UEditorEngine::TickPIEInput(float DeltaTime)
 	if (!Context || !Context->GameViewport)
 		return;
 	FGameViewportClient& GameViewport = *Context->GameViewport;
+	const UWorld* World = GameViewport.GetWorld();
+	APlayerController* PC = World ? World->GetPlayerController() : nullptr;
+	if (PC)
+	{
+		// 이번 입력을 받기 전에 지난 프레임에 남은 클릭 정리
+		PC->ResetFrameInput();
+	}
+	// 내장 PIE의 NoCapture는 게임 화면 안 마우스를 캡처 없이 전달
+	const bool bUseUncapturedMouse = !IsPIEInWindow() && GameViewport.GetMouseCaptureMode() == EMouseCaptureMode::NoCapture;
 	const FVector2 Mouse = ViewportsPanel->GetLocalMousePosition();
 	const FRect PIEViewRect = (PIEViewIndex >= 0 && PIEViewIndex < AllViewportClients.Num() && AllViewportClients[PIEViewIndex])
 	                              ? AllViewportClients[PIEViewIndex]->GetRect()
@@ -159,39 +169,51 @@ void UEditorEngine::TickPIEInput(float DeltaTime)
 	const HWND InputWindow = IsPIEInWindow() ? PIEWindow->GetHandle() : MainWindow->GetHandle();
 	const bool bInputWindowForeground = ::GetForegroundWindow() == InputWindow;
 
-	// 마우스 캡처: 캡처 중에는 커서가 PIE 영역 밖으로 못 나가므로 hover 판정 없이 입력을 유지한다.
-	if (bGameMouseCaptured)
+// 에디터 툴바, 팝업, 텍스트 입력 영역에서 게임 클릭 제외
+	const bool bViewportAcceptsInput = ViewportsPanel->IsHovered() &&
+	                                   !ImGui::GetIO().WantTextInput &&
+	                                   !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
+	const bool bCanUseGamePointer = bMouseOverPIE && bViewportAcceptsInput &&
+	                                NavCaptureViewIndex == InvalidViewIndex;
+
+	if (bUseUncapturedMouse)
+	{
+		// 지점 선택으로 바뀌면 기존 캡처와 재캡처 예약 해제
+		EndPIEMouseCapture();
+	}
+	else if (bGameMouseCaptured)
 	{
 		const bool bReleaseKey = FInputSystem::IsKeyDown(EKeyCode::Shift) && FInputSystem::IsKeyPressed(EKeyCode::F1);
 		if (bReleaseKey || bIsSimulatingInEditor || !bInputWindowForeground)
+		{
 			EndPIEMouseCapture();
+		}
 	}
+
 	bool bCaptureStartedThisFrame = false;
-	if (!bGameMouseCaptured && !bIsSimulatingInEditor && bInputWindowForeground)
+	if (!bUseUncapturedMouse && !bGameMouseCaptured && !bIsSimulatingInEditor && bInputWindowForeground)
 	{
-		// 별도 PIE 창은 창이 포그라운드면 클릭 위치가 곧 PIE 영역이다
-		const bool bClickOnPIE = bClickPressed && (IsPIEInWindow() ||
-		                                           (bMouseOverPIE && ViewportsPanel->IsHovered() &&
-		                                            !ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)));
+		const bool bClickOnPIE = bClickPressed && (IsPIEInWindow() || (bMouseOverPIE && bViewportAcceptsInput));
 		if (bPendingPIEMouseCapture || bClickOnPIE)
 		{
 			BeginPIEMouseCapture();
-			// 캡처를 시작한 클릭은 게임에 넘기지 않고, 이번 프레임 이동량도 버린다
+			// 캡처를 시작한 첫 클릭과 그 프레임 상대 이동량 제외
 			bCaptureStartedThisFrame = bGameMouseCaptured;
 		}
 	}
 
-	const bool bFocused = bGameMouseCaptured || (IsPIEInWindow()
-	                                                 ? bInputWindowForeground
-	                                                 : bInputWindowForeground &&
-	                                                       ActiveViewIdx == PIEViewIndex &&
-	                                                       ViewportsPanel->IsHovered() &&
-	                                                       !ImGui::GetIO().WantTextInput && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup));
+	// 세션 제어 키에 쓰던 활성 뷰 포커스와 자유 커서의 게임 화면 진입 확인
+	const bool bFocused = bGameMouseCaptured ||
+	                      (bInputWindowForeground &&
+	                       (IsPIEInWindow() ||
+	                        (bViewportAcceptsInput && ActiveViewIdx == PIEViewIndex) ||
+	                        (bUseUncapturedMouse && bCanUseGamePointer)));
 	if (!bFocused)
 	{
 		GameViewport.LostFocus();
 		return;
 	}
+
 	if (!bGameMouseCaptured && !IsPIEInWindow() && bClickPressed && !bMouseOverPIE)
 	{
 		GameViewport.LostFocus();
@@ -207,13 +229,17 @@ void UEditorEngine::TickPIEInput(float DeltaTime)
 		RequestEndPlayMap();
 		return;
 	}
-	// SIE에서는 게임에 입력을 넘기지 않는다. 카메라 이동과 선택은 에디터 뷰포트가 처리한다.
-	// 캡처 전(Shift+F1로 풀었거나 아직 클릭 전)에도 F8/Esc만 받고 게임 입력은 막는다 (UE와 동일)
-	if (bIsSimulatingInEditor || !bGameMouseCaptured)
+	// SIE에는 게임 입력을 보내지 않고 NoCapture는 게임 화면 안에서만 허용
+	if (bIsSimulatingInEditor ||
+	    (!bGameMouseCaptured && (!bUseUncapturedMouse || !bCanUseGamePointer)))
 	{
 		GameViewport.LostFocus();
 		return;
 	}
+	// PIE 기본 표시는 캡처 상태를 따르고 명시적인 표시 요청이 있으면 적용
+	const bool bDefaultVisible = !bGameMouseCaptured;
+	GameViewport.ApplyMouseCursorVisibility(PC ? PC->ShouldShowMouseCursor(bDefaultVisible) : bDefaultVisible);
+
 	DispatchGameKeyboardInput([&](int32 Key, bool bDown)
 	                          { GameViewport.InputKey(nullptr, Key, bDown); });
 
@@ -312,7 +338,6 @@ void UEditorEngine::BeginPIEMouseCapture()
 	if (bGameMouseCaptured || !RecenterPIEMouseCapture())
 		return;
 	bGameMouseCaptured = true;
-	::ShowCursor(FALSE);
 	// 숨은 커서가 에디터 UI(툴바, 패널)를 누르거나 hover하지 않게 한다
 	ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NoMouse;
 }
@@ -324,7 +349,6 @@ void UEditorEngine::EndPIEMouseCapture()
 		return;
 	bGameMouseCaptured = false;
 	::ClipCursor(nullptr);
-	::ShowCursor(TRUE);
 	ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
 
 	// 캡처 중 SetCursorPos가 만든 이동이 풀린 직후 델타로 튀지 않게 현재 위치로 맞춘다
