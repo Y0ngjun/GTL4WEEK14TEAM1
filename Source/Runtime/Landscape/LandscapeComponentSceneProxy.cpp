@@ -46,6 +46,7 @@ void FLandscapeComponentSceneProxy::GetDynamicMeshElements(FRenderQueue& Queue, 
 	const int32 LOD = LandscapeRender::SelectLOD(Delta.Length(), GetBounds().Extent.Length(),
 	                                             VertexFactories.Num(), View.bOrthographic && ForcedLOD < 0 ? 0 : ForcedLOD);
 	Packet.VertexFactory = VertexFactories[LOD].get();
+	Packet.LandscapeLOD = LOD;
 	Packet.Material = GetSection(0).Material;
 	Packet.LandscapeSplat = SplatResources.get();
 	Packet.IndexCount = Packet.VertexFactory->GetIndexBuffer()->GetIndexCount();

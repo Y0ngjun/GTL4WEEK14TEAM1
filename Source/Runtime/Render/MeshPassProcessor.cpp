@@ -50,6 +50,34 @@ namespace
 			return false;
 		Batch.VertexFactory = VertexFactory;
 		const EVertexFactoryType VFType = VertexFactory->GetType();
+		if (Pass == EMeshPassType::LandscapeLODOverlay)
+		{
+			FPipelineState* Pipeline = FRenderResourceManager::GetPSO(EPSOType::LandscapeLODOverlay);
+			if (VFType != EVertexFactoryType::Landscape || !Pipeline || !Pipeline->Shader)
+				return false;
+			Batch.Pipeline = *Pipeline;
+			if (Material->bTwoSided)
+				Batch.Pipeline.RasterizerState = ERasterizerState::SolidNone;
+			Batch.bUseObjectSlots = false;
+			Batch.bBindViewConstants = false;
+			Batch.ObjectBindingSlot = 0;
+			Batch.ObjectStages = EShaderBindFlagBits::Vertex;
+			Batch.MaterialSlot = 2;
+			Batch.MaterialStages = EShaderBindFlagBits::Vertex | EShaderBindFlagBits::Pixel;
+			FForwardMaterialConstants Params{};
+			Params.BaseColor = Material->BaseColor;
+			UTexture2D* Texture = Material->GetBaseColorTexture();
+			const bool bHasTexture = Texture && Texture->GetResource() && Texture->GetResource()->GetSRV();
+			Params.SurfaceParams = FVector4(0, Material->IsMasked() ? std::max(0.0f, Material->OpacityMaskClipValue) : -1.0f,
+			                                bHasTexture ? 1.0f : 0.0f, 0);
+			const FVector2 UV = Material->UVScrollSpeed * EngineTimer::GetTotalTime();
+			Params.UVTransform = FVector4(UV.X, UV.Y, 1, 1);
+			std::memcpy(Batch.MaterialData.data(), &Params, sizeof(Params));
+			Batch.MaterialDataSize = sizeof(Params);
+			Batch.Textures.Add({bHasTexture ? Texture : nullptr, EShaderBindFlagBits::Pixel});
+			Batch.Sampler = Material->SamplerState;
+			return true;
+		}
 		const bool bUsesUberShader = Pass == EMeshPassType::Forward || Pass == EMeshPassType::WorldNormal;
 		if (bUsesUberShader)
 		{
@@ -239,7 +267,7 @@ namespace
 		Item.bReceivesDecals = bReceivesDecals;
 		Item.Bounds = Bounds;
 		Item.Proxy = Proxy;
-		if (Pass == EMeshPassType::Forward || Pass == EMeshPassType::WorldNormal)
+		if (Pass == EMeshPassType::Forward || Pass == EMeshPassType::WorldNormal || Pass == EMeshPassType::LandscapeLODOverlay)
 		{
 			FForwardObjectConstants Constants{};
 			Constants.World = World;
@@ -307,7 +335,8 @@ bool FMeshPassProcessor::Build(const FSceneView& View, const FRenderQueue& Queue
                                TArray<FMeshDrawBatch>& Out, ELightingModel LightingModel) const
 {
 	Out.Reset();
-	if (Pass != EMeshPassType::Translucent && Pass != EMeshPassType::BillboardOpaque && SceneData)
+	if (Pass != EMeshPassType::Translucent && Pass != EMeshPassType::BillboardOpaque &&
+	    Pass != EMeshPassType::LandscapeLODOverlay && SceneData)
 	{
 		TArray<const FStaticDrawGroup*> Groups;
 		for (const FSceneRenderData::FGatherChunk& Chunk : SceneData->GatherChunks)
@@ -342,6 +371,11 @@ bool FMeshPassProcessor::Build(const FSceneView& View, const FRenderQueue& Queue
 	for (uint32 Index = Begin; Index < End; ++Index)
 	{
 		const FRenderPacket& Packet = Queue[Index];
+		if (Pass == EMeshPassType::LandscapeLODOverlay &&
+		    (Packet.LandscapeLOD < 0 || !Packet.VertexFactory ||
+		     Packet.VertexFactory->GetType() != EVertexFactoryType::Landscape ||
+		     !Packet.Material || !Packet.Material->IsOpaqueOrMasked()))
+			continue;
 		const bool bBillboard = Packet.Material && Packet.Material->PSOType == EPSOType::Billboard;
 		if ((Pass == EMeshPassType::BillboardOpaque) != bBillboard)
 			continue;
@@ -355,6 +389,15 @@ bool FMeshPassProcessor::Build(const FSceneView& View, const FRenderQueue& Queue
 		if (!ApplyVertexFactory(Batch))
 			continue;
 
+		if (Pass == EMeshPassType::LandscapeLODOverlay)
+		{
+			// Unreal's LODColorationColors palette; every entry has alpha 1.
+			const FVector4 Colors[] = {
+			    {1, 1, 1, 1}, {1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1},
+			    {1, 1, 0, 1}, {1, 0, 1, 1}, {0, 1, 1, 1}, {0.5f, 0, 0.5f, 1}};
+			const FVector4& Color = Colors[std::min(Packet.LandscapeLOD, 7)];
+			std::memcpy(Batch.MaterialData.data() + offsetof(FForwardMaterialConstants, Emissive), &Color, sizeof(Color));
+		}
 		if (Pass == EMeshPassType::Forward || Pass == EMeshPassType::WorldNormal)
 			Batch.LandscapeSplat = Packet.LandscapeSplat;
 

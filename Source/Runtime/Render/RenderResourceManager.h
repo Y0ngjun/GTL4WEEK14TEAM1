@@ -38,6 +38,7 @@ enum class EPSOType : uint8
 	DOF_Foreground,
 	DOF_Background,
 	DOF_Finalize,
+	LandscapeLODOverlay,
 	Count
 };
 

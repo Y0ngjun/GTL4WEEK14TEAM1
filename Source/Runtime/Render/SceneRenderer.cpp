@@ -1045,6 +1045,22 @@ bool FSceneRenderer::AddViewportPasses(FRenderGraphBuilder& Graph, FRenderer* Re
 			return false;
 	}
 
+	if (Options.ShowFlags.LandscapeLODColor && Options.ShowFlags.StaticMeshes &&
+	    !Options.ShowFlags.VisualizeWorldNormal && !Options.ShowFlags.VisualizeSceneDepth)
+	{
+		if (!AddOverlayPass(Graph, "LandscapeLODOverlay", FinalColor, Depth, [this, Renderer]
+		{
+			if (!bCorePassSucceeded) return;
+			FMeshPassProcessor Processor;
+			TArray<FMeshDrawBatch> Batches;
+			bCorePassSucceeded = Processor.Build(View, RenderData.RenderQueue, &RenderData,
+			                                    EMeshPassType::LandscapeLODOverlay, Batches);
+			if (bCorePassSucceeded)
+				Renderer->DrawMeshes(Batches);
+		}))
+			return false;
+	}
+
 	if (!AddOverlayPass(Graph, "EditorSurface", FinalColor, Depth, Overlay.EditorSurface) ||
 	    !AddOverlayPass(Graph, "EditorLines", FinalColor, Depth, Overlay.EditorLines) ||
 	    !AddOverlayPass(Graph, "EditorGrid", FinalColor, Depth, Overlay.EditorGrid) ||

@@ -51,6 +51,7 @@ constexpr FPipelineTableEntry PipelineTable[] =
         {EPSOType::DOF_Foreground, "EngineResources/Shaders/DOF_Foreground.hlsl", EPrimitiveTopology::TriangleList, ERasterizerState::SolidNone, EBlendState::Opaque, EDepthStencilState::Disabled},
         {EPSOType::DOF_Background, "EngineResources/Shaders/DOF_Background.hlsl", EPrimitiveTopology::TriangleList, ERasterizerState::SolidNone, EBlendState::Opaque, EDepthStencilState::Disabled},
         {EPSOType::DOF_Finalize, "EngineResources/Shaders/DOF_Finalize.hlsl", EPrimitiveTopology::TriangleList, ERasterizerState::SolidNone, EBlendState::Opaque, EDepthStencilState::Disabled},
+        {EPSOType::LandscapeLODOverlay, "EngineResources/Shaders/LandscapeLODOverlay.hlsl", EPrimitiveTopology::TriangleList, ERasterizerState::SolidBack, EBlendState::Opaque, EDepthStencilState::ReadOnly},
 };
 
 static_assert(sizeof(PipelineTable) / sizeof(PipelineTable[0]) == static_cast<size_t>(EPSOType::Count));

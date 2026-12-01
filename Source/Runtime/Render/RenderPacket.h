@@ -30,6 +30,7 @@ struct FRenderPacket
 	uint32 IndexCount = 0; // 0이면 인덱스 버퍼 전체를 사용한다
 	uint32 Slot = InvalidObjectSlot;
 	int32 DebugWeightBone = -1; // 웨이트 히트맵 본 번호. -1이면 끔
+	int32 LandscapeLOD = -1; // 이 뷰에서 실제 선택된 지형 LOD. 일반 패킷은 -1.
 };
 
 inline const FVertexFactory* GetPacketVertexFactory(const FRenderPacket& Packet)
