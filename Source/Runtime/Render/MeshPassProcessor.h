@@ -68,6 +68,7 @@ enum class EMeshPassType : uint8
 	Translucent,
 	BillboardOpaque,
 	WorldNormal,
+	LandscapeLODOverlay,
 	ShadowDepth,
 };
 

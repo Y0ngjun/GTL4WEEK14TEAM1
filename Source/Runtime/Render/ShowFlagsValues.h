@@ -32,6 +32,7 @@ SHOWFLAG(DepthOfField,       true,  true,  PostProcess, "Camera",       "Depth o
 SHOWFLAG(LensFlares,         true,  true,  PostProcess, "Lighting",     "Lens Flares")
 
 // ---------- Developer ----------
+SHOWFLAG(LandscapeLODColor,     false, false, Developer,   "Grid",         "Landscape LOD Color")
 SHOWFLAG(CascadeBounds,         false, false, Developer,   "Cascade",      "Cascade Bounds")
 SHOWFLAG(ObjectUUID,            false, false, Developer,   "Pivot",        "Object UUID")
 SHOWFLAG(RootBone,              false, false, Developer,   "SkeletalMesh", "Root Bone")
