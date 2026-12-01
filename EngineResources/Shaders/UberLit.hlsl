@@ -119,11 +119,16 @@ float3 GetShadingNormal(VS_OUT Input)
         : float3(0.0f, 0.0f, 1.0f);
     bool bHasMapNormal = SurfaceParams.w > 0.5f;
     float3 MapNormal = float3(0.0f, 0.0f, 1.0f);
+    float4 Tangent = Input.WorldTangent;
 #if VF_LANDSCAPE
     if (bLandscapeSplatEnabled)
     {
         bHasMapNormal = true;
         MapNormal = BlendLandscapeNormal(Input.UV, Input.WorldPosition);
+    
+        // 타일링 UV가 월드 XY이므로(U=+X, V=+Y) 탄젠트도 월드 축에서 구한다.
+        const float Side = N.z < 0.0f ? -1.0f : 1.0f;
+        Tangent = float4(Side * float3(N.z, 0.0f, -N.x), Side);
     }
     else
 #endif
@@ -136,12 +141,12 @@ float3 GetShadingNormal(VS_OUT Input)
     
     if (bHasMapNormal)
     {
-        float3 T = Input.WorldTangent.xyz - N * dot(N, Input.WorldTangent.xyz);
+        float3 T = Tangent.xyz - N * dot(N, Tangent.xyz);
         float TangentLengthSquared = dot(T, T);
         if (TangentLengthSquared > 1.0e-8f)
         {
             T *= rsqrt(TangentLengthSquared);
-            float3 B = cross(N, T) * Input.WorldTangent.w;
+            float3 B = cross(N, T) * Tangent.w;
             float3 MappedNormal = T * MapNormal.x + B * MapNormal.y + N * MapNormal.z;
             float MappedLengthSquared = dot(MappedNormal, MappedNormal);
             if (MappedLengthSquared > 1.0e-8f)
