@@ -6,6 +6,7 @@
 #include "Launch/LaunchEngineLoop.h"
 #include "Render/Renderer.h"
 #include "Render/SceneRenderer.h"
+#include "Render/TriangleBatcher.h"
 #include "Components/ShapeComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Physics/PhysicsMath.h"
@@ -199,8 +200,19 @@ void FLevelEditorViewportClient::Draw(const FSceneView* View, FScenePassCallback
 	                                 Cast<ADecalActor>(Gizmo->GetTarget()->GetOwner()));
 
 	const bool bDrawCascadeBounds = Settings.ShowFlags.CascadeBounds;
+	
+	if (EngineShowFlags.ShowFlags.NavMesh)
 	{
-		Callbacks.Overlays.EditorLines = [this, &SceneView, &Settings, LineBatcher, Gizmo, Outline, bDrawSelectedLight, bDrawCascadeBounds]
+		Callbacks.Overlays.EditorSurface = [this, &SceneView]
+		{
+			FTriangleBatcher* TriangleBatcher = GetWorld()->TriangleBatcher.get();
+			TriangleBatcher->BeginFrame();
+			FNavigationDebug::DrawNavMeshSurface(GetWorld(), TriangleBatcher);
+			TriangleBatcher->OnRender(SceneView.ViewProjectionMatrix);
+		};
+	}
+
+	Callbacks.Overlays.EditorLines = [this, &SceneView, &Settings, LineBatcher, Gizmo, Outline, bDrawSelectedLight, bDrawCascadeBounds]
 		{
 			LineBatcher->BeginFrame();
 			if (DrawLandscapePreview) DrawLandscapePreview(GetWorld());
@@ -263,7 +275,7 @@ void FLevelEditorViewportClient::Draw(const FSceneView* View, FScenePassCallback
 			// 네비게이션 메시 디버그
 			if (EngineShowFlags.ShowFlags.NavMesh)
 			{
-				FNavigationDebug::DrawNavMesh(GetWorld(), LineBatcher);
+			    FNavigationDebug::DrawNavMeshLines(GetWorld(), LineBatcher);
 			}
 
 			LineBatcher->OnRender(SceneView.ViewProjectionMatrix);
@@ -279,7 +291,7 @@ void FLevelEditorViewportClient::Draw(const FSceneView* View, FScenePassCallback
 			LineBatcher->OnRender(SceneView.ViewProjectionMatrix);
 			LineBatcher->SetDepthTest(true);
 		};
-	}
+	
 	if (Settings.ShowFlags.Grid)
 	{
 		Callbacks.Overlays.EditorGrid = [this, &SceneView, &Settings, ViewportSetting]

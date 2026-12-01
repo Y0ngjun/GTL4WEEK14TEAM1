@@ -23,6 +23,7 @@
 
 class ULevel;
 class FLineBatcher;
+class FTriangleBatcher;
 class UBillboardComponent;
 class APawn;
 class APlayerController;
@@ -54,6 +55,8 @@ public:
 	// UE의 UWorld::LineBatcher와 같은 자리이고 UE에서도 public 멤버다.
 	// UE는 선을 쌓아 두면 씬과 함께 그려지지만, 이 엔진은 쓰는 쪽이 BeginFrame, Add..., OnRender 순서로 직접 그린다.
 	TUniquePtr<FLineBatcher> LineBatcher;
+	TUniquePtr<FTriangleBatcher> TriangleBatcher;
+
 	/*UPrimitiveComponent* SpawnPrimitive(FClass* Class);*/
 	AActor* DuplicateActor(AActor* Source);
 	AActor* SpawnActor(UClass* Class, FName InName = NAME_None, const FTransform* Transform = nullptr);

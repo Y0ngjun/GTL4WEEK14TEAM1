@@ -3,15 +3,51 @@
 #include "Math/Vector.h"
 #include "Engine/World.h"
 #include "Render/LineBatcher.h"
+#include "Render/TriangleBatcher.h"
 #include "Navigation/NavigationSystem.h"
 
-void FNavigationDebug::DrawNavMesh(UWorld* World, FLineBatcher* LineBatcher)
+
+void FNavigationDebug::DrawNavMeshSurface(UWorld* World, FTriangleBatcher* TriangleBatcher)
 {
-	auto* NavigationSystem = World->GetNavigationSystem();
+	const auto* NavigationSystem = UNavigationSystemV1::GetCurrent(World);
+
+	if (!NavigationSystem)
+		return;
+
+	if (!TriangleBatcher)
+		return;
+
+	const FVector4 MeshColor(0.0f, 0.7f, 0.0f, 0.2f);
+	const FVector Offset(0.0f, 0.0f, 10.0f);
+
 	auto& DebugData = NavigationSystem->GetDebugData();
+	auto& Triangles = DebugData.SurfaceTriangles;
+
+	// 각 삼각형 메시 그리기
+	for (const auto& Triangle : Triangles)
+	{
+		FVector A = Triangle.A + Offset;
+		FVector B = Triangle.B + Offset;
+		FVector C = Triangle.C + Offset;
+		TriangleBatcher->AddTriangle(A, B, C, MeshColor);
+	}
+}
+
+void FNavigationDebug::DrawNavMeshLines(UWorld* World, FLineBatcher* LineBatcher)
+{
+	const auto* NavigationSystem = UNavigationSystemV1::GetCurrent(World);
+
+	if (!NavigationSystem)
+		return;
+
+	if (!LineBatcher)
+		return;
+
+	auto& DebugData = NavigationSystem->GetDebugData();
+	auto& BoundarySegments = DebugData.BoundarySegments;
 
 	// 1. Build된 NavMesh 데이터 그리기
-	FVector Padding = FVector(0.0f, 5.0f, 0.0f);
+	FVector Padding = FVector(0.0f, 0.0f, 10.0f);
 	FVector4 MeshColor = FVector4(0.0f, 0.9f, 0.0f, 1.0f);
 	FVector4 BoundaryColor = FVector4(1.0f, 1.0f, 1.0f, 1.0f);
 
@@ -19,8 +55,6 @@ void FNavigationDebug::DrawNavMesh(UWorld* World, FLineBatcher* LineBatcher)
 	for (auto& Triangle : DebugData.SurfaceTriangles)
 	{
 		TArray<FVector> Items;
-
-		FVector Padding = FVector(0.0f, 5.0f, 0.0f);
 
 		Items.Push(Triangle.A + Padding);
 		Items.Push(Triangle.B + Padding);
@@ -36,7 +70,8 @@ void FNavigationDebug::DrawNavMesh(UWorld* World, FLineBatcher* LineBatcher)
 		LineBatcher->AddLine(
 		    Segment.Start + Padding,
 		    Segment.End + Padding,
-		    BoundaryColor);
+		    BoundaryColor
+		);
 	}
 
 	// 2. 계산된 Destination까지의 Path 그리기

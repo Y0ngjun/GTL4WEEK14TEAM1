@@ -18,6 +18,7 @@
 
 #include "Render/Renderer.h"
 #include "Render/SceneRenderer.h"
+#include "Render/TriangleBatcher.h"
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -33,6 +34,7 @@
 #include "Components/SpotLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Runtime/Navigation/NavigationDebug.h"
 
 #include "Asset/AssetManager.h"
 #include "Render/RenderResourceManager.h"
@@ -415,6 +417,21 @@ void UEditorEngine::StartPlayInEditorSession(bool bSimulate)
 		GameClient->DebugDrawDelegate = [this, GameClient](const FSceneView& SceneView, FSceneOverlayCallbacks& Overlays)
 		{
 			// Settings > Debug Draw (PIE)
+
+			Overlays.EditorSurface = [&SceneView, this, GameClient]
+			{
+				if (EditorSettings->GetSettings().ShowFlags.NavMesh)
+				{
+					UWorld* World = GameClient->GetWorld();
+					FTriangleBatcher* TriangleBatcher = World->TriangleBatcher.get();
+					TriangleBatcher->BeginFrame();
+					FNavigationDebug::DrawNavMeshSurface(World, TriangleBatcher);
+					TriangleBatcher->OnRender(SceneView.ViewProjectionMatrix);
+				}
+			};
+
+
+				
 			Overlays.EditorLines = [this, &SceneView, GameClient]
 			{
 				DrawPIEDebug(GameClient->GetWorld(), SceneView.ViewProjectionMatrix);
