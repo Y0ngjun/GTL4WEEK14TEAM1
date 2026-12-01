@@ -19,6 +19,8 @@ namespace
 	    {"Radius", &FNavAgentProperties::Radius},
 	    {"MaxStepHeight", &FNavAgentProperties::MaxStepHeight},
 	    {"MaxSlope", &FNavAgentProperties::MaxSlope},
+	    {"QueryExtentHorizontal", &FNavAgentProperties::QueryExtentHorizontal},
+	    {"QueryExtentVertical", &FNavAgentProperties::QueryExtentVertical},
 	};
 	constexpr int32 MaxNavigationAgents = 8;
 

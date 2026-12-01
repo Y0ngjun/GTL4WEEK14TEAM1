@@ -111,7 +111,16 @@ const char* FNavAgentProperties::GetValidationError() const
 		return "Max step height must be non-negative and within the heightfield range.";
 	if (!std::isfinite(MaxSlope) || MaxSlope < 0.0f || MaxSlope >= 90.0f)
 		return "Max slope must be at least 0 degrees and less than 90 degrees.";
+	if (!GetQueryExtent().IsValid())
+		return "Query extents must be between 1 and 100000 cm.";
 	return nullptr;
+}
+
+bool FNavQueryExtent::IsValid() const
+{
+	constexpr float MaxExtent = 100000.0f;
+	return std::isfinite(Horizontal) && std::isfinite(Vertical) &&
+		Horizontal >= 1.0f && Vertical >= 1.0f && Horizontal <= MaxExtent && Vertical <= MaxExtent;
 }
 
 FRecastNavMesh::FRecastNavMesh() = default;
@@ -334,7 +343,7 @@ FNavigationBuildResult FRecastNavMesh::Build(const float* Vertices, int VertexCo
 }
 
 FNavigationPathResult FRecastNavMesh::FindPath(const FVector& WorldStart, const FVector& WorldGoal,
-	FNavigationDebugData* DebugData) const
+	const FNavQueryExtent& StartExtent, const FNavQueryExtent& GoalExtent, FNavigationDebugData* DebugData) const
 {
 	if (DebugData)
 	{
@@ -364,13 +373,20 @@ FNavigationPathResult FRecastNavMesh::FindPath(const FVector& WorldStart, const 
 	Filter.setIncludeFlags(WalkFlag);
 	const float Start[] = {WorldStart.X, WorldStart.Z, WorldStart.Y};
 	const float Goal[] = {WorldGoal.X, WorldGoal.Z, WorldGoal.Y};
-	const float SearchHalfExtents[] = {75.0f, 100.0f, 75.0f};
+	if (!StartExtent.IsValid() || !GoalExtent.IsValid())
+	{
+		Result.FailedAt = "invalid query extent";
+		return Result;
+	}
+	// Recast 좌표계는 Y-up이므로 수직 범위가 가운데 축이다.
+	const float StartHalfExtents[] = {StartExtent.Horizontal, StartExtent.Vertical, StartExtent.Horizontal};
+	const float GoalHalfExtents[] = {GoalExtent.Horizontal, GoalExtent.Vertical, GoalExtent.Horizontal};
 	dtPolyRef StartRef = 0;
 	dtPolyRef GoalRef = 0;
 	float StartOnMesh[3];
 	float GoalOnMesh[3];
-	const dtStatus StartStatus = Query.findNearestPoly(Start, SearchHalfExtents, &Filter, &StartRef, StartOnMesh);
-	const dtStatus GoalStatus = Query.findNearestPoly(Goal, SearchHalfExtents, &Filter, &GoalRef, GoalOnMesh);
+	const dtStatus StartStatus = Query.findNearestPoly(Start, StartHalfExtents, &Filter, &StartRef, StartOnMesh);
+	const dtStatus GoalStatus = Query.findNearestPoly(Goal, GoalHalfExtents, &Filter, &GoalRef, GoalOnMesh);
 	if (dtStatusFailed(StartStatus) || dtStatusFailed(GoalStatus))
 	{
 		Result.FailedAt = "findNearestPoly";

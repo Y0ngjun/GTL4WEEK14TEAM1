@@ -29,8 +29,9 @@ public:
 	// 기본 에이전트 내비메시로 질의한다.
 	FNavigationPathResult FindPathToLocationSynchronously(const FVector& Start, const FVector& Goal);
 	// 질의 에이전트의 반경·높이에 가장 잘 맞는 내비메시로 질의한다.
+	// 출발점은 고른 에이전트의 기본 범위로 붙이고, 목표점은 GoalExtent가 있으면 그 범위로 붙인다.
 	FNavigationPathResult FindPathToLocationSynchronously(const FVector& Start, const FVector& Goal,
-		const FNavAgentProperties& QueryAgent);
+		const FNavAgentProperties& QueryAgent, const FNavQueryExtent* GoalExtent = nullptr);
 
 	// 반경·높이가 질의 에이전트를 모두 덮는 것 중 가장 작은 에이전트, 없으면 가장 가까운 에이전트. 없으면 -1.
 	int32 FindBestAgentIndex(const FNavAgentProperties& QueryAgent) const;

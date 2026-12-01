@@ -20,6 +20,10 @@ local K = FX.Scale -- 거리와 속도 배율 (롤 수치 x K = 이 맵의 cm)
 local DummyName = "GarenDummy"
 local AnimRoot = "Content/FBX/Garen/Garen_Garen_"
 local TraceDistance = 200000.0
+-- 우클릭 목표를 내비메시에 붙이는 범위(cm). 벽이나 장애물 위를 찍어도 이 범위 안의 가장 가까운 곳까지 간다.
+-- 수직은 작게 두어 다른 층 바닥에 붙지 않게 한다.
+local ClickGoalExtentH = 1000.0
+local ClickGoalExtentV = 200.0
 
 local MoveSpeed = 340.0 * K      -- 롤 가렌 기본 이속 340
 local AttackRange = 200.0 * K    -- 캡슐 중심 간 거리 기준
@@ -177,10 +181,10 @@ local function EnableClickInput()
 end
 
 -- 경로 이동. NavMesh가 없으면 직선 이동으로 바꾼다.
-local function MoveTo(Goal, Radius)
+local function MoveTo(Goal, Radius, ExtentH, ExtentV)
 	S.ManualGoal = nil
 	if S.UseNav ~= false then
-		local Result = MoveToLocation(Goal, Radius or 12.0)
+		local Result = MoveToLocation(Goal, Radius or 12.0, ExtentH, ExtentV)
 		if Result == "Success" or Result == "PartialPath" then
 			S.UseNav = true
 			return
@@ -236,7 +240,7 @@ local function HandleRightClick()
 	S.AttackTarget = false
 	-- 롤의 초록색 이동 표시
 	FX.GroundRing(Hit.ImpactPoint, FX.Green, 150 * K, 40 * K, 0.35, 1.0)
-	MoveTo(Hit.ImpactPoint)
+	MoveTo(Hit.ImpactPoint, nil, ClickGoalExtentH, ClickGoalExtentV)
 end
 
 ---------------------------------------------------------------------------

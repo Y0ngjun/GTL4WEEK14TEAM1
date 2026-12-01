@@ -217,17 +217,19 @@ FNavigationPathResult UNavigationSystemV1::FindPathToLocationSynchronously(const
 	if (Entries.IsEmpty())
 		return {};
 	SetDebugAgentIndex(0);
-	return Entries[0].NavMesh->FindPath(Start, Goal, &DebugData);
+	const FNavQueryExtent Extent = Entries[0].Agent.GetQueryExtent();
+	return Entries[0].NavMesh->FindPath(Start, Goal, Extent, Extent, &DebugData);
 }
 
 FNavigationPathResult UNavigationSystemV1::FindPathToLocationSynchronously(const FVector& Start, const FVector& Goal,
-	const FNavAgentProperties& QueryAgent)
+	const FNavAgentProperties& QueryAgent, const FNavQueryExtent* GoalExtent)
 {
 	const int32 Index = FindBestAgentIndex(QueryAgent);
 	if (Index < 0)
 		return {};
 	SetDebugAgentIndex(Index);
-	return Entries[Index].NavMesh->FindPath(Start, Goal, &DebugData);
+	const FNavQueryExtent StartExtent = Entries[Index].Agent.GetQueryExtent();
+	return Entries[Index].NavMesh->FindPath(Start, Goal, StartExtent, GoalExtent ? *GoalExtent : StartExtent, &DebugData);
 }
 
 bool UNavigationSystemV1::IsNavigationBuilt() const

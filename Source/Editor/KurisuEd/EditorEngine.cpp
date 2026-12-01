@@ -2303,6 +2303,10 @@ void UEditorEngine::DrawNavigationSettings()
 		ImGui::InputFloat("Agent Radius (cm)", &Agent.Radius, 0.0f, 0.0f, "%.3f");
 		ImGui::InputFloat("Max Step Height (cm)", &Agent.MaxStepHeight, 0.0f, 0.0f, "%.3f");
 		ImGui::InputFloat("Max Slope (degrees)", &Agent.MaxSlope, 0.0f, 0.0f, "%.3f");
+		ImGui::InputFloat("Query Extent XY (cm)", &Agent.QueryExtentHorizontal, 0.0f, 0.0f, "%.3f");
+		ImGui::SetItemTooltip("Points within this horizontal range snap to the nearest navmesh point. No rebuild needed.");
+		ImGui::InputFloat("Query Extent Z (cm)", &Agent.QueryExtentVertical, 0.0f, 0.0f, "%.3f");
+		ImGui::SetItemTooltip("Vertical snap range. Keep it small so goals do not snap to another floor.");
 		if (Index > 0 && ImGui::Button("Remove Agent"))
 			RemoveIndex = Index;
 		if (!ValidationError)

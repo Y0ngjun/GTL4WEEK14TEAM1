@@ -66,14 +66,24 @@ namespace LuaBindingsDetail
 		                 { return GetOwnerPlayerController(Env) != nullptr; });
 		// 플레이어 컨트롤러가 빙의한 캐릭터를 Goal로 경로 이동시킨다. 어느 액터의 스크립트에서 불러도 된다
 		// (예: 지형 액터에 붙은 LandscapeClick.lua). AcceptanceRadius를 생략하면 컨트롤러 기본값을 쓴다.
+		// GoalExtentH/GoalExtentV(cm)를 주면 내비메시 밖을 찍어도 그 범위 안의 가장 가까운 지점까지 간다.
+		// 둘 다 생략하면 에이전트의 기본 Query Extent를 쓰고, 하나만 주면 나머지는 기본값(수평 75, 수직 100)이다.
 		// 반환값: "Success", "PartialPath", "NoPath", "NoNavigationData", "NotPlayerControlled"(컨트롤러 없음), "Error"
-		Lua.set_function("MoveToLocation", [](sol::this_environment Env, const FVector& Goal, sol::optional<float> AcceptanceRadius)
+		Lua.set_function("MoveToLocation", [](sol::this_environment Env, const FVector& Goal, sol::optional<float> AcceptanceRadius,
+		                                      sol::optional<float> GoalExtentH, sol::optional<float> GoalExtentV)
 		                 {
 			                 APlayerController* Controller = WorldFromEnv(Env, "MoveToLocation")->GetPlayerController();
 			                 if (!Controller)
 				                 return "NotPlayerControlled";
 
-			                 const auto Result = AcceptanceRadius ? Controller->MoveToLocation(Goal, *AcceptanceRadius) : Controller->MoveToLocation(Goal);
+			                 FNavQueryExtent GoalExtent;
+			                 if (GoalExtentH)
+				                 GoalExtent.Horizontal = *GoalExtentH;
+			                 if (GoalExtentV)
+				                 GoalExtent.Vertical = *GoalExtentV;
+			                 const bool bOverride = GoalExtentH || GoalExtentV;
+			                 const auto Result = Controller->MoveToLocation(Goal, AcceptanceRadius.value_or(12.0f),
+			                                                                bOverride ? &GoalExtent : nullptr);
 			                 switch (Result.Status)
 			                 {
 			                 case ENavigationQueryResult::Success: return "Success";

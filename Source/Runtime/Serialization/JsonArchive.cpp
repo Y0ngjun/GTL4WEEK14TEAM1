@@ -107,6 +107,8 @@ bool FJsonArchive::SaveWorldToBytes(UWorld* World, TArray<uint8>& OutBytes)
 					<< SA_VALUE("Height", Agent.Height)
 					<< SA_VALUE("MaxStepHeight", Agent.MaxStepHeight)
 					<< SA_VALUE("MaxSlope", Agent.MaxSlope)
+					<< SA_VALUE("QueryExtentHorizontal", Agent.QueryExtentHorizontal)
+					<< SA_VALUE("QueryExtentVertical", Agent.QueryExtentVertical)
 					<< SA_VALUE("Tile", Tile);
 			}
 		}
@@ -169,12 +171,18 @@ bool FJsonArchive::LoadWorldFromBytes(UWorld* World, const TArray<uint8>& Bytes)
 			{
 				FNavAgentProperties Agent;
 				FString Tile;
-				AgentArray.EnterElement().EnterRecord()
+				auto AgentRecord = AgentArray.EnterElement().EnterRecord();
+				AgentRecord
 					<< SA_VALUE("Radius", Agent.Radius)
 					<< SA_VALUE("Height", Agent.Height)
 					<< SA_VALUE("MaxStepHeight", Agent.MaxStepHeight)
 					<< SA_VALUE("MaxSlope", Agent.MaxSlope)
 					<< SA_VALUE("Tile", Tile);
+				// 질의 범위가 없는 데이터는 기본값을 쓴다.
+				if (auto Field = AgentRecord.TryEnterField("QueryExtentHorizontal", false))
+					Field.GetValue() << Agent.QueryExtentHorizontal;
+				if (auto Field = AgentRecord.TryEnterField("QueryExtentVertical", false))
+					Field.GetValue() << Agent.QueryExtentVertical;
 				TArray<uint8> Data;
 				bLoaded = bLoaded && DecodeNavigationTile(Tile, Data);
 				Agents.Add(Agent);

@@ -15,7 +15,9 @@ public:
 	// 입력 삼각형은 이미 Recast 좌표계(Y-up)로 변환되어 있어야 한다.
 	FNavigationBuildResult Build(const float* Vertices, int VertexCount, const int* Triangles, int TriangleCount,
 		const FNavAgentProperties& Agent, bool bBuildHeightDetail);
+	// 출발점과 목표점을 각각의 범위 안에서 가장 가까운 내비메시 지점으로 옮긴 뒤 경로를 찾는다.
 	FNavigationPathResult FindPath(const FVector& WorldStart, const FVector& WorldGoal,
+		const FNavQueryExtent& StartExtent, const FNavQueryExtent& GoalExtent,
 		FNavigationDebugData* DebugData = nullptr) const;
 	bool GatherDebugGeometry(FNavigationDebugData& DebugData) const;
 	bool CopyFrom(const FRecastNavMesh& Source);
