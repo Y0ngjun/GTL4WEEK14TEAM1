@@ -9,6 +9,7 @@
 
 #include "Editor/Settings/EditorSettings.h"
 #include "Editor/Viewports/ViewportToolbarWidgets.h"
+#include "Editor/Viewports/LevelEditorViewport.h"
 
 #include "Components/SkinnedMeshComponent.h"
 #include "Components/ParticleSystemComponent.h"
@@ -939,6 +940,50 @@ void FOutputLogPanel::RegisterCommands()
 		    return true;
 	    });
 
+	auto AddLandscapeToggle = [&Add](const char* Name, const char* Usage,
+	    bool LandscapeRender::FDebugOptions::* Member)
+	{
+		Add(Name, Usage, [Name, Member](const TArray<FString>& Args, const FString&)
+		{
+			if (!GCurrentLevelEditingViewportClient)
+			{
+				FLog::Log(ELogVerbosity::Warning, "Landscape: select a level viewport first.");
+				return true;
+			}
+			int32 ViewIndex = GCurrentLevelEditingViewportClient->GetViewIndex();
+			UWorld* World = GCurrentLevelEditingViewportClient->GetWorld();
+			if (GEditor && GEditor->GetPIEState() == EPIEState::Playing)
+			{
+				const auto* Context = GEditor->GetWorldContextFromType(EWorldType::PIE);
+				World = Context ? Context->World() : nullptr;
+				ViewIndex = 0; // FGameViewportClient::BuildSceneView uses index 0.
+			}
+			if (!World)
+			{
+				FLog::Log(ELogVerbosity::Warning, "Landscape: no active world.");
+				return true;
+			}
+			const auto* Scene = &World->GetScene();
+			auto Options = LandscapeRender::GetDebugOptions(Scene, ViewIndex);
+			bool bOn = false;
+			if (Args.Num() == 2 && (EqualsIgnoreCase(Args[1], "on") || EqualsIgnoreCase(Args[1], "off")))
+				bOn = EqualsIgnoreCase(Args[1], "on");
+			else if (!ParseToggle(Args, Options.*Member, bOn))
+				return false;
+			Options.*Member = bOn;
+			LandscapeRender::SetDebugOptions(Scene, ViewIndex, Options);
+			FLog::Log(ELogVerbosity::Info, "{} = {} (View {}, FreezeLOD={}, Morphing={}, EdgeStitching={})",
+			    Name, bOn ? 1 : 0, ViewIndex, Options.bFreezeLOD, Options.bMorphing, Options.bEdgeStitching);
+			return true;
+		});
+	};
+	AddLandscapeToggle("r.Landscape.FreezeLOD", "r.Landscape.FreezeLOD [0|1|off|on]",
+	    &LandscapeRender::FDebugOptions::bFreezeLOD);
+	AddLandscapeToggle("r.Landscape.Morphing", "r.Landscape.Morphing [0|1|off|on]",
+	    &LandscapeRender::FDebugOptions::bMorphing);
+	AddLandscapeToggle("r.Landscape.EdgeStitching", "r.Landscape.EdgeStitching [0|1|off|on]",
+	    &LandscapeRender::FDebugOptions::bEdgeStitching);
+
 	Add("r.GPUSkinning", "r.GPUSkinning [0|1]", [](const TArray<FString>& Args, const FString&)
 	    {
 			bool bOn = false;
@@ -1148,6 +1193,9 @@ void FOutputLogPanel::RegisterCommands()
 
 	RegisterSuggestion("CVar", "r.shadow.CacheWholeSceneShadows", "r.shadow.CacheWholeSceneShadows", "[0|1]", true);
 	RegisterSuggestion("CVar", "r.GPUSkinning", "r.GPUSkinning", "[0|1]", true);
+	RegisterSuggestion("CVar", "r.Landscape.FreezeLOD", "r.Landscape.FreezeLOD", "[0|1] Freeze continuous LODs in the active viewport", true);
+	RegisterSuggestion("CVar", "r.Landscape.Morphing", "r.Landscape.Morphing", "[0|1] Toggle LOD transition morphing", true);
+	RegisterSuggestion("CVar", "r.Landscape.EdgeStitching", "r.Landscape.EdgeStitching", "[0|1] Toggle neighbor edge correction", true);
 	RegisterSuggestion("CVar", "r.Skinning.ForceUpdate", "r.Skinning.ForceUpdate", "[0|1]", true);
 	RegisterSuggestion("CVar", "p.LogBursts", "p.LogBursts", "[0|1] Log each particle burst", true);
 	RegisterSuggestion("CVar", "p.ShowLOD", "p.ShowLOD", "[0|1] Draw LOD distance spheres for all particles", true);

@@ -10,10 +10,6 @@
 #include <bit>
 
 class FPrimitiveSceneProxy;
-struct FLandscapeViewLODData
-{
-	std::unordered_map<const FPrimitiveSceneProxy*, FLandscapeLODParameters> Components;
-};
 class FLandscapeSplatResources;
 inline constexpr uint32 InvalidObjectSlot = ~0u;
 

@@ -4,6 +4,27 @@
 #include "Render/Buffer.h"
 #include <cmath>
 
+namespace
+{
+	// Accessed by console commands and view setup on the main thread.
+	std::unordered_map<const void*, std::unordered_map<int32, LandscapeRender::FDebugOptions>> LandscapeDebugViews;
+}
+
+LandscapeRender::FDebugOptions LandscapeRender::GetDebugOptions(const void* Scene, int32 ViewIndex)
+{
+	const auto SceneIt = LandscapeDebugViews.find(Scene);
+	if (SceneIt == LandscapeDebugViews.end()) return {};
+	const auto It = SceneIt->second.find(ViewIndex);
+	return It == SceneIt->second.end() ? FDebugOptions{} : It->second;
+}
+
+void LandscapeRender::SetDebugOptions(const void* Scene, int32 ViewIndex, FDebugOptions Options)
+{
+	const auto Previous = GetDebugOptions(Scene, ViewIndex);
+	Options.FreezeRevision = Previous.FreezeRevision + (Previous.bFreezeLOD != Options.bFreezeLOD ? 1 : 0);
+	LandscapeDebugViews[Scene][ViewIndex] = Options;
+}
+
 int32 FLandscapeGridConfig::GetNumLODs() const
 {
 	if (!IsSupported())
