@@ -383,6 +383,7 @@ bool FMeshPassProcessor::Build(const FSceneView& View, const FRenderQueue& Queue
 		    (!Packet.Material || !Packet.Material->IsOpaqueOrMasked() || bBillboard))
 			continue;
 		FMeshDrawBatch Batch;
+		Batch.LandscapeLODParams = Packet.LandscapeLODParams;
 		if (!BuildBatch(Batch, GetPacketVertexFactory(Packet), Packet.Material, Pass, View,
 		                LightingModel, Packet.MaterialParamData, Packet.MaterialParamDataSize))
 			return false;
@@ -423,7 +424,7 @@ bool FMeshPassProcessor::Build(const FSceneView& View, const FRenderQueue& Queue
 }
 
 bool FMeshPassProcessor::Build(const TArray<FPrimitiveSceneProxy*>& ShadowMeshes, EPSOType PSOType, TArray<FMeshDrawBatch>& OutBatches,
-                               const FVector& PreTranslation)
+	                           const FVector& PreTranslation, const FViewContext* LODView)
 {
 	OutBatches.Reset();
 
@@ -440,7 +441,7 @@ bool FMeshPassProcessor::Build(const TArray<FPrimitiveSceneProxy*>& ShadowMeshes
 		if (!Proxy->GetMesh() && Proxy->HasDynamicMeshElements())
 		{
 			DynamicPackets.Reset();
-			Proxy->GetDynamicMeshElements(DynamicPackets, FViewContext());
+			Proxy->GetDynamicMeshElements(DynamicPackets, LODView ? *LODView : FViewContext());
 			for (const FRenderPacket& Packet : DynamicPackets)
 			{
 				const FVertexFactory* VertexFactory = GetPacketVertexFactory(Packet);
@@ -454,6 +455,7 @@ bool FMeshPassProcessor::Build(const TArray<FPrimitiveSceneProxy*>& ShadowMeshes
 				if (Packet.Material && Packet.Material->bTwoSided)
 					Batch.Pipeline.RasterizerState = ERasterizerState::SolidNone;
 				Batch.VertexFactory = VertexFactory;
+				Batch.LandscapeLODParams = Packet.LandscapeLODParams;
 				if (!ApplyVertexFactory(Batch))
 					continue;
 				Batch.bUseObjectSlots = false;

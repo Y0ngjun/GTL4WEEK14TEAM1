@@ -46,11 +46,19 @@ public:
 	void PostEditChangeProperty(const FProperty& Property) override;
 	void SetLandscapeMaterial(UMaterial* Material);
 	const FLandscapeGridConfig& GetGridConfig() const { return GridConfig; }
+	float GetLOD0ScreenSize() const { return LOD0ScreenSize; }
+	float GetLODDistribution() const { return LODDistribution; }
 	static constexpr int64 MaxSamples = 4 * 1024 * 1024;
 	static constexpr int32 MaxComponents = 1024;
 	static bool ValidateSize(int32 SizeX, int32 SizeY, const FLandscapeGridConfig& Config);
 
 protected:
+	UPROPERTY(EditAnywhere, meta = (ClampMin = "0.01"))
+	float LOD0ScreenSize = 0.5f;
+
+	UPROPERTY(EditAnywhere, meta = (ClampMin = "1.01"))
+	float LODDistribution = 2.0f;
+
 	bool RestoreComponents();
 	void UpdateSplatResources();
 

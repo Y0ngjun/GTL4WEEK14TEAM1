@@ -23,6 +23,7 @@
 #include "Text/TextRenderer.h"
 #include "UObject/UObjectIterator.h"
 #include "Render/GPUStats.h"
+#include "Landscape/LandscapeComponentSceneProxy.h"
 
 #include <cmath>
 #include <algorithm>
@@ -191,6 +192,7 @@ void FSceneRenderer::InitViews(FRenderer* Renderer, const FSceneRenderOptions& O
 	World->AddRenderedViewLocation(View.ViewLocation);
 
 	// 월드 프리미티브 수집 및 절두체 컬링
+	CachedViewContext.LandscapeLODs = FLandscapeComponentSceneProxy::BuildViewLODs(World->GetScene(), CachedViewContext);
 	GatherRenderPackets(World->GetScene(), RenderData, CachedViewContext, &View.Frustum, Renderer);
 	RenderData.AmbientLight = World->GetScene().GetAmbientLight(View.bGameView);
 
@@ -1156,8 +1158,11 @@ void FSceneRenderer::RenderTranslucent(FRenderer* Renderer, FConstantBuffer* Fog
 }
 
 void FSceneRenderer::GatherRenderPackets(FScene& Scene, FSceneRenderData& Data,
-                                         const FViewContext& View, const FFrustumPlanes* Frustum, FRenderer* Renderer) // 여기서 꼭 renderer를 매개변수로 받아야 할까?
+                                         const FViewContext& InputView, const FFrustumPlanes* Frustum, FRenderer* Renderer) // 여기서 꼭 renderer를 매개변수로 받아야 할까?
 {
+	FViewContext View = InputView;
+	if (!View.LandscapeLODs)
+		View.LandscapeLODs = FLandscapeComponentSceneProxy::BuildViewLODs(Scene, View);
 	Data.ResetFrame();
 	FRenderQueue& RenderQueue = Data.RenderQueue;
 	FRenderStats& RenderStats = Data.RenderStats;

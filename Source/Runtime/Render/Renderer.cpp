@@ -18,6 +18,7 @@
 #include "Render/PostProcess/ExposureMeterRenderer.h"
 #include "Render/PostProcess/LensFlareRenderer.h"
 #include "Landscape/LandscapeSplat.h"
+#include "Landscape/LandscapeVertexFactory.h"
 
 namespace
 {
@@ -34,7 +35,8 @@ bool FRenderer::Init()
 	ObjectCB = RenderCommand::CreateConstantBuffer(sizeof(FForwardObjectConstants));
 	ViewCB = RenderCommand::CreateConstantBuffer(sizeof(FMatrix));
 	MaterialCB = RenderCommand::CreateConstantBuffer(sizeof(FForwardMaterialConstants));
-	if (!ObjectCB || !ViewCB || !MaterialCB)
+	LandscapeLODCB = RenderCommand::CreateConstantBuffer(sizeof(FLandscapeLODParameters));
+	if (!ObjectCB || !ViewCB || !MaterialCB || !LandscapeLODCB)
 		return false;
 	return true;
 }
@@ -51,6 +53,11 @@ void FRenderer::BindBatch(const FMeshDrawBatch& Batch)
 		RenderCommand::SetRasterizerState(ERasterizerState::Wireframe);
 
 	Batch.VertexFactory->Bind();
+	if (Batch.VertexFactory->GetType() == EVertexFactoryType::Landscape)
+	{
+		RenderCommand::UpdateBufferData(LandscapeLODCB.get(), &Batch.LandscapeLODParams, sizeof(Batch.LandscapeLODParams));
+		RenderCommand::BindConstantBuffer(LandscapeLODConstantsSlot, LandscapeLODCB.get(), EShaderBindFlagBits::Vertex);
+	}
 
 	if (Batch.LandscapeSplat)
 		Batch.LandscapeSplat->Bind();

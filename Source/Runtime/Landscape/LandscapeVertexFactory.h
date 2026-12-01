@@ -6,11 +6,12 @@
 
 inline constexpr uint32 LandscapeHeightmapSlot = 16; // VS t16, 머티리얼/스키닝 슬롯과 분리
 inline constexpr uint32 LandscapeConstantsSlot = 12; // VS b12
+inline constexpr uint32 LandscapeLODConstantsSlot = 11; // Per-view draw parameters.
 
 struct alignas(16) FLandscapeVertexParameters
 {
 	uint32 BaseX, BaseY, SizeX, SizeY;
-	uint32 SubsectionSizeQuads, Padding[3]{};
+	uint32 SubsectionSizeQuads, NumSubsections, HeightmapLayer, NumLODs;
 };
 static_assert(sizeof(FLandscapeVertexParameters) == 32);
 
