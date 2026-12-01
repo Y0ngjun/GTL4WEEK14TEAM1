@@ -10,7 +10,7 @@ class ALandscape : public ALandscapeProxy
 	GENERATED_BODY()
 
 public:
-	ALandscape() = default;
+	ALandscape();
 	~ALandscape() override = default;
 
 };
