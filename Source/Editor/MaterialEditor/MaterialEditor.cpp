@@ -214,7 +214,7 @@ void FMaterialEditor::Tick(float DeltaTime)
 			.ViewWidth = static_cast<float>(ViewportWidth),
 			.bPerspective = true
 		};
-		ApplyViewportCameraMovement(Camera, CameraInput, DeltaTime, 5.0f, 0.2f);
+		ApplyViewportCameraMovement(Camera, CameraInput, DeltaTime, 5.0f * MetersToWorld, 0.2f);
 		ViewportClient->SetViewLocation(Camera.Location);
 		ViewportClient->SetViewRotation(Camera.Rotation);
 	}

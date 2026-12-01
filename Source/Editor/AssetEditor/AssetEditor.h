@@ -57,6 +57,9 @@ public:
 	virtual bool IsGridVisible() const { return false; }
 	virtual bool UsesPreviewSkybox() const { return false; }
 
+	// 미리보기의 조명 모델. 뷰포트가 Unlit 모드면 이 값 대신 Unlit을 쓴다.
+	virtual ELightingModel GetPreviewLightingModel() const { return ELightingModel::Gouraud; }
+
 	bool IsCloseRequested() const { return bCloseRequested; }
 
 	// 저장하지 않은 변경이 있는지. 탭 이름에 *가 붙는다.

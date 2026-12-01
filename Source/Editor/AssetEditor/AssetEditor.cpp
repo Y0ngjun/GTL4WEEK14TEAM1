@@ -167,7 +167,7 @@ void FAssetEditorViewportClient::Draw(FRenderer* Renderer)
 {
 	EngineShowFlags.LightingModel = (ViewportMode == EViewportMode::Unlit)
 	                                    ? ELightingModel::Unlit
-	                                    : ELightingModel::Gouraud;
+	                                    : AssetEditor.GetPreviewLightingModel();
 	EngineShowFlags.ShowFlags.VisualizeWorldNormal = IsWorldNormal();
 	EngineShowFlags.bUsePreviewSkybox = AssetEditor.UsesPreviewSkybox();
 	FEditorViewportClient::Draw(Renderer);

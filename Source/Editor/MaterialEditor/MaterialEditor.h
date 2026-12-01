@@ -30,6 +30,8 @@ public:
 
 	const char* GetEditorTypeName() const override { return "Material"; }
 	bool UsesPreviewSkybox() const override { return true; }
+	// 노멀맵과 스페큘러를 확인할 수 있도록 픽셀 단위로 조명을 계산한다.
+	ELightingModel GetPreviewLightingModel() const override { return ELightingModel::Phong; }
 	bool IsDirty() const override { return bDirty; }
 	bool ConfirmClose() override;
 
