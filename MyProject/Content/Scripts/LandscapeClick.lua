@@ -51,5 +51,6 @@ function Tick (dt)
     local normal = hit.ImpactNormal
     print(string.format("[Landscape Pick] ImpactPoint=(%.2f, %.2f, %.2f) ImpactNormal=(%.3f, %.3f, %.3f)",
         point.x, point.y, point.z, normal.x, normal.y, normal.z))
-
+    -- 힛 결과 좌표로 이동 요청
+    MoveToLocation(point)
 end

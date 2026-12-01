@@ -211,7 +211,22 @@ namespace LuaBindingsDetail
 							}
 							return {sol::optional<float>(Click->X), sol::optional<float>(Click->Y)};
 						});
-
+		Lua.set_function("MoveToLocation",
+		                 [](sol::this_environment Env, const FVector& Goal, sol::optional<float> AcceptanceRadius)
+		                 {
+			                 if (APlayerController* Controller = WorldFromEnv(Env, "MoveToLocation")->GetPlayerController())
+			                 {
+								 // Lua의 AcceptanceRadius 지정 여부에 따라 지정값/기본값 사용 여부 나뉨
+				                 if (AcceptanceRadius)
+				                 {
+					                 Controller->MoveToLocation(Goal, *AcceptanceRadius);
+				                 }
+				                 else
+				                 {
+					                 Controller->MoveToLocation(Goal);
+				                 }
+			                 }
+		                 });
 		Lua.set_function("ScreenToWorldRay",
 		                 [](sol::this_environment Env, float X, float Y)
 		                     -> std::tuple<sol::optional<FVector>, sol::optional<FVector>>
