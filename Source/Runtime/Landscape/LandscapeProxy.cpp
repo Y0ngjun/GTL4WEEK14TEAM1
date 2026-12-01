@@ -210,18 +210,11 @@ void ALandscapeProxy::UpdateSplatResources()
 	if (LandscapeComponents.IsEmpty() || !FRenderDevice::Get())
 		return;
 
-	const FLandscapeLayerTextures* Layers[LandscapeLayerCount] = {&Layer0, &Layer1, &Layer2, &Layer3};
-
 	FLandscapeSplatDesc Desc;
 	Desc.SplatMap = SplatMap;
-	for (uint32 Index = 0; Index < LandscapeLayerCount; ++Index)
-	{
-		Desc.Diffuse[Index] = Layers[Index]->Diffuse;
-		Desc.Normal[Index] = Layers[Index]->Normal;
-	}
+	Desc.Materials = {Layer0, Layer1, Layer2, Layer3};
 	Desc.TileSize = TileSize;
 	Desc.bFlipSplatV = bFlipSplatV;
-	Desc.bFlipNormalY = bFlipNormalY;
 
 	const TSharedPtr<const FLandscapeSplatResources> Resources = FLandscapeSplatResources::Create(Desc);
 	if (!Resources)

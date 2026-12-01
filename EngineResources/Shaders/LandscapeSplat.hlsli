@@ -14,7 +14,10 @@ cbuffer LandscapeSplatParameters : register(b13)
     float LandscapeTileScale;
     uint bLandscapeSplatEnabled;
     uint bLandscapeFlipSplatV;
-    uint bLandscapeFlipNormalY;
+    uint LandscapeSplatPadding;
+    float4 LandscapeLayerBaseColor[4];
+    float4 LandscapeLayerSpecularShininess[4];
+    float4 LandscapeLayerNormalParams[4];
 };
 
 // 가중치의 합을 1로 맞춘다. 칠해지지 않은 곳은 0번 레이어를 쓴다.
@@ -43,7 +46,7 @@ float3 BlendLandscapeDiffuse(float2 SplatUV, float3 WorldPosition)
     for (uint Layer = 0; Layer < 4; ++Layer)
     {
         float3 Color = LandscapeLayerDiffuse[Layer].Sample(LandscapeLayerSampler, TiledUV).rgb;
-        Result += Weights[Layer] * pow(max(Color, 0.0f), 2.2f);
+        Result += Weights[Layer] * pow(max(Color, 0.0f), 2.2f) * LandscapeLayerBaseColor[Layer].rgb;
     }
     return Result;
 }
@@ -57,13 +60,23 @@ float3 BlendLandscapeNormal(float2 SplatUV, float3 WorldPosition)
     [unroll]
     for (uint Layer = 0; Layer < 4; ++Layer)
     {
-        float2 XY = LandscapeLayerNormal[Layer].Sample(LandscapeLayerSampler, TiledUV).xy * 2.0f - 1.0f;
+        float2 XY = LandscapeLayerNormal[Layer].Sample(LandscapeLayerSampler, TiledUV).xy;
+        if (LandscapeLayerNormalParams[Layer].y < 0.5f)
+            XY = XY * 2.0f - 1.0f;
+        XY.y *= LandscapeLayerNormalParams[Layer].x;
         Result += Weights[Layer] * float3(XY, sqrt(saturate(1.0f - dot(XY, XY))));
     }
-    if (bLandscapeFlipNormalY)
-        Result.y = -Result.y;
     // 모든 Z가 0이어도 0벡터를 정규화하지 않게 한다.
     return normalize(Result + float3(0.0f, 0.0f, 1.0e-4f));
+}
+
+// rgb: SpecularColor, w: Shininess
+float4 BlendLandscapeSpecular(float2 SplatUV)
+{
+    const float4 Weights = GetLandscapeLayerWeights(SplatUV);
+    return mul(Weights, float4x4(
+        LandscapeLayerSpecularShininess[0], LandscapeLayerSpecularShininess[1],
+        LandscapeLayerSpecularShininess[2], LandscapeLayerSpecularShininess[3]));
 }
 
 #endif

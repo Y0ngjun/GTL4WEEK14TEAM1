@@ -3,22 +3,10 @@
 #include "LandscapeDataAccess.h"
 #include "LandscapeRender.h"
 #include "Render/Texture2D.h"
+#include "Render/Material.h"
 #include "LandscapeProxy.generated.h"
 
 class ULandscapeComponent;
-
-// SplatMap 채널 하나에 대응하는 텍스처. 어떤 재질이든 지정할 수 있다.
-USTRUCT()
-struct FLandscapeLayerTextures
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere)
-	UTexture2D* Diffuse = nullptr;
-
-	UPROPERTY(EditAnywhere)
-	UTexture2D* Normal = nullptr;
-};
 
 // 언리얼은 APartitionActor를 상속받지만 현재 프로젝트에서는 AActor 상속(∵ 월드 분할 시스템 X)
 // 언리얼처럼 추상 클래스
@@ -66,25 +54,22 @@ protected:
 	UTexture2D* SplatMap = nullptr;
 
 	UPROPERTY(EditAnywhere)
-	FLandscapeLayerTextures Layer0; // SplatMap R
+	UMaterial* Layer0 = nullptr; // SplatMap R
 
 	UPROPERTY(EditAnywhere)
-	FLandscapeLayerTextures Layer1; // SplatMap G
+	UMaterial* Layer1 = nullptr; // SplatMap G
 
 	UPROPERTY(EditAnywhere)
-	FLandscapeLayerTextures Layer2; // SplatMap B
+	UMaterial* Layer2 = nullptr; // SplatMap B
 
 	UPROPERTY(EditAnywhere)
-	FLandscapeLayerTextures Layer3; // SplatMap A
+	UMaterial* Layer3 = nullptr; // SplatMap A
 
 	UPROPERTY(EditAnywhere, meta = (ClampMin = "1"))
 	float TileSize = 500.0f; // 텍스처가 한 번 반복되는 월드 길이(cm)
 
 	UPROPERTY(EditAnywhere)
 	bool bFlipSplatV = false;
-
-	UPROPERTY(EditAnywhere)
-	bool bFlipNormalY = false;
 
 	FLandscapeGridConfig GridConfig;
 	FString MaterialPath;

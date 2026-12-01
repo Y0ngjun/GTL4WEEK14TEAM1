@@ -2172,7 +2172,10 @@ namespace
             }
 			if (PropertyClass == UMaterial::StaticClass())
 			{
-				return DrawTextureSlot(reinterpret_cast<UMaterial**>(ObjPtr), 0);
+				UMaterial** MaterialPtr = reinterpret_cast<UMaterial**>(ObjPtr);
+				return DrawMaterialAssetSlot(*MaterialPtr, Label,
+				                             [MaterialPtr](UMaterial* Picked)
+				                             { *MaterialPtr = Picked; });
 			}
 			else if (PropertyClass == UFont::StaticClass())
 			{

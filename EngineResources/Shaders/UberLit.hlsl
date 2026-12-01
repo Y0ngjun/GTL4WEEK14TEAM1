@@ -157,6 +157,10 @@ float3 GetShadingNormal(VS_OUT Input)
 }
 
 #if !VIEW_MODE_WORLD_NORMAL
+
+// 기본값은 머티리얼 값이고, 지형 Splat은 PS에서 덮어쓴다.
+static float4 SurfaceSpecular = SpecularColorShininess;
+
 float3 CalculateAmbientLight(FAmbientLightInfo Info)
 {
     return Info.ColorIntensity.rgb * max(Info.ColorIntensity.a, 0.0f);
@@ -165,8 +169,8 @@ float3 CalculateAmbientLight(FAmbientLightInfo Info)
 void AddLight(inout FLightResult Result, float3 N, float3 V, float3 L,
     float3 Radiance, bool bIncludeSpecular)
 {
-    AccumulateLight(Result, N, V, L, Radiance, SpecularColorShininess.rgb,
-        SpecularColorShininess.w, bIncludeSpecular);
+    AccumulateLight(Result, N, V, L, Radiance, SurfaceSpecular.rgb,
+        SurfaceSpecular.w, bIncludeSpecular);
 }
 
 void CalculateDirectionalLight(inout FLightResult Result, FLightRenderParameters Info, float3 N, float3 V, bool bIncludeSpecular)
@@ -412,6 +416,10 @@ VS_OUT Uber_VS(FVertexFactoryInput Input)
     Output.VertexSpecular = 0.0f;
     if (ShadowFlags.w < 0.5f)
     {
+#if VF_LANDSCAPE
+        if (bLandscapeSplatEnabled)
+            SurfaceSpecular.rgb = 1.0f;
+#endif
         FLightResult Lit = CalculateLighting(float3(0.0f, 0.0f, 0.0f), WorldPosition.xyz, ViewPosition.x, N, true);
         Output.VertexDiffuse = Lit.Diffuse;
         Output.VertexSpecular = Lit.Specular;
@@ -477,6 +485,7 @@ FUberOutput Uber_PS(VS_OUT Input, bool bIsFrontFace : SV_IsFrontFace)
     if (bLandscapeSplatEnabled)
     {
         SurfaceColor = float4(BlendLandscapeDiffuse(Input.UV, Input.WorldPosition), 1.0f);
+        SurfaceSpecular = BlendLandscapeSpecular(Input.UV);
     }
     else
 #endif
@@ -503,6 +512,10 @@ FUberOutput Uber_PS(VS_OUT Input, bool bIsFrontFace : SV_IsFrontFace)
 #if LIGHTING_MODEL_GOURAUD
     Diffuse = Input.VertexDiffuse;
     Specular = Input.VertexSpecular;
+#if VF_LANDSCAPE
+    if (bLandscapeSplatEnabled)
+        Specular *= SurfaceSpecular.rgb;
+#endif
 #elif LIGHTING_MODEL_LAMBERT
     // 픽셀 위치와 깊이를 함께 전달한다.
     Diffuse = CalculateTiledLighting(Input.Position.xyz, Input.WorldPosition, Input.ViewDepth, ShadingNormal, false).Diffuse;
