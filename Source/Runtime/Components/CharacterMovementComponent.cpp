@@ -460,11 +460,22 @@ void UCharacterMovementComponent::SafeMoveWithSlide(const FVector& Delta, const 
 
 	if (bHorizontalMove && IsMovingOnGround() && IsWalkable(Hit))
 	{
-		// 걷는 중 완만한 면에 닿으면 남은 XY 이동량 유지
-		// 경사면을 따라가도록 Z를 계산한 뒤 새 이동 경로를 다시 스윕
+		// 첫 보행면의 기울기에 맞춘 남은 XY 이동량의 Z 보정
 		FVector RampDelta = Delta * RemainingTime;
 		RampDelta.Z = -(Normal.X * RampDelta.X + Normal.Y * RampDelta.Y) / Normal.Z;
-		MoveUpdatedComponent(RampDelta, NewRotation, true, nullptr);
+
+		FHitResult RampHit(1.0f);
+		if (!MoveUpdatedComponent(RampDelta, NewRotation, true, &RampHit) && IsWalkable(RampHit))
+		{
+			// 두 번째 충돌 뒤 남은 이동량과 기존 수평 방향 유지
+			FVector RetryDelta = RampDelta * (1.0f - RampHit.Time);
+			const FVector& NextNormal = RampHit.ImpactNormal;
+			const float NextZ = -(NextNormal.X * RetryDelta.X + NextNormal.Y * RetryDelta.Y) / NextNormal.Z;
+
+			// 두 보행면을 따라가는 데 필요한 Z 중 큰 값으로 한 번 더 스윕
+			RetryDelta.Z = std::max(RetryDelta.Z, NextZ);
+			MoveUpdatedComponent(RetryDelta, NewRotation, true, nullptr);
+		}
 		return;
 	}
 
