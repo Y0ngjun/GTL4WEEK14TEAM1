@@ -155,8 +155,7 @@ void UEditorEngine::TickPIEInput(float DeltaTime)
 		// 이번 입력을 받기 전에 지난 프레임에 남은 클릭 정리
 		PC->ResetFrameInput();
 	}
-	// 내장 PIE의 NoCapture는 게임 화면 안 마우스를 캡처 없이 전달
-	const bool bUseUncapturedMouse = !IsPIEInWindow() && GameViewport.GetMouseCaptureMode() == EMouseCaptureMode::NoCapture;
+	const bool bUseUncapturedMouse = GameViewport.GetMouseCaptureMode() == EMouseCaptureMode::NoCapture;
 	const FVector2 Mouse = ViewportsPanel->GetLocalMousePosition();
 	const FRect PIEViewRect = (PIEViewIndex >= 0 && PIEViewIndex < AllViewportClients.Num() && AllViewportClients[PIEViewIndex])
 	                              ? AllViewportClients[PIEViewIndex]->GetRect()
@@ -234,7 +233,7 @@ void UEditorEngine::TickPIEInput(float DeltaTime)
 	}
 	// SIE에는 게임 입력을 보내지 않고 NoCapture는 게임 화면 안에서만 허용
 	if (bIsSimulatingInEditor ||
-	    (!bGameMouseCaptured && (!bUseUncapturedMouse || !bCanUseGamePointer)))
+	    (!bGameMouseCaptured && (!bUseUncapturedMouse || (!IsPIEInWindow() && !bCanUseGamePointer))))
 	{
 		GameViewport.LostFocus();
 		return;

@@ -2076,9 +2076,9 @@
                                 "ShapeColor": 4286105710,
                                 "Transform": {
                                     "Location": {
-                                        "X": 544.8543701171875,
-                                        "Y": 268.9976806640625,
-                                        "Z": 490.061767578125
+                                        "X": 200.0,
+                                        "Y": 500.0,
+                                        "Z": 84.0
                                     },
                                     "Rotation": {
                                         "Pitch": 0.0,
@@ -4095,9 +4095,9 @@
                                     "Y": 0.0,
                                     "Z": 0.0
                                 },
-                                "TargetArmLength": 350.0,
+                                "TargetArmLength": 1380.0,
                                 "TargetOffset": {
-                                    "X": 0.0,
+                                    "X": 180.0,
                                     "Y": 0.0,
                                     "Z": 0.0
                                 },
@@ -4108,7 +4108,7 @@
                                         "Z": 45.0
                                     },
                                     "Rotation": {
-                                        "Pitch": 0.0,
+                                        "Pitch": 65.0,
                                         "Roll": 0.0,
                                         "Yaw": 0.0
                                     },
@@ -4119,16 +4119,16 @@
                                     }
                                 },
                                 "bAutoActivate": true,
-                                "bDoCollisionTest": true,
-                                "bDrawDebug": true,
+                                "bDoCollisionTest": false,
+                                "bDrawDebug": false,
                                 "bDrawOnlyIfSelected": false,
-                                "bEnableCameraLag": true,
+                                "bEnableCameraLag": false,
                                 "bEnableCameraRotationLag": false,
                                 "bHiddenInGame": false,
-                                "bInheritPitch": true,
-                                "bInheritRoll": true,
-                                "bInheritYaw": true,
-                                "bUsePawnControlRotation": true,
+                                "bInheritPitch": false,
+                                "bInheritRoll": false,
+                                "bInheritYaw": false,
+                                "bUsePawnControlRotation": false,
                                 "bVisible": true
                             }
                         },
@@ -4218,6 +4218,16 @@
                                 "bUseFocalLength": false,
                                 "bUsePawnControlRotation": false,
                                 "bVisible": true
+                            }
+                        },
+                        {
+                            "Class": "UScriptComponent",
+                            "DefaultSubobjectName": "",
+                            "Name": "ClickToMove",
+                            "Parent": "",
+                            "Properties": {
+                                "ScriptPath": "Content/Scripts/ClickToMove.lua",
+                                "bAutoActivate": true
                             }
                         }
                     ],

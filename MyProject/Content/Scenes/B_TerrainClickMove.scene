@@ -1384,7 +1384,7 @@
                             "Name": "LandscapeClick",
                             "Parent": "",
                             "Properties": {
-                                "ScriptPath": "C:/Users/JUNGLE/source/repos/GTL4WEEK14TEAM1/MyProject/Content/Scripts/LandscapeClick.lua",
+                                "ScriptPath": "Content/Scripts/LandscapeClick.lua",
                                 "bAutoActivate": true,
                                 "bHiddenInGame": false,
                                 "bVisible": true

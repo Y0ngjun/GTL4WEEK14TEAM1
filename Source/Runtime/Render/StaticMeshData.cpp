@@ -78,6 +78,12 @@ void FStaticMeshData::OptimizeTriangleOrderForVertexCache()
 {
 	constexpr uint32 CacheSize = 32;
 	const uint32 VertexCount = static_cast<uint32>(Vertices.Num());
+	// 정점 크기 배열은 한 번만 만들고 섹션마다 쓴 칸(Touched)만 되돌린다.
+	// 섹션마다 새로 만들면 섹션 수 x 정점 수만큼 할당이 생겨, 섹션이 수백 개인 큰 메시에서 로드가 수십 초 걸린다.
+	std::vector<std::vector<uint32>> Adjacent(VertexCount);
+	std::vector<uint32> Remaining(VertexCount, 0);
+	std::vector<int32> CachePosition(VertexCount, -1);
+	std::vector<uint32> Touched;
 	for (const FStaticMeshSection& Section : Sections)
 	{
 		if (Section.IndexCount < 6 || Section.StartIndex % 3 != 0 ||
@@ -86,10 +92,16 @@ void FStaticMeshData::OptimizeTriangleOrderForVertexCache()
 		    Section.IndexCount > static_cast<uint32>(Indices.Num()) - Section.StartIndex)
 			continue;
 
+		for (uint32 V : Touched)
+		{
+			Adjacent[V].clear();
+			Remaining[V] = 0;
+			CachePosition[V] = -1;
+		}
+		Touched.clear();
+
 		const uint32 TriangleCount = Section.IndexCount / 3;
 		const uint32* Source = Indices.GetData() + Section.StartIndex;
-		std::vector<std::vector<uint32>> Adjacent(VertexCount);
-		std::vector<uint32> Remaining(VertexCount, 0);
 		for (uint32 T = 0; T < TriangleCount; ++T)
 		{
 			for (uint32 Corner = 0; Corner < 3; ++Corner)
@@ -97,6 +109,8 @@ void FStaticMeshData::OptimizeTriangleOrderForVertexCache()
 				const uint32 V = Source[T * 3 + Corner];
 				if (V >= VertexCount)
 					return;
+				if (Remaining[V] == 0)
+					Touched.push_back(V);
 				Adjacent[V].push_back(T);
 				++Remaining[V];
 			}
@@ -104,7 +118,6 @@ void FStaticMeshData::OptimizeTriangleOrderForVertexCache()
 
 		std::vector<uint8> Emitted(TriangleCount, 0);
 		std::vector<uint32> Seen(TriangleCount, 0);
-		std::vector<int32> CachePosition(VertexCount, -1);
 		std::vector<uint32> Cache;
 		Cache.reserve(CacheSize);
 		std::vector<uint32> Reordered;

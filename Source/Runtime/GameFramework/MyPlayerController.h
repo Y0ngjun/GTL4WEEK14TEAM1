@@ -19,6 +19,7 @@ public:
 	void InputKey(int32 Key, bool bDown, const FVector2* ViewportPosition = nullptr) override;
 	void ResetFrameInput() override;
 	void SetWorldClickEnabled(bool bEnabled);
+	bool IsWorldClickEnabled() const { return bWorldClickEnabled; }
 	TOptional<FVector2> ConsumeCursorClick();
 
 private:
