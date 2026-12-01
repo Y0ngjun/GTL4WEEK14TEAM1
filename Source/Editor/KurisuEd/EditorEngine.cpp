@@ -398,8 +398,14 @@ void UEditorEngine::InitPanels()
 			    else UndoHistory.MarkDirty();
 		    }
 	    });
-	LevelEditorTab->GetToolbar()->SetLandscapeAction([this]() { LandscapePanel->Open(); });
-	LevelEditorTab->OnImportLandscape.Add([this]() { LandscapePanel->Open(true); });
+	LevelEditorTab->GetToolbar()->SetEditorModeBinding([this]() { return GetEditorMode(); },
+		[this](ELevelEditorMode Mode) { SetEditorMode(Mode); }, [this]() { return CanChangeEditorMode(); });
+	LevelEditorTab->OnImportLandscape.Add([this]()
+	{
+		if (!CanChangeEditorMode()) return;
+		SetEditorMode(ELevelEditorMode::Landscape);
+		LandscapePanel->OpenImport();
+	});
 	DetailsPanel = LevelEditorTab->AddPanel<FDetailsPanel>();
 	DetailsPanel->SetImGuiRenderer(ImGuiRenderer.get());
 	// 기본 글꼴(Details 패널)이 정해진 다음에 로그 글꼴을 더한다.
@@ -599,7 +605,7 @@ void UEditorEngine::InitPanels()
 	{
 		if (FLevelEditorViewportClient* Client = ViewportsPanel->GetViewportClient(i))
 		{
-			Client->DrawLandscapePreview = [this](UWorld* World) { if (LandscapePanel && World == GetEditorWorld()) LandscapePanel->DrawPreview(World); };
+			Client->DrawLandscapePreview = [this](UWorld* World) { if (EditorMode == ELevelEditorMode::Landscape && LandscapePanel && World == GetEditorWorld()) LandscapePanel->DrawPreview(World); };
 			Client->SetWorld(EditorWorld);
 			AllViewportClients.Add(Client);
 		}
@@ -956,7 +962,7 @@ void UEditorEngine::Tick(const float DeltaTime)
 		}
 		// 좌클릭은 바로 캡처하지 않는다. 클릭(선택)과 구분하려고 조금 끌었을 때만 카메라 조작으로 바꾼다.
 		// 기즈모 축 위에서 누른 경우는 기즈모 드래그이므로 제외한다.
-		if (bCanStartNav && bHasCursor && FInputSystem::IsMousePressed(EMouseButton::Left) &&
+		if (AllowsViewportSelection() && bCanStartNav && bHasCursor && FInputSystem::IsMousePressed(EMouseButton::Left) &&
 		    Gizmo && Gizmo->GetHoveredAxis() < 0 && !Gizmo->IsUsing() && !ImGui::GetIO().KeyAlt && !ImGui::GetIO().KeyCtrl)
 		{
 			LeftPressViewIndex = HoveredViewIndex;
@@ -1292,6 +1298,13 @@ void UEditorEngine::Tick(const float DeltaTime)
 		ImGuiRenderer->Begin();
 
 		EditorManager->DrawEditorUI();
+		// Window menu and the panel's close button must use the same mode transition.
+		if (LandscapePanel && LandscapePanel->IsOpen() != (EditorMode == ELevelEditorMode::Landscape))
+		{
+			const bool bOpen = LandscapePanel->IsOpen();
+			SetEditorMode(bOpen ? ELevelEditorMode::Landscape : ELevelEditorMode::Select);
+			LandscapePanel->SetOpen(EditorMode == ELevelEditorMode::Landscape);
+		}
 		DrawNavigationSettings();
 		DrawUnsavedScenePrompt();
 		// NewFrame과 패널 배치 이후의 입력/좌표를 사용해야 클릭과 기즈모 피킹이 일치한다.
@@ -1300,6 +1313,11 @@ void UEditorEngine::Tick(const float DeltaTime)
 		const ImGuiIO& IO = ImGui::GetIO();
 		if (!PlayWorld && EditorManager && EditorManager->GetFocusedTab() == LevelEditorTab && !IO.WantTextInput)
 		{
+			if (IO.KeyShift && !IO.KeyCtrl && !IO.KeyAlt && CanChangeEditorMode())
+			{
+				if (ImGui::IsKeyPressed(ImGuiKey_1, false)) SetEditorMode(ELevelEditorMode::Select);
+				if (ImGui::IsKeyPressed(ImGuiKey_2, false)) SetEditorMode(ELevelEditorMode::Landscape);
+			}
 			if (IO.KeyCtrl && !IO.KeyAlt)
 			{
 				if (ImGui::IsKeyPressed(ImGuiKey_Z, false))
@@ -1429,8 +1447,26 @@ FWorldContext* UEditorEngine::GetPIEWorldContext(int32 WorldPIEInstance)
 	return nullptr;
 }
 
+bool UEditorEngine::CanChangeEditorMode() const
+{
+	return LandscapePanel && !IsPlaying() && NavCaptureViewIndex == -1 &&
+		(!Gizmo || !Gizmo->IsUsing()) && !bTrackingGizmoDrag;
+}
+
+void UEditorEngine::SetEditorMode(ELevelEditorMode Mode)
+{
+	if (!CanChangeEditorMode()) return;
+	if (EditorMode == Mode) return;
+	LeftPressViewIndex = -1;
+	EditorMode = Mode;
+	if (Mode == ELevelEditorMode::Landscape) LandscapePanel->Open();
+	else LandscapePanel->SetOpen(false);
+}
+
 void UEditorEngine::UpdateGizmoAndPicking()
 {
+	// The current Landscape tools create/import terrain; they do not transform actors.
+	if (!AllowsViewportSelection()) return;
 	const int32 ViewIndex = ViewportsPanel ? ViewportsPanel->GetActiveViewIndex() : -1;
 	if (ViewIndex < 0 || ViewIndex >= 4 || !ViewportsPanel)
 	{

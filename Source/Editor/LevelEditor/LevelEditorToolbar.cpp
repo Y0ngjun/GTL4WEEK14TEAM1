@@ -45,7 +45,23 @@ namespace
 		ImDrawList* DL = ImGui::GetWindowDrawList();
 		const float CenterY = Pos.y + Height * 0.5f;
 		float X = Pos.x + Pad;
-		if (const ImTextureID Texture = ViewportToolbarWidgets::GetIcon(Icon); Texture != ImTextureID_Invalid)
+		// These two mode symbols are vector shapes, so they need no new texture assets.
+		if (Icon && std::string_view(Icon) == "Select")
+		{
+			DL->AddTriangleFilled({X + IconSide * 0.2f, CenterY - IconSide * 0.4f},
+				{X + IconSide * 0.2f, CenterY + IconSide * 0.4f},
+				{X + IconSide * 0.8f, CenterY + IconSide * 0.1f}, EditorColor::TextSecondary);
+		}
+		else if (Icon && std::string_view(Icon) == "Landscape")
+		{
+			DL->AddTriangleFilled({X, CenterY + IconSide * 0.4f},
+				{X + IconSide * 0.4f, CenterY - IconSide * 0.4f},
+				{X + IconSide * 0.8f, CenterY + IconSide * 0.4f}, EditorColor::TextSecondary);
+			DL->AddTriangleFilled({X + IconSide * 0.4f, CenterY + IconSide * 0.4f},
+				{X + IconSide * 0.7f, CenterY - IconSide * 0.15f},
+				{X + IconSide, CenterY + IconSide * 0.4f}, EditorColor::TextPrimary);
+		}
+		else if (const ImTextureID Texture = ViewportToolbarWidgets::GetIcon(Icon); Texture != ImTextureID_Invalid)
 			DL->AddImage(Texture, {X, CenterY - IconSide * 0.5f}, {X + IconSide, CenterY + IconSide * 0.5f},
 			             {0, 0}, {1, 1}, EditorColor::TextSecondary);
 		if (const ImTextureID BadgeTexture = ViewportToolbarWidgets::GetIcon(Badge); BadgeTexture != ImTextureID_Invalid)
@@ -76,14 +92,32 @@ void FLevelEditorToolbar::Draw()
 
 	if (bOpen)
 	{
+		DrawEditorModeMenu();
+		ImGui::SameLine(0.0f, EditorStyle::Scale(16.0f));
 		DrawPlacementGroup();
-		ImGui::SameLine();
-		if (ImGui::Button("Landscape", {0, EditorCommandUI::GetToolbarButtonSize().y}) && OpenLandscape) OpenLandscape();
 		ImGui::SameLine(0.0f, EditorStyle::Scale(16.0f));
 		DrawPlayGroup();
 	}
 	ImGui::EndChild(); // Begin 결과와 관계없이 항상 EndChild
 	ImGui::PopStyleVar(2);
+}
+
+void FLevelEditorToolbar::DrawEditorModeMenu()
+{
+	const ELevelEditorMode Mode = GetEditorMode ? GetEditorMode() : ELevelEditorMode::Select;
+	const bool bLandscape = Mode == ELevelEditorMode::Landscape;
+	ImGui::BeginDisabled(!CanChangeEditorMode || !CanChangeEditorMode());
+	if (DropdownButton("##EditorMode", bLandscape ? "Landscape" : "Select", bLandscape ? "Landscape Mode" : "Selection Mode"))
+		ImGui::OpenPopup("LevelEditorModePopup");
+	if (ImGui::BeginPopup("LevelEditorModePopup"))
+	{
+		if (ImGui::MenuItem("Selection", "Shift+1", !bLandscape) && SetEditorMode)
+			SetEditorMode(ELevelEditorMode::Select);
+		if (ImGui::MenuItem("Landscape", "Shift+2", bLandscape) && SetEditorMode)
+			SetEditorMode(ELevelEditorMode::Landscape);
+		ImGui::EndPopup();
+	}
+	ImGui::EndDisabled();
 }
 
 void FLevelEditorToolbar::DrawPlacementGroup()

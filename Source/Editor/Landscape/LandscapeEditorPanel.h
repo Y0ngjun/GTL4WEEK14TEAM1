@@ -15,7 +15,8 @@ public:
 	bool IsFocused() const override { return bFocused; }
 	void SetBindings(std::function<UWorld*()> InWorld, std::function<bool()> InCanEdit, std::function<void(AActor*)> InCreated)
 	{ GetWorld = std::move(InWorld); CanEdit = std::move(InCanEdit); OnCreated = std::move(InCreated); }
-	void Open(bool bImport = false) { bImportMode = bImport; SetOpen(true); bFocusRequested = true; }
+	void Open() { SetOpen(true); bFocusRequested = true; }
+	void OpenImport() { bImportMode = true; Status.clear(); Open(); }
 	void DrawPreview(UWorld* World) const;
 private:
 	void PickHeightmap();
