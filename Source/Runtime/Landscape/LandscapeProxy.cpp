@@ -40,7 +40,7 @@ bool ALandscapeProxy::Initialize(const FLandscapeHeightfieldData& InHeightfield,
 	if (FRenderDevice* Device = FRenderDevice::Get())
 	{
 		Grid = Device->GetLandscapeSharedBufferCache().GetOrCreate(Config);
-		Heightmap = FLandscapeHeightmapResource::Create(Device->GetDevice(), InHeightfield);
+		Heightmap = FLandscapeHeightmapResource::Create(Device->GetDevice(), InHeightfield, Config);
 		if (!Grid || !Heightmap)
 			return false;
 	}
@@ -194,7 +194,7 @@ bool ALandscapeProxy::RestoreComponents()
 	if (auto* Device = FRenderDevice::Get())
 	{
 		Grid = Device->GetLandscapeSharedBufferCache().GetOrCreate(GridConfig);
-		Heightmap = FLandscapeHeightmapResource::Create(Device->GetDevice(), Heightfield);
+		Heightmap = FLandscapeHeightmapResource::Create(Device->GetDevice(), Heightfield, GridConfig);
 		if (!Grid || !Heightmap) return false;
 	}
 	for (auto* Component : LandscapeComponents)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LandscapeDataAccess.h"
+#include "LandscapeRender.h"
 #include <d3d11.h>
 #include <wrl/client.h>
 
@@ -14,20 +15,35 @@ static_assert(sizeof(FLandscapeHeightmapTexel) == 4);
 namespace LandscapeRender
 {
 	bool PackHeightmap(const FLandscapeHeightfieldData& Source, TArray<FLandscapeHeightmapTexel>& OutTexels);
+	struct FHeightmapMip
+	{
+		uint32 Size = 0; // Square component slice, containing 1x1 or 2x2 subsection tiles.
+		TArray<FLandscapeHeightmapTexel> Texels; // All component slices, row-major.
+	};
+	bool BuildHeightmapMips(const FLandscapeHeightfieldData& Source, const FLandscapeGridConfig& Config,
+	                       TArray<FHeightmapMip>& OutMips);
 }
 
-// LOD 0 전체 원본 텍스처. 청크들은 같은 리소스를 공유하며 원본 좌표로 조회한다.
+// One array slice per component. Subsection boundaries are duplicated at every mip.
 class FLandscapeHeightmapResource
 {
 public:
-	static TSharedPtr<const FLandscapeHeightmapResource> Create(ID3D11Device* Device, const FLandscapeHeightfieldData& Source);
+	static TSharedPtr<const FLandscapeHeightmapResource> Create(ID3D11Device* Device, const FLandscapeHeightfieldData& Source,
+	                                                         const FLandscapeGridConfig& Config);
 	ID3D11ShaderResourceView* GetSRV() const { return SRV.Get(); }
 	ID3D11Texture2D* GetTexture() const { return Texture.Get(); }
 	uint32 GetSizeX() const { return SizeX; }
 	uint32 GetSizeY() const { return SizeY; }
+	uint32 GetComponentsX() const { return ComponentsX; }
+	uint32 GetComponentsY() const { return ComponentsY; }
+	uint32 GetLayer(uint32 BaseX, uint32 BaseY) const
+	{
+		return (BaseY / ComponentSizeQuads) * ComponentsX + BaseX / ComponentSizeQuads;
+	}
 
 private:
 	uint32 SizeX = 0, SizeY = 0;
+	uint32 ComponentsX = 0, ComponentsY = 0, ComponentSizeQuads = 0;
 	Microsoft::WRL::ComPtr<ID3D11Texture2D> Texture;
 	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> SRV;
 };

@@ -15,7 +15,9 @@ bool FLandscapeVertexFactory::Init(TSharedPtr<const FLandscapeSharedBuffers> InG
 	auto Constants = RenderCommand::CreateConstantBuffer(sizeof(FLandscapeVertexParameters));
 	if (!Constants || !Constants->GetBuffer())
 		return false;
-	FLandscapeVertexParameters Data{uint32(BaseX), uint32(BaseY), InHeightmap->GetSizeX(), InHeightmap->GetSizeY(), uint32(InGrid->GetConfig().SubsectionSizeQuads)};
+	FLandscapeVertexParameters Data{uint32(BaseX), uint32(BaseY), InHeightmap->GetSizeX(), InHeightmap->GetSizeY(),
+	    uint32(InGrid->GetConfig().SubsectionSizeQuads), uint32(InGrid->GetConfig().NumSubsections),
+	    InHeightmap->GetLayer(BaseX, BaseY), uint32(InGrid->GetNumLODs())};
 	RenderCommand::UpdateBufferData(Constants.get(), &Data, sizeof(Data));
 	Grid = std::move(InGrid);
 	Heightmap = std::move(InHeightmap);

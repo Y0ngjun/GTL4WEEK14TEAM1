@@ -13,6 +13,8 @@ public:
 	void UpdateRenderState() override;
 	bool HasDynamicMeshElements() const override { return true; }
 	void GetDynamicMeshElements(FRenderQueue& Queue, const FViewContext& View) override;
+	// Includes culled neighbors; compute once before gathering this camera's packets.
+	static TSharedPtr<const FLandscapeViewLODData> BuildViewLODs(const FScene& Scene, const FViewContext& View);
 
 private:
 	TArray<TUniquePtr<FLandscapeVertexFactory>> VertexFactories;

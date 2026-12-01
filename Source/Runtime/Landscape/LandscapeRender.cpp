@@ -2,6 +2,7 @@
 #include "LandscapeRender.h"
 
 #include "Render/Buffer.h"
+#include <cmath>
 
 int32 FLandscapeGridConfig::GetNumLODs() const
 {
@@ -13,20 +14,16 @@ int32 FLandscapeGridConfig::GetNumLODs() const
 	return Count;
 }
 
-int32 LandscapeRender::SelectLOD(float Distance, float ComponentRadius, int32 NumLODs, int32 ForcedLOD)
+float LandscapeRender::SelectLOD(float ScreenSize, int32 NumLODs, int32 ForcedLOD,
+                                float LOD0ScreenSize, float LODDistribution)
 {
 	if (NumLODs <= 1)
 		return 0;
 	if (ForcedLOD >= 0)
 		return std::min(ForcedLOD, NumLODs - 1);
-	float Threshold = std::max(ComponentRadius, 1.0f) * 4.0f;
-	int32 LOD = 0;
-	while (LOD + 1 < NumLODs && Distance > Threshold)
-	{
-		++LOD;
-		Threshold *= 2.0f;
-	}
-	return LOD;
+	const float Ratio = std::max(LOD0ScreenSize, 0.001f) / std::max(ScreenSize, 0.000001f);
+	return std::clamp(std::log2(Ratio) / std::log2(std::max(LODDistribution, 1.01f)),
+	                  0.0f, float(NumLODs - 1));
 }
 
 bool LandscapeRender::BuildLODIndices(const FLandscapeGridConfig& Config, int32 LOD, TArray<uint32>& OutIndices)
@@ -36,15 +33,15 @@ bool LandscapeRender::BuildLODIndices(const FLandscapeGridConfig& Config, int32 
 		return false;
 	const int32 Q = Config.SubsectionSizeQuads, V = Q + 1;
 	const int32 CoarseQuads = (V >> LOD) - 1;
-	// Every subsection boundary retains LOD 0 samples. Adjacent components can
-	// choose any LOD independently without cracks, including curved heightfields.
+	// Logical LOD coordinates are stored at multiples of 2^LOD in the shared VB.
+	// The shader maps [0, CoarseQuads] back to the full physical subsection.
 	for (int32 SY = 0; SY < Config.NumSubsections; ++SY)
 		for (int32 SX = 0; SX < Config.NumSubsections; ++SX)
 		{
 			const uint32 Base = (SY * Config.NumSubsections + SX) * V * V;
 			auto Index = [&](int32 X, int32 Y)
 			{
-				return Base + uint32(Y * V + X);
+				return Base + uint32((Y << LOD) * V + (X << LOD));
 			};
 			auto Triangle = [&](uint32 A, uint32 B, uint32 C)
 			{
@@ -55,35 +52,8 @@ bool LandscapeRender::BuildLODIndices(const FLandscapeGridConfig& Config, int32 
 			for (int32 Y = 0; Y < CoarseQuads; ++Y)
 				for (int32 X = 0; X < CoarseQuads; ++X)
 				{
-					const int32 X0 = X * Q / CoarseQuads, X1 = (X + 1) * Q / CoarseQuads;
-					const int32 Y0 = Y * Q / CoarseQuads, Y1 = (Y + 1) * Q / CoarseQuads;
-					if (LOD == 0 || (X0 > 0 && Y0 > 0 && X1 < Q && Y1 < Q))
-					{
-						Triangle(Index(X0, Y0), Index(X1, Y0), Index(X1, Y1));
-						Triangle(Index(X0, Y0), Index(X1, Y1), Index(X0, Y1));
-						continue;
-					}
-					// A fan subdivides only exterior edges; interior edges remain coarse.
-					const uint32 Center = Index((X0 + X1) / 2, (Y0 + Y1) / 2);
-					TArray<uint32> Ring;
-					Ring.Add(Index(X0, Y0));
-					if (Y0 == 0)
-						for (int32 I = X0 + 1; I < X1; ++I)
-							Ring.Add(Index(I, Y0));
-					Ring.Add(Index(X1, Y0));
-					if (X1 == Q)
-						for (int32 I = Y0 + 1; I < Y1; ++I)
-							Ring.Add(Index(X1, I));
-					Ring.Add(Index(X1, Y1));
-					if (Y1 == Q)
-						for (int32 I = X1 - 1; I > X0; --I)
-							Ring.Add(Index(I, Y1));
-					Ring.Add(Index(X0, Y1));
-					if (X0 == 0)
-						for (int32 I = Y1 - 1; I > Y0; --I)
-							Ring.Add(Index(X0, I));
-					for (int32 I = 0; I < Ring.Num(); ++I)
-						Triangle(Center, Ring[I], Ring[(I + 1) % Ring.Num()]);
+					Triangle(Index(X, Y), Index(X + 1, Y), Index(X + 1, Y + 1));
+					Triangle(Index(X, Y), Index(X + 1, Y + 1), Index(X, Y + 1));
 				}
 		}
 	return true;

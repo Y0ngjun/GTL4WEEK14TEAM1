@@ -3,12 +3,17 @@
 #include "Mesh.h"
 #include "Shader.h"
 #include "Material.h"
+#include "Landscape/LandscapeRender.h"
 #include <array>
 #include <utility>
 #include <algorithm>
 #include <bit>
 
 class FPrimitiveSceneProxy;
+struct FLandscapeViewLODData
+{
+	std::unordered_map<const FPrimitiveSceneProxy*, FLandscapeLODParameters> Components;
+};
 class FLandscapeSplatResources;
 inline constexpr uint32 InvalidObjectSlot = ~0u;
 
@@ -31,6 +36,7 @@ struct FRenderPacket
 	uint32 Slot = InvalidObjectSlot;
 	int32 DebugWeightBone = -1; // 웨이트 히트맵 본 번호. -1이면 끔
 	int32 LandscapeLOD = -1; // 이 뷰에서 실제 선택된 지형 LOD. 일반 패킷은 -1.
+	FLandscapeLODParameters LandscapeLODParams;
 };
 
 inline const FVertexFactory* GetPacketVertexFactory(const FRenderPacket& Packet)
@@ -46,6 +52,7 @@ inline const FVertexFactory* GetPacketVertexFactory(const FRenderPacket& Packet)
 
 struct FViewContext
 {
+	TSharedPtr<const FLandscapeViewLODData> LandscapeLODs;
 	int32 ViewIndex = 0;
 	uint32 Width = 0;
 	uint32 Height = 0;

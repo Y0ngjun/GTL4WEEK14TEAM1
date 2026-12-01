@@ -4,6 +4,15 @@
 #include "Containers/Array.h"
 #include <unordered_map>
 
+// Per-view values; never mutate a shared vertex factory while gathering views.
+struct alignas(16) FLandscapeLODParameters
+{
+	float LOD = 0.0f;
+	float Padding[3]{};
+	float NeighborLODs[4]{}; // -X, +X, -Y, +Y
+};
+static_assert(sizeof(FLandscapeLODParameters) == 32);
+
 struct ID3D11Device;
 class FVertexBuffer;
 class FIndexBuffer;
@@ -36,10 +45,11 @@ namespace LandscapeRender
 	// GPU 업로드 전의 임시 데이터. 실패하면 두 배열 모두 비운다.
 	bool BuildGrid(const FLandscapeGridConfig& Config, TArray<FLandscapeVertex>& OutVertices, TArray<uint32>& OutIndices);
 	bool BuildLODIndices(const FLandscapeGridConfig& Config, int32 LOD, TArray<uint32>& OutIndices);
-	int32 SelectLOD(float Distance, float ComponentRadius, int32 NumLODs, int32 ForcedLOD = -1);
+	float SelectLOD(float ScreenSize, int32 NumLODs, int32 ForcedLOD = -1,
+	                float LOD0ScreenSize = 0.5f, float LODDistribution = 2.0f);
 }
 
-// 높이와 무관한 공유 정점 버퍼 및 LOD별 인덱스 버퍼. 경계는 모든 LOD에서 원본 해상도를 유지한다.
+// Shared logical grid. The vertex shader expands each LOD over the full subsection.
 class FLandscapeSharedBuffers
 {
 public:

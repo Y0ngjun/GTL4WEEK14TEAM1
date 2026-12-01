@@ -370,7 +370,7 @@ void FSceneRenderer::RenderShadowDepthMaps(FRenderer* Renderer, FTexture2DArray*
 		TArray<FMeshDrawBatch> Batches;
 		FMeshPassProcessor Processor;
 		// World 이동에 PreShadowTranslation을 미리 더해 그림자 원점 기준 좌표로 그린다 (원점에서 먼 곳의 float 정밀도).
-		if (!Processor.Build(Shadow.DynamicSubjectPrimitives, EPSOType::ShadowDepth, Batches, Shadow.PreShadowTranslation))
+		if (!Processor.Build(Shadow.DynamicSubjectPrimitives, EPSOType::ShadowDepth, Batches, Shadow.PreShadowTranslation, &CachedViewContext))
 			continue;
 
 		// 테두리(BorderSize)는 Clear 값 1을 유지하도록 그리는 영역만 뷰포트로 잡는다.
