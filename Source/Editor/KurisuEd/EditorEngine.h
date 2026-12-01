@@ -323,7 +323,7 @@ private:
 	void ProcessNavMeshShortcut();
 	void OpenNavigationSettings();
 	void DrawNavigationSettings();
-	FNavAgentProperties NavigationAgentDraft;
+	TArray<FNavAgentProperties> NavigationAgentsDraft;
 	bool bNavigationSettingsRequested = false;
 	bool bNavigationSettingsSaveFailed = false;
 	void QueueProjectThumbnail(bool bOnlyIfMissing = false);
