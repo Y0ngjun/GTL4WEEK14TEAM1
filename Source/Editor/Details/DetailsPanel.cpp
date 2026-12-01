@@ -4350,7 +4350,8 @@ void FDetailsPanel::OnRender()
 					MinMaterialSlots = (std::min)(MinMaterialSlots, MC->GetNumMaterials());
 				}
 			}
-			if (SkinnedComps.Num() == RootCompObjs.Num() && BeginPropertyGridTable("MultiMeshProperties"))
+			if (SkinnedComps.Num() == RootCompObjs.Num() && ImGui::CollapsingHeader("Skinned Mesh Component", ImGuiTreeNodeFlags_DefaultOpen) &&
+			    BeginPropertyGridTable("MultiMeshProperties"))
 			{
 				ImGui::TableNextRow();
 				ImGui::TableSetColumnIndex(0);
@@ -4454,7 +4455,8 @@ void FDetailsPanel::OnRender()
 			}
 			if (auto* Component = Cast<USkinnedMeshComponent>(TargetComponent))
 			{
-				if (BeginPropertyGridTable("SkinnedMeshProperties"))
+				const char* SkinnedHeader = Cast<USkeletalMeshComponent>(TargetComponent) ? "Skeletal Mesh Component" : "Skinned Mesh Component";
+				if (ImGui::CollapsingHeader(SkinnedHeader, ImGuiTreeNodeFlags_DefaultOpen) && BeginPropertyGridTable("SkinnedMeshProperties"))
 				{
 					ImGui::TableNextRow();
 					ImGui::TableSetColumnIndex(0);

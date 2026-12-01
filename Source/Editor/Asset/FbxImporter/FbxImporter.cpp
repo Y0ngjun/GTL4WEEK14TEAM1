@@ -645,11 +645,33 @@ namespace
 				for (int Row = 0; Row < 3; ++Row)
 					for (int Column = 0; Column < 3; ++Column)
 						TransformedNormal[Row] += NormalMatrix.Get(Column, Row) * Normal[Column];
-				const double Length = std::sqrt(TransformedNormal[0] * TransformedNormal[0] + TransformedNormal[1] * TransformedNormal[1] + TransformedNormal[2] * TransformedNormal[2]);
+				double Length = std::sqrt(TransformedNormal[0] * TransformedNormal[0] + TransformedNormal[1] * TransformedNormal[1] + TransformedNormal[2] * TransformedNormal[2]);
 				if (!std::isfinite(Length) || Length == 0)
 				{
-					Error = "zero/non-finite normal";
-					return false;
+					// 일부 DCC는 퇴화/분리된 정점에 0 Normal을 저장한다. 임포트를 중단하지 않고 엔진 공간 면 법선으로 대체한다.
+					// 변환된 위치와 변환된 Polygon 순서로 외적하면 파일 Normal과 같은 방향이 되며, 음수 Scale은 행렬식 부호로 보정한다.
+					FbxVector4 Face[3];
+					for (int FaceCorner = 0; FaceCorner < 3; ++FaceCorner)
+					{
+						const int FaceCP = Mesh->GetPolygonVertex(Polygon, FaceCorner);
+						if (FaceCP < 0 || FaceCP >= Mesh->GetControlPointsCount())
+						{
+							Error = "control point index out of range";
+							return false;
+						}
+						Face[FaceCorner] = Total.MultT(Mesh->GetControlPointAt(FaceCP));
+					}
+					TransformedNormal = (Face[1] - Face[0]).CrossProduct(Face[2] - Face[0]);
+					if (FinalDeterminant < 0)
+						TransformedNormal = -TransformedNormal;
+					Length = std::sqrt(TransformedNormal[0] * TransformedNormal[0] + TransformedNormal[1] * TransformedNormal[1] + TransformedNormal[2] * TransformedNormal[2]);
+					if (!std::isfinite(Length) || Length == 0)
+					{
+						// 면적이 0인 삼각형은 화면에 그려지지 않으므로 임의의 위쪽 방향을 쓴다.
+						TransformedNormal = FbxVector4(0, 0, 1, 0);
+						Length = 1;
+					}
+					Warn(Warnings, "Zero/non-finite normals replaced with face normals: " + FString(Node->GetName()));
 				}
 				FVertex Vertex;
 				Vertex.Position = ToVector(Total.MultT(Mesh->GetControlPointAt(CP)));

@@ -162,6 +162,12 @@ void ULandscapeComponent::SetRenderResources(TSharedPtr<const FLandscapeSharedBu
 	MarkRenderStateDirty();
 }
 
+void ULandscapeComponent::SetSplatResources(TSharedPtr<const FLandscapeSplatResources> InSplat)
+{
+	SplatResources = std::move(InSplat);
+	MarkRenderStateDirty();
+}
+
 FPrimitiveSceneProxy* ULandscapeComponent::CreateSceneProxy()
 {
 	return SharedBuffers && HeightmapResource ? new FLandscapeComponentSceneProxy(this) : nullptr;

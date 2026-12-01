@@ -1,5 +1,6 @@
 #include "EnginePCH.h"
 #include "LandscapeProxy.h"
+#include "LandscapeSplat.h"
 
 #include "LandscapeComponent.h"
 #include "Components/SceneComponent.h"
@@ -114,6 +115,8 @@ bool ALandscapeProxy::Initialize(const FLandscapeHeightfieldData& InHeightfield,
 	Heightfield = InHeightfield;
 	ComponentSizeQuads = InComponentSizeQuads;
 	GridConfig = Config;
+	
+	UpdateSplatResources();
 
 	// 완성된 청크들을 월드에 등록
 	RegisterAllComponents();
@@ -196,7 +199,46 @@ bool ALandscapeProxy::RestoreComponents()
 	}
 	for (auto* Component : LandscapeComponents)
 		Component->SetRenderResources(Grid, Heightmap);
+	
+	UpdateSplatResources();
+	
 	return true;
+}
+
+void ALandscapeProxy::UpdateSplatResources()
+{
+	if (LandscapeComponents.IsEmpty() || !FRenderDevice::Get())
+		return;
+
+	const FLandscapeLayerTextures* Layers[LandscapeLayerCount] = {&Layer0, &Layer1, &Layer2, &Layer3};
+
+	FLandscapeSplatDesc Desc;
+	Desc.SplatMap = SplatMap;
+	for (uint32 Index = 0; Index < LandscapeLayerCount; ++Index)
+	{
+		Desc.Diffuse[Index] = Layers[Index]->Diffuse;
+		Desc.Normal[Index] = Layers[Index]->Normal;
+	}
+	Desc.TileSize = TileSize;
+	Desc.bFlipSplatV = bFlipSplatV;
+	Desc.bFlipNormalY = bFlipNormalY;
+
+	const TSharedPtr<const FLandscapeSplatResources> Resources = FLandscapeSplatResources::Create(Desc);
+	if (!Resources)
+	{
+		KRS_LOG(Error, "Landscape: failed to create splat resources for {}", GetName());
+		return;
+	}
+
+	// 새로 만든 리소스를 하위 컴포넌트에 적용
+	for (ULandscapeComponent* Component : LandscapeComponents)
+		Component->SetSplatResources(Resources);
+}
+
+void ALandscapeProxy::PostEditChangeProperty(const FProperty& Property)
+{
+	Super::PostEditChangeProperty(Property);
+	UpdateSplatResources();
 }
 
 void ALandscapeProxy::Serialize(FStructuredArchive::FRecord Record)

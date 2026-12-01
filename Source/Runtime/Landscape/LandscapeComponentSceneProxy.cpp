@@ -18,6 +18,7 @@ void FLandscapeComponentSceneProxy::UpdateRenderState()
 	UMaterial* Material = Component->GetMaterial(0);
 	VertexFactories.Reset();
 	ForcedLOD = Component->GetForcedLOD();
+	SplatResources = Component->GetSplatResources();
 	if (!Material || !Component->GetSharedBuffers())
 		return;
 	for (int32 LOD = 0; LOD < Component->GetSharedBuffers()->GetNumLODs(); ++LOD)
@@ -47,6 +48,7 @@ void FLandscapeComponentSceneProxy::GetDynamicMeshElements(FRenderQueue& Queue, 
 	Packet.VertexFactory = VertexFactories[LOD].get();
 	Packet.LandscapeLOD = LOD;
 	Packet.Material = GetSection(0).Material;
+	Packet.LandscapeSplat = SplatResources.get();
 	Packet.IndexCount = Packet.VertexFactory->GetIndexBuffer()->GetIndexCount();
 	Packet.CameraToParticleDistance = Delta.Dot(Delta);
 }

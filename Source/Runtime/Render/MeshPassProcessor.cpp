@@ -398,6 +398,8 @@ bool FMeshPassProcessor::Build(const FSceneView& View, const FRenderQueue& Queue
 			const FVector4& Color = Colors[std::min(Packet.LandscapeLOD, 7)];
 			std::memcpy(Batch.MaterialData.data() + offsetof(FForwardMaterialConstants, Emissive), &Color, sizeof(Color));
 		}
+		if (Pass == EMeshPassType::Forward || Pass == EMeshPassType::WorldNormal)
+			Batch.LandscapeSplat = Packet.LandscapeSplat;
 
 		const uint32 IndexCount = Packet.IndexCount ? Packet.IndexCount : Batch.VertexFactory->GetIndexBuffer()->GetIndexCount();
 		const void* ObjectKey = Packet.Proxy ? static_cast<const void*>(Packet.Proxy) : static_cast<const void*>(&Packet);

@@ -59,6 +59,10 @@ Texture2D NormalTexture : register(t1);
 
 SamplerState ColorSampler : register(s0);
 
+#if VF_LANDSCAPE
+    #include "LandscapeSplat.hlsli"
+#endif
+
 struct VS_OUT
 {
     float4 Position : SV_POSITION;
@@ -70,9 +74,11 @@ struct VS_OUT
     float3 VertexDiffuse : TEXCOORD1;
     float3 VertexSpecular : TEXCOORD2;
     float3 WorldPosition : TEXCOORD3;
-#elif !VIEW_MODE_WORLD_NORMAL
+#else
     float3 WorldPosition : TEXCOORD1;
-    float ViewDepth : TEXCOORD2;
+    #if !VIEW_MODE_WORLD_NORMAL
+        float ViewDepth : TEXCOORD2;
+    #endif
 #endif
     float BoneWeight : TEXCOORD6;
 };
@@ -111,16 +117,36 @@ float3 GetShadingNormal(VS_OUT Input)
     float3 N = LengthSquared > 1.0e-8f
         ? Input.WorldNormal * rsqrt(LengthSquared)
         : float3(0.0f, 0.0f, 1.0f);
-    if (SurfaceParams.w > 0.5f)
+    bool bHasMapNormal = SurfaceParams.w > 0.5f;
+    float3 MapNormal = float3(0.0f, 0.0f, 1.0f);
+    float4 Tangent = Input.WorldTangent;
+#if VF_LANDSCAPE
+    if (bLandscapeSplatEnabled)
     {
-        float3 MapNormal = DecodeMapNormal(NormalTexture.Sample(ColorSampler, Input.UV).xyz, SurfaceParams.w);
-        if (SurfaceParams.x > 0.5f) MapNormal.y = -MapNormal.y;
-        float3 T = Input.WorldTangent.xyz - N * dot(N, Input.WorldTangent.xyz);
+        bHasMapNormal = true;
+        MapNormal = BlendLandscapeNormal(Input.UV, Input.WorldPosition);
+    
+        // 타일링 UV가 월드 XY이므로(U=+X, V=+Y) 탄젠트도 월드 축에서 구한다.
+        const float Side = N.z < 0.0f ? -1.0f : 1.0f;
+        Tangent = float4(Side * float3(N.z, 0.0f, -N.x), Side);
+    }
+    else
+#endif
+    if (bHasMapNormal)
+    {
+        MapNormal = DecodeMapNormal(NormalTexture.Sample(ColorSampler, Input.UV).xyz, SurfaceParams.w);
+        if (SurfaceParams.x > 0.5f)
+            MapNormal.y = -MapNormal.y;
+    }
+    
+    if (bHasMapNormal)
+    {
+        float3 T = Tangent.xyz - N * dot(N, Tangent.xyz);
         float TangentLengthSquared = dot(T, T);
         if (TangentLengthSquared > 1.0e-8f)
         {
             T *= rsqrt(TangentLengthSquared);
-            float3 B = cross(N, T) * Input.WorldTangent.w;
+            float3 B = cross(N, T) * Tangent.w;
             float3 MappedNormal = T * MapNormal.x + B * MapNormal.y + N * MapNormal.z;
             float MappedLengthSquared = dot(MappedNormal, MappedNormal);
             if (MappedLengthSquared > 1.0e-8f)
@@ -371,7 +397,12 @@ VS_OUT Uber_VS(FVertexFactoryInput Input)
         Output.BoneWeight = VF.Color.r;
 #endif
     }
+
+#if VF_LANDSCAPE
+    Output.UV = VF.UV; // 지형 전체 0~1 Splat UV
+#else
     Output.UV = VF.UV * UVTransform.zw + UVTransform.xy;
+#endif
 
     float3 N = VF.WorldNormal;
     Output.WorldNormal = N;
@@ -386,9 +417,11 @@ VS_OUT Uber_VS(FVertexFactoryInput Input)
         Output.VertexSpecular = Lit.Specular;
     }
     Output.WorldPosition = WorldPosition.xyz;
-#elif !VIEW_MODE_WORLD_NORMAL
+#else
     Output.WorldPosition = WorldPosition.xyz;
-    Output.ViewDepth = ViewPosition.x;
+    #if !VIEW_MODE_WORLD_NORMAL
+        Output.ViewDepth = ViewPosition.x;
+    #endif
 #endif
     return Output;
 }
@@ -440,6 +473,13 @@ FUberOutput Uber_PS(VS_OUT Input, bool bIsFrontFace : SV_IsFrontFace)
         return Output;
     }
     float4 SurfaceColor;
+#if VF_LANDSCAPE
+    if (bLandscapeSplatEnabled)
+    {
+        SurfaceColor = float4(BlendLandscapeDiffuse(Input.UV, Input.WorldPosition), 1.0f);
+    }
+    else
+#endif
     if (SurfaceParams.z > 0.5f)
     {
         float4 TextureColor = ColorTexture.Sample(ColorSampler, Input.UV);

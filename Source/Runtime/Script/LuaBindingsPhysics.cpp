@@ -14,6 +14,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Components/CharacterMovementComponent.h"
+#include "Render/Texture2D.h"
 #include "Components/PhysicsConstraintComponent.h"
 #include "Physics/PhysicalMaterial.h"
 #include "Animation/AnimSequence.h"
@@ -272,13 +274,17 @@ namespace LuaBindingsDetail
 
 		// ---------------- 쿼리 · 월드 ----------------
 		// 채널에 Block인 가장 가까운 바디. 맞으면 {Actor, ImpactPoint, ImpactNormal, Distance, BoneName, Component}, 아니면 nil
+		// IgnoreActor를 주면 그 액터는 맞지 않는다 (예: 자기 자신의 캡슐)
 		Lua.set_function("LineTrace", [](sol::this_environment Env, sol::this_state State,
 										 const FVector& Start, const FVector& End,
-		                                 sol::optional<std::string> Channel) -> sol::object
+		                                 sol::optional<std::string> Channel, sol::optional<FLuaActorRef> IgnoreActor) -> sol::object
 		                 {
 			UWorld* World = WorldFromEnv(Env, "LineTrace");
+			FCollisionQueryParams Params;
+			if (AActor* Actor = IgnoreActor ? IgnoreActor->Get() : nullptr)
+				Params.AddIgnoredActor(Actor);
 			FHitResult Hit;
-			if (!World->LineTraceSingleByChannel(Hit, Start, End, ToChannel(Channel.value_or("Visibility"))))
+			if (!World->LineTraceSingleByChannel(Hit, Start, End, ToChannel(Channel.value_or("Visibility")), Params))
 				return sol::lua_nil;
 			sol::state_view Lua(State);
 			sol::table Result = Lua.create_table();
@@ -404,6 +410,69 @@ namespace LuaBindingsDetail
 			Material->BaseColor = FVector4(R, G, B, A.value_or(1.0f));
 			Primitive(Ref).SetMaterial(0, Material);
 		};
+
+		// 이펙트용 머티리얼: 빛을 받지 않고(Unlit) 양면으로 그리며 그림자를 만들지 않는다.
+		// Blend는 "Additive"(기본, 빛 더하기) / "Translucent"(알파 블렌드). Texture는 BaseColor 텍스처 경로(선택).
+		// 충돌도 끈다 (이펙트가 클릭이나 이동을 막지 않도록).
+		ActorType["SetEffectMaterial"] = [](const FLuaActorRef& Ref, float R, float G, float B, float A,
+		                                    sol::optional<std::string> TexturePath, sol::optional<std::string> Blend)
+		{
+			UMaterial* Base = UAssetManager::GetAssetByPath<UMaterial>("DefaultMaterial");
+			UMaterial* Material = Base ? UMaterial::CreateInstance(Base) : nullptr;
+			if (!Material)
+				return;
+			Material->ShadingModel = EMaterialShadingModel::Unlit;
+			Material->BlendMode = Blend && *Blend == "Translucent" ? EMaterialBlendMode::Translucent : EMaterialBlendMode::Additive;
+			Material->bTwoSided = true;
+			Material->BaseColor = FVector4(R, G, B, A);
+			Material->SpecularColor = FVector(0.0f, 0.0f, 0.0f);
+			if (TexturePath && !TexturePath->empty())
+			{
+				UTexture2D* Texture = UAssetManager::GetAssetByPath<UTexture2D>(*TexturePath);
+				if (!Texture)
+					throw sol::error("SetEffectMaterial: unknown texture " + *TexturePath);
+				Material->SetBaseColorTexture(Texture);
+			}
+			Material->SyncLegacyStates();
+			UPrimitiveComponent& Component = Primitive(Ref);
+			Component.SetMaterial(0, Material);
+			Component.SetCastShadow(false);
+			Component.SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		};
+		// SetEffectMaterial로 만든 인스턴스의 색/알파만 바꾼다 (페이드 등). 공유 에셋 머티리얼은 건드리지 않는다.
+		ActorType["SetEffectColor"] = [](const FLuaActorRef& Ref, float R, float G, float B, float A)
+		{
+			UMaterial* Material = Primitive(Ref).GetMaterial(0);
+			if (Material && Material->bIsInstance)
+				Material->BaseColor = FVector4(R, G, B, A);
+		};
+		// 루트 컴포넌트의 상대 크기
+		ActorType["Scale"] = sol::property(
+		    [](const FLuaActorRef& Ref)
+		    {
+			    USceneComponent* Root = Deref(Ref).GetRootComponent();
+			    return Root ? Root->GetRelativeScale3D() : FVector(1.0f, 1.0f, 1.0f);
+		    },
+		    [](const FLuaActorRef& Ref, const FVector& Scale)
+		    {
+			    if (USceneComponent* Root = Deref(Ref).GetRootComponent())
+				    Root->SetRelativeScale3D(Scale);
+		    });
+		// 캐릭터 이동 최고 속도(cm/s). CharacterMovementComponent가 없으면 0을 읽고 쓰기는 무시한다.
+		ActorType["MaxWalkSpeed"] = sol::property(
+		    [](const FLuaActorRef& Ref)
+		    {
+			    for (UActorComponent* Component : Deref(Ref).GetComponents())
+				    if (auto* Movement = Cast<UCharacterMovementComponent>(Component))
+					    return Movement->MaxWalkSpeed;
+			    return 0.0f;
+		    },
+		    [](const FLuaActorRef& Ref, float Speed)
+		    {
+			    for (UActorComponent* Component : Deref(Ref).GetComponents())
+				    if (auto* Movement = Cast<UCharacterMovementComponent>(Component))
+					    Movement->MaxWalkSpeed = std::max(0.0f, Speed);
+		    });
 
 		// 글자
 		ActorType["SetText"] = [](const FLuaActorRef& Ref, const std::string& Text)

@@ -28,7 +28,9 @@ namespace
 {
 	// 씬 파일 형식 버전. 버전 5의 길이와 위치는 cm 단위다.
 	constexpr int32 SceneVersion = 5;
-	constexpr int32 NavigationDataVersion = 1;
+	// 1: 단일 타일. 2: 에이전트별 타일 배열.
+	constexpr int32 LegacyNavigationDataVersion = 1;
+	constexpr int32 NavigationDataVersion = 2;
 
 	FString EncodeNavigationTile(const TArray<uint8>& Data)
 	{
@@ -93,8 +95,22 @@ bool FJsonArchive::SaveWorldToBytes(UWorld* World, TArray<uint8>& OutBytes)
 		{
 			auto Entry = Root.EnterRecord("NavigationData");
 			int32 DataVersion = NavigationDataVersion;
-			FString Tile = EncodeNavigationTile(Navigation->GetBuiltTileData());
-			Entry << SA_VALUE("Version", DataVersion) << SA_VALUE("Tile", Tile);
+			Entry << SA_VALUE("Version", DataVersion);
+			int32 Count = Navigation->GetAgentCount();
+			auto Agents = Entry.EnterArray("Agents", Count);
+			for (int32 Index = 0; Index < Count; ++Index)
+			{
+				FNavAgentProperties Agent = *Navigation->GetAgent(Index);
+				FString Tile = EncodeNavigationTile(Navigation->GetBuiltTileData(Index));
+				Agents.EnterElement().EnterRecord()
+					<< SA_VALUE("Radius", Agent.Radius)
+					<< SA_VALUE("Height", Agent.Height)
+					<< SA_VALUE("MaxStepHeight", Agent.MaxStepHeight)
+					<< SA_VALUE("MaxSlope", Agent.MaxSlope)
+					<< SA_VALUE("QueryExtentHorizontal", Agent.QueryExtentHorizontal)
+					<< SA_VALUE("QueryExtentVertical", Agent.QueryExtentVertical)
+					<< SA_VALUE("Tile", Tile);
+			}
 		}
 
 		Ar.Close();
@@ -133,13 +149,48 @@ bool FJsonArchive::LoadWorldFromBytes(UWorld* World, const TArray<uint8>& Bytes)
 	{
 		auto Entry = Slot.GetValue().EnterRecord();
 		int32 DataVersion = 0;
-		FString Tile;
-		Entry << SA_VALUE("Version", DataVersion) << SA_VALUE("Tile", Tile);
+		Entry << SA_VALUE("Version", DataVersion);
 
 		UNavigationSystemV1* Navigation = World->GetNavigationSystem();
-		TArray<uint8> Data;
-		if (DataVersion != NavigationDataVersion || !Navigation ||
-			!DecodeNavigationTile(Tile, Data) || !Navigation->RestoreBuiltTileData(std::move(Data)))
+		bool bLoaded = false;
+		if (Navigation && DataVersion == LegacyNavigationDataVersion)
+		{
+			FString Tile;
+			Entry << SA_VALUE("Tile", Tile);
+			TArray<uint8> Data;
+			bLoaded = DecodeNavigationTile(Tile, Data) && Navigation->RestoreBuiltTileData(std::move(Data));
+		}
+		else if (Navigation && DataVersion == NavigationDataVersion)
+		{
+			int32 Count = 0;
+			auto AgentArray = Entry.EnterArray("Agents", Count);
+			TArray<FNavAgentProperties> Agents;
+			TArray<TArray<uint8>> Tiles;
+			bLoaded = Count > 0;
+			for (int32 Index = 0; Index < Count; ++Index)
+			{
+				FNavAgentProperties Agent;
+				FString Tile;
+				auto AgentRecord = AgentArray.EnterElement().EnterRecord();
+				AgentRecord
+					<< SA_VALUE("Radius", Agent.Radius)
+					<< SA_VALUE("Height", Agent.Height)
+					<< SA_VALUE("MaxStepHeight", Agent.MaxStepHeight)
+					<< SA_VALUE("MaxSlope", Agent.MaxSlope)
+					<< SA_VALUE("Tile", Tile);
+				// 질의 범위가 없는 데이터는 기본값을 쓴다.
+				if (auto Field = AgentRecord.TryEnterField("QueryExtentHorizontal", false))
+					Field.GetValue() << Agent.QueryExtentHorizontal;
+				if (auto Field = AgentRecord.TryEnterField("QueryExtentVertical", false))
+					Field.GetValue() << Agent.QueryExtentVertical;
+				TArray<uint8> Data;
+				bLoaded = bLoaded && DecodeNavigationTile(Tile, Data);
+				Agents.Add(Agent);
+				Tiles.Add(std::move(Data));
+			}
+			bLoaded = bLoaded && Navigation->RestoreBuiltTileData(Agents, std::move(Tiles));
+		}
+		if (!bLoaded)
 		{
 			KRS_LOG(Warning, "[NavMesh] Scene navigation data could not be loaded. Rebuild navigation and save the scene.");
 		}

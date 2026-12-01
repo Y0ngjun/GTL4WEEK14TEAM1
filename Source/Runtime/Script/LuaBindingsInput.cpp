@@ -3,6 +3,7 @@
 
 #include "Core/EngineTimer.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/Pawn.h"
 #include "Input/InputSystem.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
@@ -14,6 +15,14 @@
 
 namespace
 {
+	APlayerController* GetOwnerPlayerController(sol::this_environment& Env)
+	{
+		AActor* Owner = LuaBindingsDetail::OwnerFromEnv(Env);
+		UWorld* World = Owner ? Owner->GetWorld() : nullptr;
+		APlayerController* Controller = World ? World->GetPlayerController() : nullptr;
+		return Controller && Controller->GetPawn() == Owner ? Controller : nullptr;
+	}
+
 	EKeyCode ToKeyCode(const std::string& Name)
 	{
 		if (Name.size() == 1 && std::isalnum(static_cast<unsigned char>(Name[0])))
@@ -53,6 +62,38 @@ namespace LuaBindingsDetail
 {
 	void RegisterInput(sol::state& Lua)
 	{
+		Lua.set_function("IsPlayerControlled", [](sol::this_environment Env)
+		                 { return GetOwnerPlayerController(Env) != nullptr; });
+		// 플레이어 컨트롤러가 빙의한 캐릭터를 Goal로 경로 이동시킨다. 어느 액터의 스크립트에서 불러도 된다
+		// (예: 지형 액터에 붙은 LandscapeClick.lua). AcceptanceRadius를 생략하면 컨트롤러 기본값을 쓴다.
+		// GoalExtentH/GoalExtentV(cm)를 주면 내비메시 밖을 찍어도 그 범위 안의 가장 가까운 지점까지 간다.
+		// 둘 다 생략하면 에이전트의 기본 Query Extent를 쓰고, 하나만 주면 나머지는 기본값(수평 75, 수직 100)이다.
+		// 반환값: "Success", "PartialPath", "NoPath", "NoNavigationData", "NotPlayerControlled"(컨트롤러 없음), "Error"
+		Lua.set_function("MoveToLocation", [](sol::this_environment Env, const FVector& Goal, sol::optional<float> AcceptanceRadius,
+		                                      sol::optional<float> GoalExtentH, sol::optional<float> GoalExtentV)
+		                 {
+			                 APlayerController* Controller = WorldFromEnv(Env, "MoveToLocation")->GetPlayerController();
+			                 if (!Controller)
+				                 return "NotPlayerControlled";
+
+			                 FNavQueryExtent GoalExtent;
+			                 if (GoalExtentH)
+				                 GoalExtent.Horizontal = *GoalExtentH;
+			                 if (GoalExtentV)
+				                 GoalExtent.Vertical = *GoalExtentV;
+			                 const bool bOverride = GoalExtentH || GoalExtentV;
+			                 const auto Result = Controller->MoveToLocation(Goal, AcceptanceRadius.value_or(12.0f),
+			                                                                bOverride ? &GoalExtent : nullptr);
+			                 switch (Result.Status)
+			                 {
+			                 case ENavigationQueryResult::Success: return "Success";
+			                 case ENavigationQueryResult::PartialPath: return "PartialPath";
+			                 case ENavigationQueryResult::NoPath: return "NoPath";
+			                 case ENavigationQueryResult::NoNavigationData: return "NoNavigationData";
+			                 default: return "Error";
+			                 }
+		                 });
+
 		Lua.set_function("IsKeyDown", [](const std::string& K)
 		                 { return FInputSystem::IsKeyDown(ToKeyCode(K)); });
 		Lua.set_function("IsKeyPressed", [](const std::string& K)
@@ -158,6 +199,19 @@ namespace LuaBindingsDetail
 							}
 						});
 
+		Lua.set_function("GetMouseCaptureMode", [](sol::this_environment Env) -> sol::optional<std::string>
+		                 {
+			                 UWorld* World = WorldFromEnv(Env, "GetMouseCaptureMode");
+			                 const FWorldContext* Context = GEngine ? GEngine->GetWorldContextFromWorld(World) : nullptr;
+			                 if (!Context || !Context->GameViewport)
+				                 return sol::nullopt;
+			                 switch (Context->GameViewport->GetMouseCaptureMode())
+			                 {
+			                 case EMouseCaptureMode::NoCapture: return std::string("NoCapture");
+			                 case EMouseCaptureMode::CapturePermanently: return std::string("CapturePermanently");
+			                 default: return sol::nullopt;
+			                 }
+		                 });
 		Lua.set_function("SetMouseCaptureMode",
 						[](sol::this_environment Env, const std::string& Mode)
 		                {
@@ -180,6 +234,12 @@ namespace LuaBindingsDetail
 							return false;
 						});
 
+		Lua.set_function("IsWorldClickEnabled", [](sol::this_environment Env)
+		                 {
+			                 UWorld* World = WorldFromEnv(Env, "IsWorldClickEnabled");
+			                 const auto* PC = Cast<AMyPlayerController>(World->GetPlayerController());
+			                 return PC && PC->IsWorldClickEnabled();
+		                 });
 		Lua.set_function("SetWorldClickEnabled",
 						[](sol::this_environment Env, bool bEnabled)
 		                {
@@ -211,22 +271,7 @@ namespace LuaBindingsDetail
 							}
 							return {sol::optional<float>(Click->X), sol::optional<float>(Click->Y)};
 						});
-		Lua.set_function("MoveToLocation",
-		                 [](sol::this_environment Env, const FVector& Goal, sol::optional<float> AcceptanceRadius)
-		                 {
-			                 if (APlayerController* Controller = WorldFromEnv(Env, "MoveToLocation")->GetPlayerController())
-			                 {
-								 // Lua의 AcceptanceRadius 지정 여부에 따라 지정값/기본값 사용 여부 나뉨
-				                 if (AcceptanceRadius)
-				                 {
-					                 Controller->MoveToLocation(Goal, *AcceptanceRadius);
-				                 }
-				                 else
-				                 {
-					                 Controller->MoveToLocation(Goal);
-				                 }
-			                 }
-		                 });
+
 		Lua.set_function("ScreenToWorldRay",
 		                 [](sol::this_environment Env, float X, float Y)
 		                     -> std::tuple<sol::optional<FVector>, sol::optional<FVector>>

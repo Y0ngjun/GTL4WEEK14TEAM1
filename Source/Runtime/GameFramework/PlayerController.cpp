@@ -119,7 +119,8 @@ void APlayerController::StopFollowingPath()
 	PathFollowingComponent->Reset();
 }
 
-FNavigationPathResult APlayerController::MoveToLocation(const FVector& Goal, float AcceptanceRadius)
+FNavigationPathResult APlayerController::MoveToLocation(const FVector& Goal, float AcceptanceRadius,
+	const FNavQueryExtent* GoalExtent)
 {
 	FNavigationPathResult Result;
 	const auto* Character = Cast<ACharacter>(PossessedPawn);
@@ -132,8 +133,13 @@ FNavigationPathResult APlayerController::MoveToLocation(const FVector& Goal, flo
 	if (auto* Navigation = UNavigationSystemV1::GetCurrent(GetWorld()))
 	{
 		FVector Start = Character->GetActorLocation();
-		Start.Z -= Character->CapsuleComponent->GetScaledCapsuleHalfHeight();
-		Result = Navigation->FindPathToLocationSynchronously(Start, Goal);
+		const float HalfHeight = Character->CapsuleComponent->GetScaledCapsuleHalfHeight();
+		Start.Z -= HalfHeight;
+		// 캡슐 크기에 맞는 에이전트의 내비메시로 질의한다.
+		FNavAgentProperties QueryAgent;
+		QueryAgent.Radius = Character->CapsuleComponent->GetScaledCapsuleRadius();
+		QueryAgent.Height = HalfHeight * 2.0f;
+		Result = Navigation->FindPathToLocationSynchronously(Start, Goal, QueryAgent, GoalExtent);
 		const bool bPartial = Result.Status == ENavigationQueryResult::PartialPath;
 		if (Result.Status == ENavigationQueryResult::Success || bPartial)
 		{

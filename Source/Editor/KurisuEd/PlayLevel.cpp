@@ -18,6 +18,7 @@
 
 #include "Render/Renderer.h"
 #include "Render/SceneRenderer.h"
+#include "Render/TriangleBatcher.h"
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -33,6 +34,7 @@
 #include "Components/SpotLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Runtime/Navigation/NavigationDebug.h"
 
 #include "Asset/AssetManager.h"
 #include "Render/RenderResourceManager.h"
@@ -155,8 +157,7 @@ void UEditorEngine::TickPIEInput(float DeltaTime)
 		// 이번 입력을 받기 전에 지난 프레임에 남은 클릭 정리
 		PC->ResetFrameInput();
 	}
-	// 내장 PIE의 NoCapture는 게임 화면 안 마우스를 캡처 없이 전달
-	const bool bUseUncapturedMouse = !IsPIEInWindow() && GameViewport.GetMouseCaptureMode() == EMouseCaptureMode::NoCapture;
+	const bool bUseUncapturedMouse = GameViewport.GetMouseCaptureMode() == EMouseCaptureMode::NoCapture;
 	const FVector2 Mouse = ViewportsPanel->GetLocalMousePosition();
 	const FRect PIEViewRect = (PIEViewIndex >= 0 && PIEViewIndex < AllViewportClients.Num() && AllViewportClients[PIEViewIndex])
 	                              ? AllViewportClients[PIEViewIndex]->GetRect()
@@ -234,7 +235,7 @@ void UEditorEngine::TickPIEInput(float DeltaTime)
 	}
 	// SIE에는 게임 입력을 보내지 않고 NoCapture는 게임 화면 안에서만 허용
 	if (bIsSimulatingInEditor ||
-	    (!bGameMouseCaptured && (!bUseUncapturedMouse || !bCanUseGamePointer)))
+	    (!bGameMouseCaptured && (!bUseUncapturedMouse || (!IsPIEInWindow() && !bCanUseGamePointer))))
 	{
 		GameViewport.LostFocus();
 		return;
@@ -416,6 +417,21 @@ void UEditorEngine::StartPlayInEditorSession(bool bSimulate)
 		GameClient->DebugDrawDelegate = [this, GameClient](const FSceneView& SceneView, FSceneOverlayCallbacks& Overlays)
 		{
 			// Settings > Debug Draw (PIE)
+
+			Overlays.EditorSurface = [&SceneView, this, GameClient]
+			{
+				if (EditorSettings->GetSettings().ShowFlags.NavMesh)
+				{
+					UWorld* World = GameClient->GetWorld();
+					FTriangleBatcher* TriangleBatcher = World->TriangleBatcher.get();
+					TriangleBatcher->BeginFrame();
+					FNavigationDebug::DrawNavMeshSurface(World, TriangleBatcher);
+					TriangleBatcher->OnRender(SceneView.ViewProjectionMatrix);
+				}
+			};
+
+
+				
 			Overlays.EditorLines = [this, &SceneView, GameClient]
 			{
 				DrawPIEDebug(GameClient->GetWorld(), SceneView.ViewProjectionMatrix);

@@ -3,6 +3,15 @@
 #include "Containers/Array.h"
 #include "Math/Vector.h"
 
+// 점을 내비메시에 붙일 때 찾는 범위의 반 크기(cm). 이 범위 안의 가장 가까운 내비메시 지점으로 옮긴다.
+struct FNavQueryExtent
+{
+	float Horizontal = 75.0f; // XY 평면 반경
+	float Vertical = 100.0f;  // 위아래 범위
+
+	bool IsValid() const;
+};
+
 struct FNavAgentProperties
 {
 	// 월드 단위는 cm이며 경사는 각도(도)다.
@@ -10,7 +19,11 @@ struct FNavAgentProperties
 	float Height = 180.0f;
 	float MaxStepHeight = 30.0f;
 	float MaxSlope = 45.0f;
+	// 경로 질의 기본 범위 (UE DefaultQueryExtent). 굽기에는 쓰지 않으므로 바꿔도 다시 굽지 않아도 된다.
+	float QueryExtentHorizontal = 75.0f;
+	float QueryExtentVertical = 100.0f;
 
+	FNavQueryExtent GetQueryExtent() const { return {QueryExtentHorizontal, QueryExtentVertical}; }
 	const char* GetValidationError() const;
 };
 

@@ -78,13 +78,30 @@ namespace
 		return AppendGeometry(Geometry.WorldVertices.Num(), Geometry.Indices, true,
 			[&](int32 Index) { return Geometry.WorldVertices[Index]; }, Vertices, Triangles);
 	}
+
+	bool Covers(const FNavAgentProperties& Nav, const FNavAgentProperties& Query)
+	{
+		return Nav.Radius >= Query.Radius && Nav.Height >= Query.Height;
+	}
+
+	float AgentDistance(const FNavAgentProperties& A, const FNavAgentProperties& B)
+	{
+		const float DR = A.Radius - B.Radius;
+		const float DH = A.Height - B.Height;
+		return DR * DR + DH * DH;
+	}
 }
 
-UNavigationSystemV1::UNavigationSystemV1()
+UNavigationSystemV1::FAgentNavMesh::FAgentNavMesh()
 	: NavMesh(MakeUnique<FRecastNavMesh>())
 {
 }
 
+UNavigationSystemV1::FAgentNavMesh::~FAgentNavMesh() = default;
+UNavigationSystemV1::FAgentNavMesh::FAgentNavMesh(FAgentNavMesh&&) noexcept = default;
+UNavigationSystemV1::FAgentNavMesh& UNavigationSystemV1::FAgentNavMesh::operator=(FAgentNavMesh&&) noexcept = default;
+
+UNavigationSystemV1::UNavigationSystemV1() = default;
 UNavigationSystemV1::~UNavigationSystemV1() = default;
 
 UNavigationSystemV1* UNavigationSystemV1::GetCurrent(UWorld* World)
@@ -94,17 +111,28 @@ UNavigationSystemV1* UNavigationSystemV1::GetCurrent(UWorld* World)
 
 FNavigationBuildResult UNavigationSystemV1::Build(const FNavAgentProperties& Agent)
 {
+	TArray<FNavAgentProperties> Agents;
+	Agents.Add(Agent);
+	return Build(Agents);
+}
+
+FNavigationBuildResult UNavigationSystemV1::Build(const TArray<FNavAgentProperties>& Agents)
+{
 	Clear();
+	FNavigationBuildResult Result;
 	const auto* World = Cast<UWorld>(GetOuter());
 	if (!World)
 	{
-		FNavigationBuildResult Result;
 		Result.FailedAt = "no navigation world";
+		return Result;
+	}
+	if (Agents.IsEmpty())
+	{
+		Result.FailedAt = "no navigation agents";
 		return Result;
 	}
 	TArray<float> Vertices;
 	TArray<int> Triangles;
-	FNavigationBuildResult Result;
 	for (const ULevel* Level : World->GetLevels())
 	{
 		if (!Level)
@@ -134,62 +162,190 @@ FNavigationBuildResult UNavigationSystemV1::Build(const FNavAgentProperties& Age
 			}
 		}
 	}
-	FNavigationBuildResult MeshResult = NavMesh->Build(Vertices.GetData(), Vertices.Num() / 3,
-		Triangles.GetData(), Triangles.Num() / 3, Agent, true);
-	MeshResult.MeshComponentCount = Result.MeshComponentCount;
-	MeshResult.LandscapeCount = Result.LandscapeCount;
-	if (!MeshResult.FailedAt && !NavMesh->GatherDebugGeometry(DebugData))
+
+	// 입력 지오메트리는 한 번만 모으고 에이전트마다 따로 굽는다.
+	// 돌려주는 통계는 기본 에이전트(0번)의 것이며, 실패하면 실패한 에이전트의 것이다.
+	FNavigationBuildResult FirstResult;
+	for (int32 Index = 0; Index < Agents.Num(); ++Index)
 	{
-		DebugData = {};
-		KRS_LOG(Warning, "[NavMesh] Could not build navigation debug geometry.");
+		FAgentNavMesh Entry;
+		Entry.Agent = Agents[Index];
+		FNavigationBuildResult MeshResult = Entry.NavMesh->Build(Vertices.GetData(), Vertices.Num() / 3,
+			Triangles.GetData(), Triangles.Num() / 3, Entry.Agent, true);
+		MeshResult.MeshComponentCount = Result.MeshComponentCount;
+		MeshResult.LandscapeCount = Result.LandscapeCount;
+		if (MeshResult.FailedAt)
+		{
+			KRS_LOG(Warning, "[NavMesh] Agent {} (radius {}, height {}) build failed: {}",
+				Index, Entry.Agent.Radius, Entry.Agent.Height, MeshResult.FailedAt);
+			Clear();
+			return MeshResult;
+		}
+		GatherEntryDebugGeometry(Entry);
+		Entries.Add(std::move(Entry));
+		if (Index == 0)
+			FirstResult = MeshResult;
 	}
-	return MeshResult;
+	SetDebugAgentIndex(0);
+	return FirstResult;
+}
+
+int32 UNavigationSystemV1::FindBestAgentIndex(const FNavAgentProperties& QueryAgent) const
+{
+	int32 BestCovering = -1;
+	int32 BestNearest = -1;
+	for (int32 Index = 0; Index < Entries.Num(); ++Index)
+	{
+		const FNavAgentProperties& Agent = Entries[Index].Agent;
+		const float Distance = AgentDistance(Agent, QueryAgent);
+		if (Covers(Agent, QueryAgent) &&
+			(BestCovering < 0 || Distance < AgentDistance(Entries[BestCovering].Agent, QueryAgent)))
+			BestCovering = Index;
+		if (BestNearest < 0 || Distance < AgentDistance(Entries[BestNearest].Agent, QueryAgent))
+			BestNearest = Index;
+	}
+	return BestCovering >= 0 ? BestCovering : BestNearest;
+}
+
+const FNavAgentProperties* UNavigationSystemV1::GetAgent(int32 Index) const
+{
+	return Index >= 0 && Index < Entries.Num() ? &Entries[Index].Agent : nullptr;
 }
 
 FNavigationPathResult UNavigationSystemV1::FindPathToLocationSynchronously(const FVector& Start, const FVector& Goal)
 {
-	return NavMesh->FindPath(Start, Goal, &DebugData);
+	if (Entries.IsEmpty())
+		return {};
+	SetDebugAgentIndex(0);
+	const FNavQueryExtent Extent = Entries[0].Agent.GetQueryExtent();
+	return Entries[0].NavMesh->FindPath(Start, Goal, Extent, Extent, &DebugData);
+}
+
+FNavigationPathResult UNavigationSystemV1::FindPathToLocationSynchronously(const FVector& Start, const FVector& Goal,
+	const FNavAgentProperties& QueryAgent, const FNavQueryExtent* GoalExtent)
+{
+	const int32 Index = FindBestAgentIndex(QueryAgent);
+	if (Index < 0)
+		return {};
+	SetDebugAgentIndex(Index);
+	const FNavQueryExtent StartExtent = Entries[Index].Agent.GetQueryExtent();
+	return Entries[Index].NavMesh->FindPath(Start, Goal, StartExtent, GoalExtent ? *GoalExtent : StartExtent, &DebugData);
 }
 
 bool UNavigationSystemV1::IsNavigationBuilt() const
 {
-	return NavMesh->HasData();
+	return IsNavigationBuilt(0);
+}
+
+bool UNavigationSystemV1::IsNavigationBuilt(int32 AgentIndex) const
+{
+	return AgentIndex >= 0 && AgentIndex < Entries.Num() && Entries[AgentIndex].NavMesh->HasData();
+}
+
+void UNavigationSystemV1::SetDebugAgentIndex(int32 Index)
+{
+	if (Index < 0 || Index >= Entries.Num())
+	{
+		DebugAgentIndex = 0;
+		DebugData = {};
+		return;
+	}
+	if (Index == DebugAgentIndex && !DebugData.SurfaceTriangles.IsEmpty())
+		return;
+
+	// 에이전트를 바꾸면 이전 에이전트의 경로 표시는 의미가 없으므로 함께 비운다.
+	DebugAgentIndex = Index;
+	DebugData = {};
+	DebugData.SurfaceTriangles = Entries[Index].SurfaceTriangles;
+	DebugData.BoundarySegments = Entries[Index].BoundarySegments;
 }
 
 const TArray<uint8>& UNavigationSystemV1::GetBuiltTileData() const
 {
-	return NavMesh->GetTileData();
+	return GetBuiltTileData(0);
+}
+
+const TArray<uint8>& UNavigationSystemV1::GetBuiltTileData(int32 AgentIndex) const
+{
+	static const TArray<uint8> EmptyTile{};
+	return AgentIndex >= 0 && AgentIndex < Entries.Num() ? Entries[AgentIndex].NavMesh->GetTileData() : EmptyTile;
 }
 
 bool UNavigationSystemV1::RestoreBuiltTileData(TArray<uint8>&& Data)
 {
-	DebugData = {};
-	if (!NavMesh->RestoreTileData(std::move(Data)))
-		return false;
+	// 에이전트 정보가 없는 예전 데이터는 기본 에이전트 값으로 되살린다.
+	TArray<FNavAgentProperties> Agents;
+	Agents.Add(FNavAgentProperties{});
+	TArray<TArray<uint8>> Tiles;
+	Tiles.Add(std::move(Data));
+	return RestoreBuiltTileData(Agents, std::move(Tiles));
+}
 
-	if (!NavMesh->GatherDebugGeometry(DebugData))
+bool UNavigationSystemV1::RestoreBuiltTileData(const TArray<FNavAgentProperties>& Agents, TArray<TArray<uint8>>&& Tiles)
+{
+	Clear();
+	if (Agents.IsEmpty() || Agents.Num() != Tiles.Num())
+		return false;
+	for (int32 Index = 0; Index < Agents.Num(); ++Index)
 	{
-		DebugData = {};
-		KRS_LOG(Warning, "[NavMesh] Could not restore navigation debug geometry.");
+		if (!AddEntry(Agents[Index], std::move(Tiles[Index])))
+		{
+			Clear();
+			return false;
+		}
 	}
+	SetDebugAgentIndex(0);
 	return true;
+}
+
+bool UNavigationSystemV1::AddEntry(const FNavAgentProperties& Agent, TArray<uint8>&& Data)
+{
+	if (Agent.GetValidationError())
+		return false;
+	FAgentNavMesh Entry;
+	Entry.Agent = Agent;
+	if (!Entry.NavMesh->RestoreTileData(std::move(Data)))
+		return false;
+	GatherEntryDebugGeometry(Entry);
+	Entries.Add(std::move(Entry));
+	return true;
+}
+
+void UNavigationSystemV1::GatherEntryDebugGeometry(FAgentNavMesh& Entry)
+{
+	FNavigationDebugData Gathered;
+	if (!Entry.NavMesh->GatherDebugGeometry(Gathered))
+	{
+		KRS_LOG(Warning, "[NavMesh] Could not build navigation debug geometry.");
+		return;
+	}
+	Entry.SurfaceTriangles = std::move(Gathered.SurfaceTriangles);
+	Entry.BoundarySegments = std::move(Gathered.BoundarySegments);
 }
 
 void UNavigationSystemV1::Clear()
 {
-	NavMesh->Reset();
+	Entries.Empty();
 	DebugData = {};
+	DebugAgentIndex = 0;
 }
 
 bool UNavigationSystemV1::CopyBuiltDataFrom(const UNavigationSystemV1& Source)
 {
-	if (!NavMesh->CopyFrom(*Source.NavMesh))
+	Clear();
+	for (const FAgentNavMesh& SourceEntry : Source.Entries)
 	{
-		DebugData = {};
-		return false;
+		FAgentNavMesh Entry;
+		Entry.Agent = SourceEntry.Agent;
+		if (!Entry.NavMesh->CopyFrom(*SourceEntry.NavMesh))
+		{
+			Clear();
+			return false;
+		}
+		Entry.SurfaceTriangles = SourceEntry.SurfaceTriangles;
+		Entry.BoundarySegments = SourceEntry.BoundarySegments;
+		Entries.Add(std::move(Entry));
 	}
-	DebugData = {};
-	DebugData.SurfaceTriangles = Source.DebugData.SurfaceTriangles;
-	DebugData.BoundarySegments = Source.DebugData.BoundarySegments;
+	SetDebugAgentIndex(Source.DebugAgentIndex);
 	return true;
 }

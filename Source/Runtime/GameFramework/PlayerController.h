@@ -23,7 +23,9 @@ public:
 	void Possess(APawn* InPawn);
 	void UnPossess();
 	APawn* GetPawn() const { return PossessedPawn; }
-	FNavigationPathResult MoveToLocation(const FVector& Goal, float AcceptanceRadius = 12.0f);
+	// GoalExtent를 주면 목표점을 그 범위 안의 가장 가까운 내비메시 지점으로 옮긴다. 없으면 에이전트 기본 범위.
+	FNavigationPathResult MoveToLocation(const FVector& Goal, float AcceptanceRadius = 12.0f,
+		const FNavQueryExtent* GoalExtent = nullptr);
 	bool RequestFollowPath(const TArray<FVector>& WorldPath, float AcceptanceRadius, bool bPartial = false);
 	void StopFollowingPath();
 	bool IsFollowingPath() const { return PathFollowingComponent->IsFollowing(); }

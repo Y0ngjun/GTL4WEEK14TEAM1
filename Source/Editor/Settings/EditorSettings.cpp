@@ -13,12 +13,16 @@ namespace
 		float FNavAgentProperties::* Value;
 	};
 
+	// 키 형식은 "NavigationAgent<Index>.<Field>"다. 예전 "NavigationAgent.<Field>"는 0번으로 읽는다.
 	constexpr FNavigationSetting NavigationSettings[] = {
-	    {"NavigationAgent.Height", &FNavAgentProperties::Height},
-	    {"NavigationAgent.Radius", &FNavAgentProperties::Radius},
-	    {"NavigationAgent.MaxStepHeight", &FNavAgentProperties::MaxStepHeight},
-	    {"NavigationAgent.MaxSlope", &FNavAgentProperties::MaxSlope},
+	    {"Height", &FNavAgentProperties::Height},
+	    {"Radius", &FNavAgentProperties::Radius},
+	    {"MaxStepHeight", &FNavAgentProperties::MaxStepHeight},
+	    {"MaxSlope", &FNavAgentProperties::MaxSlope},
+	    {"QueryExtentHorizontal", &FNavAgentProperties::QueryExtentHorizontal},
+	    {"QueryExtentVertical", &FNavAgentProperties::QueryExtentVertical},
 	};
+	constexpr int32 MaxNavigationAgents = 8;
 
 	// 예전 editor.ini의 [Rendering] 키를 새 플래그 이름으로 바꾼다. 없으면 nullptr.
 	const char* FindLegacyShowFlagName(const std::string& Key)
@@ -125,8 +129,9 @@ bool FEditorSettingsManager::SaveSettings() const
 	File << "\n";
 
 	File << "[Navigation]\n";
-	for (const FNavigationSetting& Field : NavigationSettings)
-		File << std::format("{}={}\n", Field.Key, Settings.NavigationAgent.*(Field.Value));
+	for (int32 Index = 0; Index < Settings.NavigationAgents.Num(); ++Index)
+		for (const FNavigationSetting& Field : NavigationSettings)
+			File << std::format("NavigationAgent{}.{}={}\n", Index, Field.Key, Settings.NavigationAgents[Index].*(Field.Value));
 	File << "\n";
 
 	File << "[MultipleViewports]\n";
@@ -172,7 +177,8 @@ bool FEditorSettingsManager::LoadSettings()
 		return false;
 	}
 
-	FNavAgentProperties LoadedNavigationAgent;
+	FNavAgentProperties LoadedNavigationAgents[MaxNavigationAgents];
+	bool bLoadedNavigationAgent[MaxNavigationAgents]{};
 	uint8 LocationComponentMasks[4]{};
 	uint8 RotationComponentMasks[4]{};
 	for (int32 Index = 0; Index < 4; ++Index)
@@ -194,17 +200,30 @@ bool FEditorSettingsManager::LoadSettings()
 			std::string ValueStr;
 			if (std::getline(Iss, ValueStr))
 			{
-				if (Key.starts_with("NavigationAgent."))
+				if (Key.starts_with("NavigationAgent"))
 				{
+					const size_t Dot = Key.find('.');
+					const std::string IndexStr = Dot == std::string::npos ? std::string() : Key.substr(15, Dot - 15);
+					int32 AgentIndex = 0;
+					bool bValidIndex = Dot != std::string::npos;
+					if (bValidIndex && !IndexStr.empty())
+					{
+						const auto [IndexPtr, IndexError] = std::from_chars(IndexStr.data(), IndexStr.data() + IndexStr.size(), AgentIndex);
+						bValidIndex = IndexError == std::errc() && IndexPtr == IndexStr.data() + IndexStr.size() &&
+							AgentIndex >= 0 && AgentIndex < MaxNavigationAgents;
+					}
 					for (const FNavigationSetting& Field : NavigationSettings)
 					{
-						if (Key != Field.Key)
+						if (!bValidIndex || Key.compare(Dot + 1, std::string::npos, Field.Key) != 0)
 							continue;
 						float Value = 0.0f;
 						const char* End = ValueStr.data() + ValueStr.size();
 						const auto [Ptr, Error] = std::from_chars(ValueStr.data(), End, Value);
 						if (Error == std::errc() && Ptr == End)
-							LoadedNavigationAgent.*(Field.Value) = Value;
+						{
+							LoadedNavigationAgents[AgentIndex].*(Field.Value) = Value;
+							bLoadedNavigationAgent[AgentIndex] = true;
+						}
 						break;
 					}
 					continue;
@@ -384,7 +403,16 @@ bool FEditorSettingsManager::LoadSettings()
 	Settings.bLocationSnap = Settings.bLocationSnap && Settings.LocationSnapSize > 0.0f;
 	if (!Settings.bLocationSnap)
 		Settings.LocationSnapSize = 0.0f;
-	Settings.NavigationAgent = LoadedNavigationAgent.GetValidationError() ? FNavAgentProperties{} : LoadedNavigationAgent;
+	// 앞에서부터 연속으로 저장된 유효한 에이전트만 쓴다. 0번이 잘못됐으면 기본값으로 둔다.
+	Settings.NavigationAgents.Empty();
+	for (int32 Index = 0; Index < MaxNavigationAgents && bLoadedNavigationAgent[Index]; ++Index)
+	{
+		if (LoadedNavigationAgents[Index].GetValidationError())
+			break;
+		Settings.NavigationAgents.Add(LoadedNavigationAgents[Index]);
+	}
+	if (Settings.NavigationAgents.IsEmpty())
+		Settings.NavigationAgents.Add(FNavAgentProperties{});
 	if (!std::isfinite(Settings.SceneDepthMaxRange))
 		Settings.SceneDepthMaxRange = 5000.0f;
 	Settings.SceneDepthMaxRange = FMath::Clamp(Settings.SceneDepthMaxRange, 10.0f, 1000000.0f);

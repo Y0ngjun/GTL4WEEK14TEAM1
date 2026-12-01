@@ -2243,16 +2243,16 @@ void UEditorEngine::BuildNavigation()
 	if (!Navigation || !EditorSettings || IsPlaying())
 		return;
 
-	const FNavAgentProperties& Agent = EditorSettings->GetSettings().NavigationAgent;
-	const FNavigationBuildResult Result = Navigation->Build(Agent);
+	const TArray<FNavAgentProperties>& Agents = EditorSettings->GetSettings().NavigationAgents;
+	const FNavigationBuildResult Result = Navigation->Build(Agents);
 	if (Result.FailedAt)
 	{
 		KRS_LOG(Warning, "[NavMesh] Build Navigation 실패: {} (지형 {}, 정적 메시 {}, 삼각형 {})",
 			Result.FailedAt, Result.LandscapeCount, Result.MeshComponentCount, Result.TriangleCount);
 		return;
 	}
-	KRS_LOG(Info, "[NavMesh] Build Navigation 완료: 지형 {}, 정적 메시 {}, 입력 삼각형 {}, 다각형 {}",
-		Result.LandscapeCount, Result.MeshComponentCount, Result.TriangleCount, Result.PolygonCount);
+	KRS_LOG(Info, "[NavMesh] Build Navigation 완료: 에이전트 {}, 지형 {}, 정적 메시 {}, 입력 삼각형 {}, 다각형(기본 에이전트) {}",
+		Agents.Num(), Result.LandscapeCount, Result.MeshComponentCount, Result.TriangleCount, Result.PolygonCount);
 }
 
 void UEditorEngine::ProcessNavMeshShortcut()
@@ -2270,7 +2270,7 @@ void UEditorEngine::OpenNavigationSettings()
 {
 	if (!EditorSettings || IsPlaying())
 		return;
-	NavigationAgentDraft = EditorSettings->GetSettings().NavigationAgent;
+	NavigationAgentsDraft = EditorSettings->GetSettings().NavigationAgents;
 	bNavigationSettingsSaveFailed = false;
 	bNavigationSettingsRequested = true;
 }
@@ -2289,20 +2289,52 @@ void UEditorEngine::DrawNavigationSettings()
 	if (!ImGui::BeginPopupModal(PopupId, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
 		return;
 
+	// 에이전트마다 내비메시를 따로 굽는다. 경로 질의는 캐릭터 캡슐을 덮는 가장 작은 에이전트를 고른다.
+	constexpr int32 MaxAgents = 8;
+	int32 RemoveIndex = -1;
+	const char* ValidationError = nullptr;
 	ImGui::PushItemWidth(180.0f);
-	ImGui::InputFloat("Agent Height (cm)", &NavigationAgentDraft.Height, 0.0f, 0.0f, "%.3f");
-	ImGui::InputFloat("Agent Radius (cm)", &NavigationAgentDraft.Radius, 0.0f, 0.0f, "%.3f");
-	ImGui::InputFloat("Max Step Height (cm)", &NavigationAgentDraft.MaxStepHeight, 0.0f, 0.0f, "%.3f");
-	ImGui::InputFloat("Max Slope (degrees)", &NavigationAgentDraft.MaxSlope, 0.0f, 0.0f, "%.3f");
-	ImGui::PopItemWidth();
-
-	if (ImGui::Button("Reset to Defaults"))
+	for (int32 Index = 0; Index < NavigationAgentsDraft.Num(); ++Index)
 	{
-		NavigationAgentDraft = {};
+		FNavAgentProperties& Agent = NavigationAgentsDraft[Index];
+		ImGui::PushID(Index);
+		ImGui::SeparatorText(Index == 0 ? "Agent 0 (Default)" : std::format("Agent {}", Index).c_str());
+		ImGui::InputFloat("Agent Height (cm)", &Agent.Height, 0.0f, 0.0f, "%.3f");
+		ImGui::InputFloat("Agent Radius (cm)", &Agent.Radius, 0.0f, 0.0f, "%.3f");
+		ImGui::InputFloat("Max Step Height (cm)", &Agent.MaxStepHeight, 0.0f, 0.0f, "%.3f");
+		ImGui::InputFloat("Max Slope (degrees)", &Agent.MaxSlope, 0.0f, 0.0f, "%.3f");
+		ImGui::InputFloat("Query Extent XY (cm)", &Agent.QueryExtentHorizontal, 0.0f, 0.0f, "%.3f");
+		ImGui::SetItemTooltip("Points within this horizontal range snap to the nearest navmesh point. No rebuild needed.");
+		ImGui::InputFloat("Query Extent Z (cm)", &Agent.QueryExtentVertical, 0.0f, 0.0f, "%.3f");
+		ImGui::SetItemTooltip("Vertical snap range. Keep it small so goals do not snap to another floor.");
+		if (Index > 0 && ImGui::Button("Remove Agent"))
+			RemoveIndex = Index;
+		if (!ValidationError)
+			ValidationError = Agent.GetValidationError();
+		ImGui::PopID();
+	}
+	ImGui::PopItemWidth();
+	if (RemoveIndex > 0)
+	{
+		NavigationAgentsDraft.RemoveAt(static_cast<uint32>(RemoveIndex));
 		bNavigationSettingsSaveFailed = false;
 	}
 
-	const char* ValidationError = NavigationAgentDraft.GetValidationError();
+	ImGui::Separator();
+	ImGui::BeginDisabled(NavigationAgentsDraft.Num() >= MaxAgents);
+	if (ImGui::Button("Add Agent"))
+	{
+		NavigationAgentsDraft.Add(NavigationAgentsDraft.IsEmpty() ? FNavAgentProperties{} : NavigationAgentsDraft[NavigationAgentsDraft.Num() - 1]);
+		bNavigationSettingsSaveFailed = false;
+	}
+	ImGui::EndDisabled();
+	ImGui::SameLine();
+	if (ImGui::Button("Reset to Defaults"))
+	{
+		NavigationAgentsDraft = {FNavAgentProperties{}};
+		bNavigationSettingsSaveFailed = false;
+	}
+
 	if (ValidationError)
 		ImGui::TextColored(EditorColor::ToVec4(EditorColor::Warning), "%s", ValidationError);
 	else if (bNavigationSettingsSaveFailed)
@@ -2314,12 +2346,12 @@ void UEditorEngine::DrawNavigationSettings()
 	ImGui::BeginDisabled(ValidationError != nullptr || !EditorSettings || IsPlaying());
 	if (ImGui::Button("Save"))
 	{
-		FNavAgentProperties& SavedAgent = EditorSettings->GetMutableSettings().NavigationAgent;
-		const FNavAgentProperties PreviousAgent = SavedAgent;
-		SavedAgent = NavigationAgentDraft;
+		TArray<FNavAgentProperties>& SavedAgents = EditorSettings->GetMutableSettings().NavigationAgents;
+		const TArray<FNavAgentProperties> PreviousAgents = SavedAgents;
+		SavedAgents = NavigationAgentsDraft;
 		bNavigationSettingsSaveFailed = !EditorSettings->SaveSettings();
 		if (bNavigationSettingsSaveFailed)
-			SavedAgent = PreviousAgent;
+			SavedAgents = PreviousAgents;
 		else
 			ImGui::CloseCurrentPopup();
 	}
@@ -2404,19 +2436,18 @@ void UEditorEngine::DrawPIEDebug(UWorld* World, const FMatrix& ViewProjection)
 	FLineBatcher* LineBatcher = World->LineBatcher.get();
 
 	// root는 바닥 높이라 가려지기 쉬우므로 깊이 테스트 없이 따로 그린다 (항상 위에 보임)
-	if (Settings.ShowFlags.RootBone || Settings.ShowFlags.NavMesh)
+
+	if (Settings.ShowFlags.NavMesh)
 	{
 		LineBatcher->BeginFrame();
-		if (Settings.ShowFlags.RootBone)
-		{
-			DrawSkeletalRootDebug(World, LineBatcher);
-		}
+		FNavigationDebug::DrawNavMeshLines(World, LineBatcher);
+		LineBatcher->OnRender(ViewProjection);
+	}
 
-		if (Settings.ShowFlags.NavMesh)
-		{
-			FNavigationDebug::DrawNavMesh(World, LineBatcher);
-		}
-
+	if (Settings.ShowFlags.RootBone)
+	{
+		LineBatcher->BeginFrame();
+		DrawSkeletalRootDebug(World, LineBatcher);
 		LineBatcher->SetDepthTest(false);
 		LineBatcher->OnRender(ViewProjection);
 		LineBatcher->SetDepthTest(true);
