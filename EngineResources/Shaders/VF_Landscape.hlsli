@@ -11,7 +11,8 @@ cbuffer LandscapeVertexParameters : register(b12)
 cbuffer LandscapeLODParameters : register(b11)
 {
     float LandscapeLOD;
-    float3 LandscapeLODPadding;
+    uint LandscapeEdgeStitching;
+    float2 LandscapeLODPadding;
     float4 LandscapeNeighborLODs; // -X, +X, -Y, +Y
 };
 
@@ -56,10 +57,13 @@ float3 LandscapePositionWithNeighbors(uint2 Grid, uint2 Subsection, uint BaseLOD
 {
     uint Q = ((LandscapeSubsectionSizeQuads + 1) >> BaseLOD) - 1;
     float LOD = float(BaseLOD);
-    if (Grid.x == 0 && Subsection.x == 0) LOD = max(LOD, LandscapeNeighborLODs.x);
-    if (Grid.x == Q && Subsection.x + 1 == LandscapeNumSubsections) LOD = max(LOD, LandscapeNeighborLODs.y);
-    if (Grid.y == 0 && Subsection.y == 0) LOD = max(LOD, LandscapeNeighborLODs.z);
-    if (Grid.y == Q && Subsection.y + 1 == LandscapeNumSubsections) LOD = max(LOD, LandscapeNeighborLODs.w);
+    if (LandscapeEdgeStitching != 0)
+    {
+        if (Grid.x == 0 && Subsection.x == 0) LOD = max(LOD, LandscapeNeighborLODs.x);
+        if (Grid.x == Q && Subsection.x + 1 == LandscapeNumSubsections) LOD = max(LOD, LandscapeNeighborLODs.y);
+        if (Grid.y == 0 && Subsection.y == 0) LOD = max(LOD, LandscapeNeighborLODs.z);
+        if (Grid.y == Q && Subsection.y + 1 == LandscapeNumSubsections) LOD = max(LOD, LandscapeNeighborLODs.w);
+    }
     // The outer interpolation already applies OwnMorph. Remove that contribution
     // here so equal-level neighbors converge to max(own LOD, neighbor LOD), rather
     // than morphing the edge twice. The parent topology is evaluated at alpha 0.

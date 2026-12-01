@@ -42,6 +42,20 @@ namespace
 	std::atomic<uint32> GCascadeCount{4};
 	std::atomic<float> GCascadeLogRatio{0.8f};
 
+	TSharedPtr<const FLandscapeViewLODData> PrepareLandscapeLODs(const FScene& Scene,
+	    const FViewContext& View, FSceneRenderData& Data)
+	{
+		const auto Options = LandscapeRender::GetDebugOptions(&Scene, View.ViewIndex);
+		const auto Current = FLandscapeComponentSceneProxy::BuildViewLODs(Scene, View);
+		bool bCapture = false;
+		const auto Effective = Data.LandscapeLODState.Update(&Scene, Current, Options, bCapture);
+		Data.LandscapeDebugViewIndex = View.ViewIndex;
+		if (bCapture)
+			FLog::Log(ELogVerbosity::Info, "Landscape View {}: captured {} components (continuous LODs, including culled neighbors).",
+			    View.ViewIndex, Effective->Components.size());
+		return Effective;
+	}
+
 	struct FDecalItemRef
 	{
 		const FPrimitiveSceneProxy* Proxy;
@@ -192,7 +206,7 @@ void FSceneRenderer::InitViews(FRenderer* Renderer, const FSceneRenderOptions& O
 	World->AddRenderedViewLocation(View.ViewLocation);
 
 	// 월드 프리미티브 수집 및 절두체 컬링
-	CachedViewContext.LandscapeLODs = FLandscapeComponentSceneProxy::BuildViewLODs(World->GetScene(), CachedViewContext);
+	CachedViewContext.LandscapeLODs = PrepareLandscapeLODs(World->GetScene(), CachedViewContext, RenderData);
 	GatherRenderPackets(World->GetScene(), RenderData, CachedViewContext, &View.Frustum, Renderer);
 	RenderData.AmbientLight = World->GetScene().GetAmbientLight(View.bGameView);
 
@@ -1162,7 +1176,7 @@ void FSceneRenderer::GatherRenderPackets(FScene& Scene, FSceneRenderData& Data,
 {
 	FViewContext View = InputView;
 	if (!View.LandscapeLODs)
-		View.LandscapeLODs = FLandscapeComponentSceneProxy::BuildViewLODs(Scene, View);
+		View.LandscapeLODs = PrepareLandscapeLODs(Scene, View, Data);
 	Data.ResetFrame();
 	FRenderQueue& RenderQueue = Data.RenderQueue;
 	FRenderStats& RenderStats = Data.RenderStats;

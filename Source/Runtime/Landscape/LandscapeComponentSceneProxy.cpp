@@ -45,6 +45,7 @@ TSharedPtr<const FLandscapeViewLODData> FLandscapeComponentSceneProxy::BuildView
 		if (Grid.empty()) Grid.resize(Heightmap->GetComponentsX() * Heightmap->GetComponentsY(), -1);
 		Grid[Layer] = int32(Nodes.size());
 		Nodes.push_back({Proxy, Heightmap, Layer, LOD, Forced >= 0});
+		Result->Identities[Proxy] = {Component->GetUUID(), Component->GetHeightmapResource(), Component->GetSharedBuffers()->GetConfig().GetKey()};
 	}
 	for (auto& Node : Nodes)
 	{

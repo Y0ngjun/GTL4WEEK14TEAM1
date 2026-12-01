@@ -3,15 +3,32 @@
 #include "Core/Types.h"
 #include "Containers/Array.h"
 #include <unordered_map>
+#include <cmath>
 
 // Per-view values; never mutate a shared vertex factory while gathering views.
 struct alignas(16) FLandscapeLODParameters
 {
 	float LOD = 0.0f;
-	float Padding[3]{};
+	uint32 EdgeStitching = 1;
+	float Padding[2]{};
 	float NeighborLODs[4]{}; // -X, +X, -Y, +Y
 };
 static_assert(sizeof(FLandscapeLODParameters) == 32);
+
+class FPrimitiveSceneProxy;
+struct FLandscapeViewLODData
+{
+	struct FIdentity
+	{
+		uint32 ComponentUUID;
+		// Retain the resource so a recycled allocation cannot match a stale snapshot.
+		TSharedPtr<const void> Heightmap;
+		uint32 GridKey;
+		bool operator==(const FIdentity&) const = default;
+	};
+	std::unordered_map<const FPrimitiveSceneProxy*, FLandscapeLODParameters> Components;
+	std::unordered_map<const FPrimitiveSceneProxy*, FIdentity> Identities;
+};
 
 struct ID3D11Device;
 class FVertexBuffer;
@@ -42,6 +59,46 @@ struct FLandscapeGridConfig
 
 namespace LandscapeRender
 {
+	// Session-only debug settings, independently controlled for each viewport.
+	struct FDebugOptions
+	{
+		bool bFreezeLOD = false;
+		bool bMorphing = true;
+		bool bEdgeStitching = true;
+		uint64 FreezeRevision = 0;
+	};
+	FDebugOptions GetDebugOptions(const void* Scene, int32 ViewIndex);
+	void SetDebugOptions(const void* Scene, int32 ViewIndex, FDebugOptions Options);
+
+	// CPU-only snapshot state. Scene/proxy/resource changes invalidate the whole table.
+	struct FViewLODState
+	{
+		TSharedPtr<const FLandscapeViewLODData> Snapshot;
+		const void* Scene = nullptr;
+		uint64 FreezeRevision = 0;
+
+		TSharedPtr<const FLandscapeViewLODData> Update(const void* InScene,
+		    TSharedPtr<const FLandscapeViewLODData> Current, const FDebugOptions& Options, bool& bCaptured)
+		{
+			const bool bCompatible = Snapshot && Scene == InScene && Snapshot->Identities == Current->Identities;
+			bCaptured = Options.bFreezeLOD && (!bCompatible || FreezeRevision != Options.FreezeRevision);
+			if (!Options.bFreezeLOD || !bCompatible) Snapshot = std::move(Current);
+			Scene = InScene;
+			FreezeRevision = Options.FreezeRevision;
+			if (Options.bMorphing && Options.bEdgeStitching) return Snapshot;
+			auto Effective = MakeShared<FLandscapeViewLODData>(*Snapshot);
+			for (auto& [Proxy, Params] : Effective->Components)
+			{
+				if (!Options.bMorphing)
+				{
+					Params.LOD = std::floor(Params.LOD);
+					for (float& Neighbor : Params.NeighborLODs) Neighbor = std::floor(Neighbor);
+				}
+				Params.EdgeStitching = Options.bEdgeStitching ? 1u : 0u;
+			}
+			return Effective;
+		}
+	};
 	// GPU 업로드 전의 임시 데이터. 실패하면 두 배열 모두 비운다.
 	bool BuildGrid(const FLandscapeGridConfig& Config, TArray<FLandscapeVertex>& OutVertices, TArray<uint32>& OutIndices);
 	bool BuildLODIndices(const FLandscapeGridConfig& Config, int32 LOD, TArray<uint32>& OutIndices);

@@ -72,6 +72,9 @@ struct FSceneRenderData
 	};
 
 	FRenderQueue RenderQueue;
+	// Raw continuous LODs survive frame resets, before debug morph quantization.
+	LandscapeRender::FViewLODState LandscapeLODState;
+	int32 LandscapeDebugViewIndex = -1;
 	FRenderStats RenderStats;
 	TArray<FPrimitiveSceneProxy*> VisibleProxies;
 	TArray<FGatherChunk> GatherChunks;
@@ -137,6 +140,10 @@ struct FSceneRenderData
 
 	void ResetScene()
 	{
+		if (LandscapeDebugViewIndex >= 0)
+			LandscapeRender::SetDebugOptions(LandscapeLODState.Scene, LandscapeDebugViewIndex, {});
+		LandscapeLODState = {};
+		LandscapeDebugViewIndex = -1;
 		ResetFrame();
 		for (FGatherChunk& Chunk : GatherChunks)
 		{
