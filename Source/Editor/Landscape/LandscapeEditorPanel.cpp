@@ -156,6 +156,20 @@ void FLandscapeEditorPanel::OnRender()
 	bFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 	const bool bEnabled = CanEdit && CanEdit() && GetWorld && GetWorld();
 	ImGui::BeginDisabled(!bEnabled);
+	EditorStyle::PushSelectedButton(true);
+	ImGui::Button("Manage");
+	EditorStyle::PopSelectedButton(true);
+	ImGui::SameLine();
+	ImGui::BeginDisabled();
+	ImGui::Button("Sculpt");
+	ImGui::EndDisabled();
+	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Sculpt tools are not implemented yet.");
+	ImGui::SameLine();
+	ImGui::BeginDisabled();
+	ImGui::Button("Paint");
+	ImGui::EndDisabled();
+	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Paint tools are not implemented yet.");
+	ImGui::SeparatorText("New Landscape");
 	if (ImGui::RadioButton("Create New", !bImportMode)) { bImportMode = false; Status.clear(); }
 	ImGui::SameLine();
 	if (ImGui::RadioButton("Import from File", bImportMode)) { bImportMode = true; Status.clear(); }

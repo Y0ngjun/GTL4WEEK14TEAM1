@@ -67,6 +67,10 @@ public:
 
 	// Active View의 입력과 Picking 결과만 Gizmo 및 선택 상태에 반영한다.
 	void UpdateGizmoAndPicking();
+	ELevelEditorMode GetEditorMode() const { return EditorMode; }
+	bool CanChangeEditorMode() const;
+	void SetEditorMode(ELevelEditorMode Mode);
+	bool AllowsViewportSelection() const { return IsPlaying() || EditorMode == ELevelEditorMode::Select; }
 	// PIE 게임 화면 위에 Settings > Debug Draw (PIE)에서 켠 디버그 표시를 그린다.
 	void DrawPIEDebug(UWorld* World, const FMatrix& ViewProjection);
 	// 위젯 에디터가 미리보기 텍스처를 그릴 때 쓴다. 초기화 전에는 nullptr이다.
@@ -211,6 +215,7 @@ private:
 	FOutputLogPanel* OutputLogPanel = nullptr;
 
 	FLandscapeEditorPanel* LandscapePanel = nullptr;
+	ELevelEditorMode EditorMode = ELevelEditorMode::Select;
 	FDetailsPanel* DetailsPanel = nullptr;
 	TUniquePtr<FEditorSettingsManager> EditorSettings;
 	FViewportsPanel* ViewportsPanel = nullptr;

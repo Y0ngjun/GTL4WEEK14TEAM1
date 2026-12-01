@@ -4,6 +4,7 @@
 
 #include "Editor/EditorUI/EditorPanel.h"
 #include "Editor/EditorUI/EditorCommand.h"
+#include "Editor/LevelEditor/LevelEditorMode.h"
 #include "Editor/KurisuEd/PlayInEditorDataTypes.h"
 
 class FLevelEditorToolbar
@@ -49,17 +50,26 @@ public:
 		GetScaleSnapSize = std::move(InGetScaleSnapSize);
 		DrawScaleSnapMenu = std::move(InDrawScaleSnapMenu);
 	}
-	void SetLandscapeAction(std::function<void()> Action) { OpenLandscape = std::move(Action); }
+	void SetEditorModeBinding(std::function<ELevelEditorMode()> InGetMode,
+		std::function<void(ELevelEditorMode)> InSetMode, std::function<bool()> InCanChangeMode)
+	{
+		GetEditorMode = std::move(InGetMode);
+		SetEditorMode = std::move(InSetMode);
+		CanChangeEditorMode = std::move(InCanChangeMode);
+	}
 	void Draw();
 
 	static constexpr float Height = 40.0f;
 
 private:
+	void DrawEditorModeMenu();
 	void DrawPlacementGroup();
 	void DrawPlayGroup();
 	void DrawPlayModeMenu();
 
-	std::function<void()> OpenLandscape;
+	std::function<ELevelEditorMode()> GetEditorMode;
+	std::function<void(ELevelEditorMode)> SetEditorMode;
+	std::function<bool()> CanChangeEditorMode;
 	bool bIsOpen = true;
 	TArray<FEditorCommand> Commands;
 	std::function<EPlayModeType()> GetPlayMode;
