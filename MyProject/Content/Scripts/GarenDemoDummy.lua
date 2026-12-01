@@ -58,6 +58,7 @@ local function PublishState()
 	SetGameValue("GarenDemo.DummyHP", S.HP)
 	SetGameValue("GarenDemo.DummyMaxHP", MaxHP)
 	SetGameValue("GarenDemo.DummyAlive", S.Dead and 0 or 1)
+	SetGameValue("GarenDemo.TotalDamage", S.TotalDamage or 0)
 end
 
 local function DamageNumber(Amount, bCrit)
@@ -93,6 +94,7 @@ function BeginPlay()
 	S.HP = MaxHP
 	S.Dead = false
 	S.Clock = 0.0
+	S.TotalDamage = 0
 	S.NextTaunt = 8.0
 	SetGameValue("GarenDemo.PendingDamage", 0)
 	SetGameValue("GarenDemo.PendingCrit", 0)
@@ -123,6 +125,7 @@ function Tick(DeltaTime)
 		SetGameValue("GarenDemo.PendingDamage", 0)
 		SetGameValue("GarenDemo.PendingCrit", 0)
 		if not S.Dead then
+			S.TotalDamage = (S.TotalDamage or 0) + math.min(Pending, S.HP)
 			S.HP = S.HP - Pending
 			S.LastHitTime = S.Clock
 			DamageNumber(math.floor(Pending), bCrit)

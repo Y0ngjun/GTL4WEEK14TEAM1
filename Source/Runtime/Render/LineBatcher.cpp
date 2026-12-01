@@ -7,10 +7,10 @@
 
 #include "UObject/UObjectIterator.h"
 
-FLineBatcher::~FLineBatcher()
-{
-	delete[] VertexBufferBase;
-}
+#include <algorithm>
+
+FLineBatcher::~FLineBatcher() = default;
+
 
 bool FLineBatcher::Init(FRenderer* InRenderer, UWorld* InWorld)
 {
@@ -23,7 +23,7 @@ bool FLineBatcher::Init(FRenderer* InRenderer, UWorld* InWorld)
 	PipelineState.Topology = EPrimitiveTopology::LineList;
 
 	MaxVertices = 65536;
-	VertexBufferBase = new FLineBatchVertex[MaxVertices];
+	Vertices.Reserve(MaxVertices);
 
 	VertexBuffer = RenderCommand::CreateDynamicVertexBuffer(sizeof(FLineBatchVertex) * MaxVertices, sizeof(FLineBatchVertex));
 
@@ -47,19 +47,15 @@ void FLineBatcher::BuildVertexBuffer()
 
 void FLineBatcher::BeginFrame()
 {
-	VertexBufferPtr = VertexBufferBase;
-	VertexCount = 0;
+	Vertices.Reset();
 }
 
 void FLineBatcher::AddLine(const FVector& A, const FVector& B, const FVector4& Color)
 {
-	if (VertexCount + 2 > MaxVertices)
-		return; // 넘치면 버림
-
-	*VertexBufferPtr++ = {A, FVector2(), Color};
-	*VertexBufferPtr++ = {B, FVector2(), Color};
-
-	VertexCount += 2;
+	// 예전에는 GPU 버퍼(65536 정점)를 넘으면 버렸다. 큰 맵의 내비메시 와이어처럼 선이 많으면
+	// 뒤에 추가된 부분(맵의 한 구역, 외곽선, 경로)이 통째로 안 보였으므로 모두 모아 두고 나눠 그린다.
+	Vertices.Add({A, FVector2(), Color});
+	Vertices.Add({B, FVector2(), Color});
 }
 
 namespace
@@ -187,18 +183,24 @@ void FLineBatcher::Flush()
 	RenderCommand::BindVertexBuffer(VertexBuffer.get());
 	RenderCommand::BindConstantBuffer(0, CB.get(), EShaderBindFlagBits::Vertex);
 
-	RenderCommand::Draw(VertexCount, 0);
+	// GPU 버퍼보다 많으면 나눠 올려 그린다.
+	const uint32 TotalCount = static_cast<uint32>(Vertices.Num());
+	for (uint32 Start = 0; Start < TotalCount; Start += MaxVertices)
+	{
+		const uint32 Count = std::min(TotalCount - Start, MaxVertices);
+		RenderCommand::UpdateBufferData(VertexBuffer.get(), Vertices.GetData() + Start, sizeof(FLineBatchVertex) * Count);
+		RenderCommand::Draw(Count, 0);
+	}
 }
 
 void FLineBatcher::OnRender(const FMatrix& ViewProjection)
 {
-	if (VertexCount == 0)
+	if (Vertices.IsEmpty())
 	{
 		return;
 	}
 
 	FMatrix VP = ViewProjection;
-	RenderCommand::UpdateBufferData(VertexBuffer.get(), VertexBufferBase, sizeof(FLineBatchVertex) * VertexCount);
 	RenderCommand::UpdateBufferData(CB.get(), &VP, sizeof(FMatrix));
 
 	Flush();

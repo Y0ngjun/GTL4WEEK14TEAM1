@@ -57,6 +57,9 @@ class UEditorEngine : public UEngine
 {
 	GENERATED_BODY()
 public:
+	UEditorEngine();
+	~UEditorEngine() override;
+
 	FEngineConfig GetConfig() const override;
 	bool Init() override;
 	void Tick(float DeltaTime) override;
@@ -324,6 +327,7 @@ private:
 	void OpenNavigationSettings();
 	void DrawNavigationSettings();
 	TArray<FNavAgentProperties> NavigationAgentsDraft;
+	FNavigationBuildSettings NavigationBuildSettingsDraft;
 	bool bNavigationSettingsRequested = false;
 	bool bNavigationSettingsSaveFailed = false;
 	void QueueProjectThumbnail(bool bOnlyIfMissing = false);

@@ -27,6 +27,17 @@ struct FNavAgentProperties
 	const char* GetValidationError() const;
 };
 
+// 모든 에이전트가 공유하는 단일 타일 빌드 설정.
+struct FNavigationBuildSettings
+{
+	float CellSize = 25.0f;
+	int MaxGridCells = 4 * 1024 * 1024;
+	// 기준 셀 크기는 유지하고, 격자 한도를 넘으면 빌드마다 필요한 만큼만 키운다.
+	bool bAutoCellSize = false;
+
+	const char* GetValidationError() const;
+};
+
 struct FNavigationBuildResult
 {
 	int MeshComponentCount = 0;
@@ -35,6 +46,7 @@ struct FNavigationBuildResult
 	int TriangleCount = 0;
 	int GridSizeX = 0;
 	int GridSizeZ = 0;
+	float EffectiveCellSize = 0.0f;
 	int WalkableSpanCount = 0;
 	int SpanCount = 0;
 	int FilteredWalkableSpanCount = 0;

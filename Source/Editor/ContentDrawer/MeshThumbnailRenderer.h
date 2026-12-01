@@ -6,6 +6,7 @@
 #include <imgui.h>
 
 #include <filesystem>
+#include <deque>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -62,6 +63,13 @@ private:
 		fs::file_time_type LastWriteTime{};
 	};
 
+	struct FAssetThumbnailLookup
+	{
+		FPendingRequest Request;
+		double NextCheckTime = 0.0;
+		bool bCheckQueued = false;
+	};
+
 	bool EnsurePreviewScene(UEditorEngine& Engine);
 	void RenderMeshToCache(const FPendingRequest& Request, UEditorEngine& Engine, FRenderer* Renderer);
 
@@ -74,5 +82,8 @@ private:
 	bool bPreviewInitFailed = false;
 
 	std::unordered_map<std::string, FThumbnailEntry> Cache;
+	// 입력 경로 -> 정규 경로/파일 시각. 텍스처 수명은 기존 Cache에서 관리한다.
+	std::unordered_map<std::string, FAssetThumbnailLookup> AssetLookups;
+	std::deque<FString> PendingAssetChecks;
 	std::vector<FPendingRequest> PendingQueue;
 };

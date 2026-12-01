@@ -109,17 +109,22 @@ UNavigationSystemV1* UNavigationSystemV1::GetCurrent(UWorld* World)
 	return World ? World->GetNavigationSystem() : nullptr;
 }
 
-FNavigationBuildResult UNavigationSystemV1::Build(const FNavAgentProperties& Agent)
+FNavigationBuildResult UNavigationSystemV1::Build(const FNavAgentProperties& Agent, const FNavigationBuildSettings& Settings)
 {
 	TArray<FNavAgentProperties> Agents;
 	Agents.Add(Agent);
-	return Build(Agents);
+	return Build(Agents, Settings);
 }
 
-FNavigationBuildResult UNavigationSystemV1::Build(const TArray<FNavAgentProperties>& Agents)
+FNavigationBuildResult UNavigationSystemV1::Build(const TArray<FNavAgentProperties>& Agents, const FNavigationBuildSettings& Settings)
 {
 	Clear();
 	FNavigationBuildResult Result;
+	if (const char* Error = Settings.GetValidationError())
+	{
+		Result.FailedAt = Error;
+		return Result;
+	}
 	const auto* World = Cast<UWorld>(GetOuter());
 	if (!World)
 	{
@@ -171,7 +176,7 @@ FNavigationBuildResult UNavigationSystemV1::Build(const TArray<FNavAgentProperti
 		FAgentNavMesh Entry;
 		Entry.Agent = Agents[Index];
 		FNavigationBuildResult MeshResult = Entry.NavMesh->Build(Vertices.GetData(), Vertices.Num() / 3,
-			Triangles.GetData(), Triangles.Num() / 3, Entry.Agent, true);
+			Triangles.GetData(), Triangles.Num() / 3, Entry.Agent, true, Settings);
 		MeshResult.MeshComponentCount = Result.MeshComponentCount;
 		MeshResult.LandscapeCount = Result.LandscapeCount;
 		if (MeshResult.FailedAt)

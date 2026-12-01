@@ -145,6 +145,26 @@ void FGameViewportClient::LostFocus()
 	}
 }
 
+bool FGameViewportClient::WorldToHUD(const FVector& WorldPosition, FVector2* OutPosition) const
+{
+	const FViewContext& View = LastRenderedView;
+	if (!OutPosition || View.Width == 0 || View.Height == 0 || Width == 0 || Height == 0)
+		return false;
+
+	// 엔진의 행 벡터 규약: 클립 = 위치 * ViewProjection
+	const FVector4 Clip = FVector4(WorldPosition.X, WorldPosition.Y, WorldPosition.Z, 1.0f) * View.ViewProjection;
+	if (!std::isfinite(Clip.W) || Clip.W <= 1.0e-4f)
+		return false;
+
+	const float NdcX = Clip.X / Clip.W;
+	const float NdcY = Clip.Y / Clip.W;
+	// PaintUI와 같은 배율 (화면 높이 / 1080)로 나눠 위젯 Offsets와 같은 단위로 맞춘다
+	const float Scale = static_cast<float>(Height) / UIDesignHeight;
+	OutPosition->X = (NdcX + 1.0f) * 0.5f * static_cast<float>(Width) / Scale;
+	OutPosition->Y = (1.0f - NdcY) * 0.5f * static_cast<float>(Height) / Scale;
+	return true;
+}
+
 bool FGameViewportClient::ScreenToWorldRay(float X, float Y, FRay* OutRay)
 {
 	const FRect& DisplayRect = GetRect();

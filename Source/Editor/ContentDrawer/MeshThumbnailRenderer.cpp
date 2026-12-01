@@ -355,8 +355,13 @@ ImTextureID FMeshThumbnailRenderer::GetOrRequestAssetThumbnail(const FString& As
 	if (AssetPathOrKey.empty())
 		return ImTextureID_Invalid;
 
-	// 디스크 기반 에셋(.mat, .obj, .fbx.bin, .anim.bin 등) — ContentDrawerPanel과 동일한 정규 경로 캐시 키 사용
+	const double Now = ImGui::GetTime();
+	auto Found = AssetLookups.find(AssetPathOrKey);
+	// 경로와 파일 시각을 재사용한다. 외부 수정 감지는 프레임당 한 에셋으로 분산한다.
+	if (Found == AssetLookups.end())
 	{
+		FAssetThumbnailLookup Lookup;
+		Lookup.NextCheckTime = Now + 2.0;
 		const FString Resolved = FAssetUtils::ResolveAssetFilePath(AssetPathOrKey);
 		fs::path FilePath = FPaths::FromUtf8(Resolved.empty() ? AssetPathOrKey : Resolved);
 		if (FilePath.is_relative())
@@ -366,23 +371,40 @@ ImTextureID FMeshThumbnailRenderer::GetOrRequestAssetThumbnail(const FString& As
 		if (fs::is_regular_file(FilePath, Ec))
 		{
 			const fs::path AbsPath = fs::absolute(FilePath, Ec).lexically_normal();
-			const FString CacheKey = FPaths::ToUtf8(AbsPath);
-			if (IsSupportedMeshFile(AbsPath, CacheKey))
-				return GetOrRequestThumbnail(AbsPath, CacheKey, fs::last_write_time(AbsPath, Ec));
+			if (!Ec)
+			{
+				const FString CacheKey = FPaths::ToUtf8(AbsPath);
+				if (IsSupportedMeshFile(AbsPath, CacheKey))
+				{
+					const auto Modified = fs::last_write_time(AbsPath, Ec);
+					if (!Ec)
+						Lookup.Request = {AbsPath, CacheKey, Modified};
+				}
+			}
 		}
-	}
 
-	// 내장 에셋("DefaultMaterial", "Cube", "Sphere" 등)
-	if (URenderAsset* Loaded = UAssetManager::FindLoadedAsset(AssetPathOrKey))
-	{
-		if (Loaded->IsA<UMaterial>())
-			return GetOrRequestThumbnail({}, "builtin_mat:" + AssetPathOrKey, fs::file_time_type{});
-		if (Loaded->IsA<UStaticMesh>())
-			return GetOrRequestThumbnail({}, "builtin_mesh:" + AssetPathOrKey, fs::file_time_type{});
-		if (Loaded->IsA<USkeletalMesh>())
-			return GetOrRequestThumbnail({}, "builtin_skel:" + AssetPathOrKey, fs::file_time_type{});
+		if (Lookup.Request.Utf8Path.empty())
+		{
+			if (URenderAsset* Loaded = UAssetManager::FindLoadedAsset(AssetPathOrKey))
+			{
+				if (Loaded->IsA<UMaterial>())
+					Lookup.Request.Utf8Path = "builtin_mat:" + AssetPathOrKey;
+				else if (Loaded->IsA<UStaticMesh>())
+					Lookup.Request.Utf8Path = "builtin_mesh:" + AssetPathOrKey;
+				else if (Loaded->IsA<USkeletalMesh>())
+					Lookup.Request.Utf8Path = "builtin_skel:" + AssetPathOrKey;
+			}
+		}
+		Found = AssetLookups.insert_or_assign(AssetPathOrKey, std::move(Lookup)).first;
 	}
-	return ImTextureID_Invalid;
+	else if (Now >= Found->second.NextCheckTime && !Found->second.bCheckQueued)
+	{
+		PendingAssetChecks.push_back(AssetPathOrKey);
+		Found->second.bCheckQueued = true;
+	}
+	const FPendingRequest& Request = Found->second.Request;
+	return Request.Utf8Path.empty() ? ImTextureID_Invalid
+	                               : GetOrRequestThumbnail(Request.FilePath, Request.Utf8Path, Request.LastWriteTime);
 }
 
 ImTextureID FMeshThumbnailRenderer::GetOrRequestThumbnail(
@@ -426,6 +448,12 @@ ImTextureID FMeshThumbnailRenderer::GetOrRequestThumbnail(
 
 void FMeshThumbnailRenderer::RenderPending(UEditorEngine& Engine, FRenderer* Renderer)
 {
+	// FIFO로 갱신 기회를 분배해 앞쪽 슬롯만 계속 재검사되는 것을 막는다.
+	if (!PendingAssetChecks.empty())
+	{
+		AssetLookups.erase(PendingAssetChecks.front());
+		PendingAssetChecks.pop_front();
+	}
 	if (PendingQueue.empty() || !Renderer || bPreviewInitFailed)
 	{
 		return;
@@ -671,6 +699,8 @@ void FMeshThumbnailRenderer::ClearPendingQueue()
 
 void FMeshThumbnailRenderer::InvalidatePath(const FString& Utf8Path)
 {
+	AssetLookups.clear();
+	PendingAssetChecks.clear();
 	Cache.erase(Utf8Path);
 	PendingQueue.erase(
 	    std::remove_if(PendingQueue.begin(), PendingQueue.end(),
@@ -686,6 +716,8 @@ void FMeshThumbnailRenderer::InvalidateDirectoryPrefix(const FString& Utf8DirPre
 		return;
 	}
 
+	AssetLookups.clear();
+	PendingAssetChecks.clear();
 	const auto MatchesPrefix = [&Utf8DirPrefix](const std::string& Path)
 	{
 		if (Path == Utf8DirPrefix)
@@ -721,6 +753,8 @@ void FMeshThumbnailRenderer::InvalidateDirectoryPrefix(const FString& Utf8DirPre
 
 void FMeshThumbnailRenderer::Release()
 {
+	AssetLookups.clear();
+	PendingAssetChecks.clear();
 	PendingQueue.clear();
 	Cache.clear();
 	StaticMeshComp = nullptr;

@@ -117,6 +117,9 @@ public:
 	static constexpr float UIDesignHeight = 1080.0f;
 
 	bool ScreenToWorldRay(float X, float Y, FRay* OutRay);
+	// 월드 위치를 마지막으로 그린 뷰로 투영해 HUD 좌표(왼쪽 위 원점, 화면 높이 1080 기준 단위)로 돌려준다.
+	// 카메라 뒤에 있으면 false. 머리 위 체력바처럼 월드 위치를 따라가는 위젯에 쓴다.
+	bool WorldToHUD(const FVector& WorldPosition, FVector2* OutPosition) const;
 
 protected:
 	virtual bool HandleUIKey(int32 Key, bool bDown);

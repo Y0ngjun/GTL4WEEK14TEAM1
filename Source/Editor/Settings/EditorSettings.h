@@ -14,6 +14,7 @@ struct FEditorSettings
 {
 	// 지원 내비게이션 에이전트. 0번이 기본 에이전트이며 항상 하나 이상 있다.
 	TArray<FNavAgentProperties> NavigationAgents{FNavAgentProperties{}};
+	FNavigationBuildSettings NavigationBuildSettings;
 
 	const uint32 DirectionalShadowMapSizePerLevels[5] = {256, 512, 1024, 2048, 4096};
 	const uint32 PointShadowMapSizePerLevels[5] = {128, 256, 512, 1024, 2048};

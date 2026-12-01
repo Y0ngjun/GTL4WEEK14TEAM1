@@ -41,11 +41,10 @@ private:
 
 	FShaderProgram* LineShader;
 	FPipelineState PipelineState;
-	FLineBatchVertex* VertexBufferBase;
-	FLineBatchVertex* VertexBufferPtr;
+	// 한 프레임에 모은 선 정점. 개수 제한 없이 모으고, 그릴 때 GPU 버퍼 크기(MaxVertices)씩 나눠 그린다.
+	TArray<FLineBatchVertex> Vertices;
 	TUniquePtr<FConstantBuffer> CB;
-	uint32 VertexCount;
 
-	uint32 MaxVertices = 0;
+	uint32 MaxVertices = 0; // GPU 버퍼 한 번에 담는 정점 수 (짝수: 선 하나가 쪼개지지 않게)
 	TUniquePtr<FVertexBuffer> VertexBuffer;
 };

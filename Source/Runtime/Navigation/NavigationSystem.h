@@ -23,8 +23,8 @@ public:
 	static UNavigationSystemV1* GetCurrent(UWorld* World);
 
 	// 지원 에이전트마다 내비메시를 굽는다. 하나라도 실패하면 모두 비우고 실패 결과를 돌려준다.
-	FNavigationBuildResult Build(const TArray<FNavAgentProperties>& Agents);
-	FNavigationBuildResult Build(const FNavAgentProperties& Agent = {});
+	FNavigationBuildResult Build(const TArray<FNavAgentProperties>& Agents, const FNavigationBuildSettings& Settings = {});
+	FNavigationBuildResult Build(const FNavAgentProperties& Agent = {}, const FNavigationBuildSettings& Settings = {});
 
 	// 기본 에이전트 내비메시로 질의한다.
 	FNavigationPathResult FindPathToLocationSynchronously(const FVector& Start, const FVector& Goal);

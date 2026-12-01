@@ -12,10 +12,9 @@
 
 namespace
 {
-	constexpr float CellSize = 25.0f;
+	constexpr float DefaultCellSize = 25.0f;
 	constexpr float CellHeight = 10.0f;
 	constexpr unsigned short WalkFlag = 1;
-	constexpr int MaxGridCells = 4 * 1024 * 1024;
 	constexpr int MaxSearchNodes = 2048;
 	constexpr int MaxPathPolygons = 512;
 
@@ -101,11 +100,20 @@ namespace
 	}
 }
 
+const char* FNavigationBuildSettings::GetValidationError() const
+{
+	if (!std::isfinite(CellSize) || CellSize <= 0.0f)
+		return "Cell size must be finite and greater than zero.";
+	if (MaxGridCells <= 0 || MaxGridCells > 4096 * 4096)
+		return "Max grid cells must be between 1 and 16777216 (4096 x 4096).";
+	return nullptr;
+}
+
 const char* FNavAgentProperties::GetValidationError() const
 {
 	if (!std::isfinite(Height) || Height < CellHeight * 3 || Height >= RC_SPAN_MAX_HEIGHT * CellHeight)
 		return "Agent height must be at least 30 cm and within the heightfield range.";
-	if (!std::isfinite(Radius) || Radius < 0.0f || Radius > 127 * CellSize)
+	if (!std::isfinite(Radius) || Radius < 0.0f || Radius > 127 * DefaultCellSize)
 		return "Agent radius must be between 0 and 3175 cm.";
 	if (!std::isfinite(MaxStepHeight) || MaxStepHeight < 0.0f || MaxStepHeight >= RC_SPAN_MAX_HEIGHT * CellHeight)
 		return "Max step height must be non-negative and within the heightfield range.";
@@ -175,11 +183,17 @@ bool FRecastNavMesh::RestoreTileData(TArray<uint8>&& Data)
 }
 
 FNavigationBuildResult FRecastNavMesh::Build(const float* Vertices, int VertexCount, const int* Triangles,
-	int TriangleCount, const FNavAgentProperties& Agent, bool bBuildHeightDetail)
+	int TriangleCount, const FNavAgentProperties& Agent, bool bBuildHeightDetail, const FNavigationBuildSettings& Settings)
 {
 	Reset();
 	FNavigationBuildResult Result;
 	Result.TriangleCount = TriangleCount;
+	if (const char* Error = Settings.GetValidationError())
+	{
+		Result.FailedAt = Error;
+		return Result;
+	}
+	float CellSize = Settings.CellSize;
 	if (VertexCount < 3 || TriangleCount < 1)
 	{
 		Result.FailedAt = "no navigation geometry";
@@ -190,18 +204,64 @@ FNavigationBuildResult FRecastNavMesh::Build(const float* Vertices, int VertexCo
 		Result.FailedAt = "invalid agent properties";
 		return Result;
 	}
-	const int WalkableHeight = static_cast<int>(std::ceil(Agent.Height / CellHeight));
-	const int WalkableClimb = static_cast<int>(std::floor(Agent.MaxStepHeight / CellHeight));
-	const int WalkableRadius = static_cast<int>(std::ceil(Agent.Radius / CellSize));
-
 	float BoundsMin[3];
 	float BoundsMax[3];
 	rcCalcBounds(Vertices, VertexCount, BoundsMin, BoundsMax);
 	BoundsMax[1] += CellHeight;
+	constexpr int MaxGridAxis = 4096;
+	const float Width = BoundsMax[0] - BoundsMin[0];
+	const float Depth = BoundsMax[2] - BoundsMin[2];
+	if (!std::isfinite(Width) || !std::isfinite(Depth) || Width < 0.0f || Depth < 0.0f)
+	{
+		Result.FailedAt = "invalid navigation bounds";
+		return Result;
+	}
+	if (Settings.bAutoCellSize)
+	{
+		// 반올림한 실제 격자 수로 검사한다. 긴 맵의 축 제한도 함께 맞춘다.
+		auto FitsGrid = [&](float Size)
+		{
+			const float X = Width / Size;
+			const float Z = Depth / Size;
+			if (!std::isfinite(X) || !std::isfinite(Z) || X > MaxGridAxis || Z > MaxGridAxis ||
+				std::ceil(Agent.Radius / Size) > 127.0f)
+				return false;
+			const int GridX = std::max(1, static_cast<int>(X + 0.5f));
+			const int GridZ = std::max(1, static_cast<int>(Z + 0.5f));
+			return GridX * GridZ <= Settings.MaxGridCells;
+		};
+		if (!FitsGrid(CellSize))
+		{
+			float Lower = CellSize;
+			float Upper = std::max(std::max(CellSize, Width), std::max(Depth, Agent.Radius));
+			// Upper는 축당 최대 한 칸이므로 모든 유효한 격자 예산에 들어간다.
+			for (int Iteration = 0; Iteration < 64; ++Iteration)
+			{
+				const float Middle = Lower + (Upper - Lower) * 0.5f;
+				if (Middle == Lower || Middle == Upper)
+					break;
+				if (FitsGrid(Middle))
+					Upper = Middle;
+				else
+					Lower = Middle;
+			}
+			CellSize = Upper;
+		}
+	}
+	Result.EffectiveCellSize = CellSize;
+	// Recast의 거리 필드는 8비트이므로 침식 반경은 127셀 이하여야 한다.
+	if (std::ceil(Agent.Radius / CellSize) > 127.0f)
+	{
+		Result.FailedAt = "agent radius exceeds 127 cells; increase cell size";
+		return Result;
+	}
+	const int WalkableHeight = static_cast<int>(std::ceil(Agent.Height / CellHeight));
+	const int WalkableClimb = static_cast<int>(std::floor(Agent.MaxStepHeight / CellHeight));
+	const int WalkableRadius = static_cast<int>(std::ceil(Agent.Radius / CellSize));
+
 	const float SizeX = (BoundsMax[0] - BoundsMin[0]) / CellSize;
 	const float SizeZ = (BoundsMax[2] - BoundsMin[2]) / CellSize;
 	const float Height = (BoundsMax[1] - BoundsMin[1]) / CellHeight;
-	constexpr int MaxGridAxis = 4096;
 	if (!std::isfinite(SizeX) || !std::isfinite(SizeZ) || !std::isfinite(Height) ||
 		SizeX > MaxGridAxis || SizeZ > MaxGridAxis || Height >= RC_SPAN_MAX_HEIGHT)
 	{
@@ -209,8 +269,13 @@ FNavigationBuildResult FRecastNavMesh::Build(const float* Vertices, int VertexCo
 		return Result;
 	}
 	rcCalcGridSize(BoundsMin, BoundsMax, CellSize, &Result.GridSizeX, &Result.GridSizeZ);
+	if (Settings.bAutoCellSize)
+	{
+		Result.GridSizeX = std::max(1, Result.GridSizeX);
+		Result.GridSizeZ = std::max(1, Result.GridSizeZ);
+	}
 	const int ColumnCount = Result.GridSizeX * Result.GridSizeZ;
-	if (ColumnCount <= 0 || ColumnCount > MaxGridCells)
+	if (ColumnCount <= 0 || ColumnCount > Settings.MaxGridCells)
 	{
 		Result.FailedAt = "invalid navigation grid size";
 		return Result;
@@ -267,14 +332,25 @@ FNavigationBuildResult FRecastNavMesh::Build(const float* Vertices, int VertexCo
 		return Result;
 	}
 
-	// 한 타일을 빌드하므로 타일 가장자리와 작은 영역 제거 임계값은 0이다.
-	if (!rcBuildRegionsMonotone(&Context, Compact, 0, 0, 0))
+	// 영역 분할은 Watershed를 쓴다. Monotone은 빠르지만 넓은 맵에서 맵을 가로지르는 길고 가는 다각형(줄무늬)을 만든다.
+	// 한 타일을 빌드하므로 타일 가장자리는 0이다. 작은 섬(장식물 윗면 등)은 지우고, 작은 영역은 이웃과 합친다.
+	constexpr int MinRegionSide = 8;   // 셀 단위. 이보다 작은 고립 영역은 버린다
+	constexpr int MergeRegionSide = 20; // 셀 단위. 이보다 작은 영역은 이웃 영역에 합친다
+	if (!rcBuildDistanceField(&Context, Compact))
 	{
-		Result.FailedAt = "rcBuildRegionsMonotone";
+		Result.FailedAt = "rcBuildDistanceField";
 		return Result;
 	}
+	if (!rcBuildRegions(&Context, Compact, 0, MinRegionSide * MinRegionSide, MergeRegionSide * MergeRegionSide))
+	{
+		Result.FailedAt = "rcBuildRegions";
+		return Result;
+	}
+	// 윤곽선 한 변의 최대 길이(셀). 0이면 제한이 없어 긴 변이 생기고, 그 변을 공유하는 가는 삼각형이 늘어난다.
+	constexpr float MaxEdgeLength = 1200.0f; // cm
+	const int MaxEdgeCells = std::max(1, static_cast<int>(MaxEdgeLength / CellSize));
 	rcContourSet Contours;
-	if (!rcBuildContours(&Context, Compact, 1.3f, 0, Contours))
+	if (!rcBuildContours(&Context, Compact, 1.3f, MaxEdgeCells, Contours))
 	{
 		Result.FailedAt = "rcBuildContours";
 		return Result;
@@ -407,7 +483,10 @@ FNavigationPathResult FRecastNavMesh::FindPath(const FVector& WorldStart, const 
 	dtPolyRef Corridor[MaxPathPolygons];
 	const dtStatus PathStatus = Query.findPath(StartRef, GoalRef, StartOnMesh, GoalOnMesh, &Filter,
 		Corridor, &Result.CorridorPolygonCount, MaxPathPolygons);
-	if (dtStatusFailed(PathStatus) || dtStatusDetail(PathStatus, DT_BUFFER_TOO_SMALL | DT_OUT_OF_NODES))
+	// 탐색 노드가 모자라면(DT_OUT_OF_NODES) Detour는 그때까지 찾은 가장 가까운 지점까지의 경로를 돌려준다.
+	// UE(ARecastNavMesh)처럼 이 결과를 버리지 않고 부분 경로로 쓴다. 갈 수 없는 목표에서도 자주 생긴다.
+	const bool bOutOfNodes = dtStatusDetail(PathStatus, DT_OUT_OF_NODES);
+	if (dtStatusFailed(PathStatus) || dtStatusDetail(PathStatus, DT_BUFFER_TOO_SMALL))
 	{
 		Result.FailedAt = "findPath (query failed)";
 		return Result;
@@ -420,7 +499,7 @@ FNavigationPathResult FRecastNavMesh::FindPath(const FVector& WorldStart, const 
 	}
 
 	const dtPolyRef LastRef = Corridor[Result.CorridorPolygonCount - 1];
-	const bool bPartial = dtStatusDetail(PathStatus, DT_PARTIAL_RESULT) || LastRef != GoalRef;
+	const bool bPartial = dtStatusDetail(PathStatus, DT_PARTIAL_RESULT) || bOutOfNodes || LastRef != GoalRef;
 	float PartialEnd[3];
 	if (bPartial && dtStatusFailed(Query.closestPointOnPoly(LastRef, GoalOnMesh, PartialEnd, nullptr)))
 	{

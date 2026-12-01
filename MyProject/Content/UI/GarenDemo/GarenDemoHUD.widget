@@ -1,0 +1,5040 @@
+{
+  "DesignSize": [
+    1920,
+    1080
+  ],
+  "ParentClass": "UUserWidget",
+  "Root": {
+    "Children": [
+      {
+        "Children": [
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 1.0,
+                "G": 1.0,
+                "R": 1.0
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 13,
+              "Justification": 1,
+              "Offsets": {
+                "W": 15.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 134.0
+              },
+              "Text": "가렌",
+              "Visibility": 3,
+              "WidgetName": "PBarName",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.92,
+                "B": 0.0196078431372549,
+                "G": 0.0196078431372549,
+                "R": 0.0196078431372549
+              },
+              "Offsets": {
+                "W": 18.0,
+                "X": 0.0,
+                "Y": 16.0,
+                "Z": 134.0
+              },
+              "Visibility": 3,
+              "WidgetName": "PBarFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.29411764705882354,
+                "G": 0.4549019607843137,
+                "R": 0.5450980392156862
+              },
+              "Offsets": {
+                "W": 18.0,
+                "X": 0.0,
+                "Y": 16.0,
+                "Z": 18.0
+              },
+              "Visibility": 3,
+              "WidgetName": "PBarLevelFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.12156862745098039,
+                "G": 0.10588235294117647,
+                "R": 0.0784313725490196
+              },
+              "Offsets": {
+                "W": 16.0,
+                "X": 1.0,
+                "Y": 17.0,
+                "Z": 16.0
+              },
+              "Visibility": 3,
+              "WidgetName": "PBarLevelBox",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8235294117647058,
+                "G": 0.9019607843137255,
+                "R": 0.9411764705882353
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 11,
+              "Justification": 1,
+              "Offsets": {
+                "W": 18.0,
+                "X": 0.0,
+                "Y": 16.0,
+                "Z": 18.0
+              },
+              "Text": "1",
+              "Visibility": 3,
+              "WidgetName": "PBarLevel",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.08235294117647059,
+                "G": 0.08235294117647059,
+                "R": 0.08235294117647059
+              },
+              "Offsets": {
+                "W": 14.0,
+                "X": 20.0,
+                "Y": 18.0,
+                "Z": 112.0
+              },
+              "Visibility": 3,
+              "WidgetName": "PBarBack",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.6392156862745098,
+                "G": 0.788235294117647,
+                "R": 0.8470588235294118
+              },
+              "Offsets": {
+                "W": 14.0,
+                "X": 20.0,
+                "Y": 18.0,
+                "Z": 112.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "PBarTrail",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.1843137254901961,
+                "G": 0.7098039215686275,
+                "R": 0.2784313725490196
+              },
+              "Offsets": {
+                "W": 14.0,
+                "X": 20.0,
+                "Y": 18.0,
+                "Z": 112.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "PBarFill",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.12,
+                "B": 1.0,
+                "G": 1.0,
+                "R": 1.0
+              },
+              "Offsets": {
+                "W": 4.0,
+                "X": 20.0,
+                "Y": 18.0,
+                "Z": 112.0
+              },
+              "Visibility": 3,
+              "WidgetName": "PBarShine",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 30.7,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "PBarTick1",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 41.9,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "PBarTick2",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 53.1,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "PBarTick3",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 64.3,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "PBarTick4",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 75.5,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "PBarTick5",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 86.7,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "PBarTick6",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 97.9,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "PBarTick7",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 109.1,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "PBarTick8",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 120.3,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "PBarTick9",
+              "bAutoSize": false
+            }
+          }
+        ],
+        "Class": "UCanvasPanel",
+        "Properties": {
+          "Anchors": {
+            "W": 0.0,
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
+          },
+          "Offsets": {
+            "W": 36.0,
+            "X": -1000.0,
+            "Y": -1000.0,
+            "Z": 134.0
+          },
+          "Visibility": 3,
+          "WidgetName": "PBar",
+          "bAutoSize": false
+        }
+      },
+      {
+        "Children": [
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 1.0,
+                "G": 1.0,
+                "R": 1.0
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 13,
+              "Justification": 1,
+              "Offsets": {
+                "W": 15.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 134.0
+              },
+              "Text": "가렌",
+              "Visibility": 3,
+              "WidgetName": "EBarName",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.92,
+                "B": 0.0196078431372549,
+                "G": 0.0196078431372549,
+                "R": 0.0196078431372549
+              },
+              "Offsets": {
+                "W": 18.0,
+                "X": 0.0,
+                "Y": 16.0,
+                "Z": 134.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EBarFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.29411764705882354,
+                "G": 0.4549019607843137,
+                "R": 0.5450980392156862
+              },
+              "Offsets": {
+                "W": 18.0,
+                "X": 0.0,
+                "Y": 16.0,
+                "Z": 18.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EBarLevelFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.12156862745098039,
+                "G": 0.10588235294117647,
+                "R": 0.0784313725490196
+              },
+              "Offsets": {
+                "W": 16.0,
+                "X": 1.0,
+                "Y": 17.0,
+                "Z": 16.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EBarLevelBox",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8235294117647058,
+                "G": 0.9019607843137255,
+                "R": 0.9411764705882353
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 11,
+              "Justification": 1,
+              "Offsets": {
+                "W": 18.0,
+                "X": 0.0,
+                "Y": 16.0,
+                "Z": 18.0
+              },
+              "Text": "1",
+              "Visibility": 3,
+              "WidgetName": "EBarLevel",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.08235294117647059,
+                "G": 0.08235294117647059,
+                "R": 0.08235294117647059
+              },
+              "Offsets": {
+                "W": 14.0,
+                "X": 20.0,
+                "Y": 18.0,
+                "Z": 112.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EBarBack",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.6392156862745098,
+                "G": 0.788235294117647,
+                "R": 0.8470588235294118
+              },
+              "Offsets": {
+                "W": 14.0,
+                "X": 20.0,
+                "Y": 18.0,
+                "Z": 112.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "EBarTrail",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.17647058823529413,
+                "G": 0.21568627450980393,
+                "R": 0.7843137254901961
+              },
+              "Offsets": {
+                "W": 14.0,
+                "X": 20.0,
+                "Y": 18.0,
+                "Z": 112.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "EBarFill",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.12,
+                "B": 1.0,
+                "G": 1.0,
+                "R": 1.0
+              },
+              "Offsets": {
+                "W": 4.0,
+                "X": 20.0,
+                "Y": 18.0,
+                "Z": 112.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EBarShine",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 30.7,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EBarTick1",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 41.9,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EBarTick2",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 53.1,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EBarTick3",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 64.3,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EBarTick4",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 75.5,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EBarTick5",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 86.7,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EBarTick6",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 97.9,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EBarTick7",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 109.1,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EBarTick8",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.75,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 7.0,
+                "X": 120.3,
+                "Y": 18.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EBarTick9",
+              "bAutoSize": false
+            }
+          }
+        ],
+        "Class": "UCanvasPanel",
+        "Properties": {
+          "Anchors": {
+            "W": 0.0,
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
+          },
+          "Offsets": {
+            "W": 36.0,
+            "X": -1000.0,
+            "Y": -1000.0,
+            "Z": 134.0
+          },
+          "Visibility": 3,
+          "WidgetName": "EBar",
+          "bAutoSize": false
+        }
+      },
+      {
+        "Children": [
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.9,
+                "B": 0.0196078431372549,
+                "G": 0.0196078431372549,
+                "R": 0.0196078431372549
+              },
+              "Offsets": {
+                "W": 8.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 62.0
+              },
+              "Visibility": 3,
+              "WidgetName": "MBar0Frame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.5490196078431373,
+                "R": 0.2901960784313726
+              },
+              "Offsets": {
+                "W": 6.0,
+                "X": 1.0,
+                "Y": 1.0,
+                "Z": 60.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "MBar0Fill",
+              "bAutoSize": false
+            }
+          }
+        ],
+        "Class": "UCanvasPanel",
+        "Properties": {
+          "Anchors": {
+            "W": 0.0,
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
+          },
+          "Offsets": {
+            "W": 8.0,
+            "X": -1000.0,
+            "Y": -1000.0,
+            "Z": 62.0
+          },
+          "Visibility": 3,
+          "WidgetName": "MBar0",
+          "bAutoSize": false
+        }
+      },
+      {
+        "Children": [
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.9,
+                "B": 0.0196078431372549,
+                "G": 0.0196078431372549,
+                "R": 0.0196078431372549
+              },
+              "Offsets": {
+                "W": 8.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 62.0
+              },
+              "Visibility": 3,
+              "WidgetName": "MBar1Frame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.5490196078431373,
+                "R": 0.2901960784313726
+              },
+              "Offsets": {
+                "W": 6.0,
+                "X": 1.0,
+                "Y": 1.0,
+                "Z": 60.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "MBar1Fill",
+              "bAutoSize": false
+            }
+          }
+        ],
+        "Class": "UCanvasPanel",
+        "Properties": {
+          "Anchors": {
+            "W": 0.0,
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
+          },
+          "Offsets": {
+            "W": 8.0,
+            "X": -1000.0,
+            "Y": -1000.0,
+            "Z": 62.0
+          },
+          "Visibility": 3,
+          "WidgetName": "MBar1",
+          "bAutoSize": false
+        }
+      },
+      {
+        "Children": [
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.9,
+                "B": 0.0196078431372549,
+                "G": 0.0196078431372549,
+                "R": 0.0196078431372549
+              },
+              "Offsets": {
+                "W": 8.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 62.0
+              },
+              "Visibility": 3,
+              "WidgetName": "MBar2Frame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.5490196078431373,
+                "R": 0.2901960784313726
+              },
+              "Offsets": {
+                "W": 6.0,
+                "X": 1.0,
+                "Y": 1.0,
+                "Z": 60.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "MBar2Fill",
+              "bAutoSize": false
+            }
+          }
+        ],
+        "Class": "UCanvasPanel",
+        "Properties": {
+          "Anchors": {
+            "W": 0.0,
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
+          },
+          "Offsets": {
+            "W": 8.0,
+            "X": -1000.0,
+            "Y": -1000.0,
+            "Z": 62.0
+          },
+          "Visibility": 3,
+          "WidgetName": "MBar2",
+          "bAutoSize": false
+        }
+      },
+      {
+        "Children": [
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.9,
+                "B": 0.0196078431372549,
+                "G": 0.0196078431372549,
+                "R": 0.0196078431372549
+              },
+              "Offsets": {
+                "W": 8.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 62.0
+              },
+              "Visibility": 3,
+              "WidgetName": "MBar3Frame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.5490196078431373,
+                "R": 0.2901960784313726
+              },
+              "Offsets": {
+                "W": 6.0,
+                "X": 1.0,
+                "Y": 1.0,
+                "Z": 60.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "MBar3Fill",
+              "bAutoSize": false
+            }
+          }
+        ],
+        "Class": "UCanvasPanel",
+        "Properties": {
+          "Anchors": {
+            "W": 0.0,
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
+          },
+          "Offsets": {
+            "W": 8.0,
+            "X": -1000.0,
+            "Y": -1000.0,
+            "Z": 62.0
+          },
+          "Visibility": 3,
+          "WidgetName": "MBar3",
+          "bAutoSize": false
+        }
+      },
+      {
+        "Children": [
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.9,
+                "B": 0.0196078431372549,
+                "G": 0.0196078431372549,
+                "R": 0.0196078431372549
+              },
+              "Offsets": {
+                "W": 8.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 62.0
+              },
+              "Visibility": 3,
+              "WidgetName": "MBar4Frame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.5490196078431373,
+                "R": 0.2901960784313726
+              },
+              "Offsets": {
+                "W": 6.0,
+                "X": 1.0,
+                "Y": 1.0,
+                "Z": 60.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "MBar4Fill",
+              "bAutoSize": false
+            }
+          }
+        ],
+        "Class": "UCanvasPanel",
+        "Properties": {
+          "Anchors": {
+            "W": 0.0,
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
+          },
+          "Offsets": {
+            "W": 8.0,
+            "X": -1000.0,
+            "Y": -1000.0,
+            "Z": 62.0
+          },
+          "Visibility": 3,
+          "WidgetName": "MBar4",
+          "bAutoSize": false
+        }
+      },
+      {
+        "Children": [
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.9,
+                "B": 0.0196078431372549,
+                "G": 0.0196078431372549,
+                "R": 0.0196078431372549
+              },
+              "Offsets": {
+                "W": 8.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 62.0
+              },
+              "Visibility": 3,
+              "WidgetName": "MBar5Frame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.5490196078431373,
+                "R": 0.2901960784313726
+              },
+              "Offsets": {
+                "W": 6.0,
+                "X": 1.0,
+                "Y": 1.0,
+                "Z": 60.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "MBar5Fill",
+              "bAutoSize": false
+            }
+          }
+        ],
+        "Class": "UCanvasPanel",
+        "Properties": {
+          "Anchors": {
+            "W": 0.0,
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
+          },
+          "Offsets": {
+            "W": 8.0,
+            "X": -1000.0,
+            "Y": -1000.0,
+            "Z": 62.0
+          },
+          "Visibility": 3,
+          "WidgetName": "MBar5",
+          "bAutoSize": false
+        }
+      },
+      {
+        "Children": [
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.4,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 184.0,
+                "X": -5.0,
+                "Y": -5.0,
+                "Z": 970.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ChampionHUDShadow",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.2,
+                "G": 0.3254901960784314,
+                "R": 0.4
+              },
+              "Offsets": {
+                "W": 174.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 960.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ChampionHUDFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.98,
+                "B": 0.11764705882352941,
+                "G": 0.09019607843137255,
+                "R": 0.043137254901960784
+              },
+              "Offsets": {
+                "W": 170.0,
+                "X": 2.0,
+                "Y": 2.0,
+                "Z": 956.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ChampionHUDBody",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.34901960784313724,
+                "G": 0.6,
+                "R": 0.7333333333333333
+              },
+              "Offsets": {
+                "W": 2.0,
+                "X": 12.0,
+                "Y": 0.0,
+                "Z": 936.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ChampionHUDTopLine",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.34901960784313724,
+                "G": 0.5764705882352941,
+                "R": 0.6980392156862745
+              },
+              "Offsets": {
+                "W": 100.0,
+                "X": 18.0,
+                "Y": 36.0,
+                "Z": 100.0
+              },
+              "Visibility": 3,
+              "WidgetName": "PortraitFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "Offsets": {
+                "W": 94.0,
+                "X": 21.0,
+                "Y": 39.0,
+                "Z": 94.0
+              },
+              "TexturePath": "UI/GarenDemo/Portrait.png",
+              "Visibility": 3,
+              "WidgetName": "Portrait",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.7686274509803922,
+                "G": 0.8313725490196079,
+                "R": 0.8509803921568627
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 15,
+              "Justification": 0,
+              "Offsets": {
+                "W": 24.0,
+                "X": 136.0,
+                "Y": 31.0,
+                "Z": 105.0
+              },
+              "Text": "공격력    66",
+              "Visibility": 3,
+              "WidgetName": "AttackStat",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.7686274509803922,
+                "G": 0.8313725490196079,
+                "R": 0.8509803921568627
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 15,
+              "Justification": 0,
+              "Offsets": {
+                "W": 24.0,
+                "X": 136.0,
+                "Y": 60.0,
+                "Z": 110.0
+              },
+              "Text": "처치 0 / 사망 0",
+              "Visibility": 3,
+              "WidgetName": "KDAStat",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.7686274509803922,
+                "G": 0.8313725490196079,
+                "R": 0.8509803921568627
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 15,
+              "Justification": 0,
+              "Offsets": {
+                "W": 24.0,
+                "X": 136.0,
+                "Y": 89.0,
+                "Z": 110.0
+              },
+              "Text": "이동 속도  340",
+              "Visibility": 3,
+              "WidgetName": "MoveStat",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.23921568627450981,
+                "G": 0.2627450980392157,
+                "R": 0.23529411764705882
+              },
+              "Offsets": {
+                "W": 126.0,
+                "X": 250.0,
+                "Y": 24.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "StatsDivider",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.29411764705882354,
+                "G": 0.4549019607843137,
+                "R": 0.5450980392156862
+              },
+              "Offsets": {
+                "W": 64.0,
+                "X": 270.0,
+                "Y": 21.0,
+                "Z": 64.0
+              },
+              "Visibility": 3,
+              "WidgetName": "QFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "Offsets": {
+                "W": 60.0,
+                "X": 272.0,
+                "Y": 23.0,
+                "Z": 60.0
+              },
+              "TexturePath": "UI/GarenDemo/Q.png",
+              "Visibility": 3,
+              "WidgetName": "QIcon",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "TopToBottom",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 0.82,
+                "B": 0.06274509803921569,
+                "G": 0.03137254901960784,
+                "R": 0.011764705882352941
+              },
+              "Offsets": {
+                "W": 60.0,
+                "X": 272.0,
+                "Y": 23.0,
+                "Z": 60.0
+              },
+              "Percent": 0,
+              "Visibility": 3,
+              "WidgetName": "QCooldown",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.9333333333333333,
+                "R": 0.9568627450980393
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 27,
+              "Justification": 1,
+              "Offsets": {
+                "W": 48.0,
+                "X": 272.0,
+                "Y": 28.0,
+                "Z": 60.0
+              },
+              "Text": "",
+              "Visibility": 3,
+              "WidgetName": "QTimer",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.08627450980392157,
+                "G": 0.06274509803921569,
+                "R": 0.027450980392156862
+              },
+              "Offsets": {
+                "W": 22.0,
+                "X": 312.0,
+                "Y": 65.0,
+                "Z": 22.0
+              },
+              "Visibility": 3,
+              "WidgetName": "QKeyPlate",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.6745098039215687,
+                "G": 0.8431372549019608,
+                "R": 0.9176470588235294
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 15,
+              "Justification": 1,
+              "Offsets": {
+                "W": 22.0,
+                "X": 312.0,
+                "Y": 64.0,
+                "Z": 22.0
+              },
+              "Text": "Q",
+              "Visibility": 3,
+              "WidgetName": "QKey",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.7137254901960784,
+                "G": 0.7333333333333333,
+                "R": 0.7058823529411765
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 13,
+              "Justification": 1,
+              "Offsets": {
+                "W": 21.0,
+                "X": 265.0,
+                "Y": 89.0,
+                "Z": 74.0
+              },
+              "Text": "결정타",
+              "Visibility": 3,
+              "WidgetName": "QName",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.44313725490196076,
+                "G": 0.8,
+                "R": 0.9607843137254902
+              },
+              "Offsets": {
+                "W": 3.0,
+                "X": 272.0,
+                "Y": 23.0,
+                "Z": 60.0
+              },
+              "Percent": 0,
+              "Visibility": 3,
+              "WidgetName": "QActive",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.29411764705882354,
+                "G": 0.4549019607843137,
+                "R": 0.5450980392156862
+              },
+              "Offsets": {
+                "W": 64.0,
+                "X": 344.0,
+                "Y": 21.0,
+                "Z": 64.0
+              },
+              "Visibility": 3,
+              "WidgetName": "WFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "Offsets": {
+                "W": 60.0,
+                "X": 346.0,
+                "Y": 23.0,
+                "Z": 60.0
+              },
+              "TexturePath": "UI/GarenDemo/W.png",
+              "Visibility": 3,
+              "WidgetName": "WIcon",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "TopToBottom",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 0.82,
+                "B": 0.06274509803921569,
+                "G": 0.03137254901960784,
+                "R": 0.011764705882352941
+              },
+              "Offsets": {
+                "W": 60.0,
+                "X": 346.0,
+                "Y": 23.0,
+                "Z": 60.0
+              },
+              "Percent": 0,
+              "Visibility": 3,
+              "WidgetName": "WCooldown",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.9333333333333333,
+                "R": 0.9568627450980393
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 27,
+              "Justification": 1,
+              "Offsets": {
+                "W": 48.0,
+                "X": 346.0,
+                "Y": 28.0,
+                "Z": 60.0
+              },
+              "Text": "",
+              "Visibility": 3,
+              "WidgetName": "WTimer",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.08627450980392157,
+                "G": 0.06274509803921569,
+                "R": 0.027450980392156862
+              },
+              "Offsets": {
+                "W": 22.0,
+                "X": 386.0,
+                "Y": 65.0,
+                "Z": 22.0
+              },
+              "Visibility": 3,
+              "WidgetName": "WKeyPlate",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.6745098039215687,
+                "G": 0.8431372549019608,
+                "R": 0.9176470588235294
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 15,
+              "Justification": 1,
+              "Offsets": {
+                "W": 22.0,
+                "X": 386.0,
+                "Y": 64.0,
+                "Z": 22.0
+              },
+              "Text": "W",
+              "Visibility": 3,
+              "WidgetName": "WKey",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.7137254901960784,
+                "G": 0.7333333333333333,
+                "R": 0.7058823529411765
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 13,
+              "Justification": 1,
+              "Offsets": {
+                "W": 21.0,
+                "X": 339.0,
+                "Y": 89.0,
+                "Z": 74.0
+              },
+              "Text": "용기",
+              "Visibility": 3,
+              "WidgetName": "WName",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.44313725490196076,
+                "G": 0.8,
+                "R": 0.9607843137254902
+              },
+              "Offsets": {
+                "W": 3.0,
+                "X": 346.0,
+                "Y": 23.0,
+                "Z": 60.0
+              },
+              "Percent": 0,
+              "Visibility": 3,
+              "WidgetName": "WActive",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.29411764705882354,
+                "G": 0.4549019607843137,
+                "R": 0.5450980392156862
+              },
+              "Offsets": {
+                "W": 64.0,
+                "X": 418.0,
+                "Y": 21.0,
+                "Z": 64.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "Offsets": {
+                "W": 60.0,
+                "X": 420.0,
+                "Y": 23.0,
+                "Z": 60.0
+              },
+              "TexturePath": "UI/GarenDemo/E.png",
+              "Visibility": 3,
+              "WidgetName": "EIcon",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "TopToBottom",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 0.82,
+                "B": 0.06274509803921569,
+                "G": 0.03137254901960784,
+                "R": 0.011764705882352941
+              },
+              "Offsets": {
+                "W": 60.0,
+                "X": 420.0,
+                "Y": 23.0,
+                "Z": 60.0
+              },
+              "Percent": 0,
+              "Visibility": 3,
+              "WidgetName": "ECooldown",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.9333333333333333,
+                "R": 0.9568627450980393
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 27,
+              "Justification": 1,
+              "Offsets": {
+                "W": 48.0,
+                "X": 420.0,
+                "Y": 28.0,
+                "Z": 60.0
+              },
+              "Text": "",
+              "Visibility": 3,
+              "WidgetName": "ETimer",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.08627450980392157,
+                "G": 0.06274509803921569,
+                "R": 0.027450980392156862
+              },
+              "Offsets": {
+                "W": 22.0,
+                "X": 460.0,
+                "Y": 65.0,
+                "Z": 22.0
+              },
+              "Visibility": 3,
+              "WidgetName": "EKeyPlate",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.6745098039215687,
+                "G": 0.8431372549019608,
+                "R": 0.9176470588235294
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 15,
+              "Justification": 1,
+              "Offsets": {
+                "W": 22.0,
+                "X": 460.0,
+                "Y": 64.0,
+                "Z": 22.0
+              },
+              "Text": "E",
+              "Visibility": 3,
+              "WidgetName": "EKey",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.7137254901960784,
+                "G": 0.7333333333333333,
+                "R": 0.7058823529411765
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 13,
+              "Justification": 1,
+              "Offsets": {
+                "W": 21.0,
+                "X": 413.0,
+                "Y": 89.0,
+                "Z": 74.0
+              },
+              "Text": "심판",
+              "Visibility": 3,
+              "WidgetName": "EName",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.44313725490196076,
+                "G": 0.8,
+                "R": 0.9607843137254902
+              },
+              "Offsets": {
+                "W": 3.0,
+                "X": 420.0,
+                "Y": 23.0,
+                "Z": 60.0
+              },
+              "Percent": 0,
+              "Visibility": 3,
+              "WidgetName": "EActive",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.29411764705882354,
+                "G": 0.4549019607843137,
+                "R": 0.5450980392156862
+              },
+              "Offsets": {
+                "W": 64.0,
+                "X": 492.0,
+                "Y": 21.0,
+                "Z": 64.0
+              },
+              "Visibility": 3,
+              "WidgetName": "RFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "Offsets": {
+                "W": 60.0,
+                "X": 494.0,
+                "Y": 23.0,
+                "Z": 60.0
+              },
+              "TexturePath": "UI/GarenDemo/R.png",
+              "Visibility": 3,
+              "WidgetName": "RIcon",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "TopToBottom",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 0.82,
+                "B": 0.06274509803921569,
+                "G": 0.03137254901960784,
+                "R": 0.011764705882352941
+              },
+              "Offsets": {
+                "W": 60.0,
+                "X": 494.0,
+                "Y": 23.0,
+                "Z": 60.0
+              },
+              "Percent": 0,
+              "Visibility": 3,
+              "WidgetName": "RCooldown",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.9333333333333333,
+                "R": 0.9568627450980393
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 27,
+              "Justification": 1,
+              "Offsets": {
+                "W": 48.0,
+                "X": 494.0,
+                "Y": 28.0,
+                "Z": 60.0
+              },
+              "Text": "",
+              "Visibility": 3,
+              "WidgetName": "RTimer",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.08627450980392157,
+                "G": 0.06274509803921569,
+                "R": 0.027450980392156862
+              },
+              "Offsets": {
+                "W": 22.0,
+                "X": 534.0,
+                "Y": 65.0,
+                "Z": 22.0
+              },
+              "Visibility": 3,
+              "WidgetName": "RKeyPlate",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.6745098039215687,
+                "G": 0.8431372549019608,
+                "R": 0.9176470588235294
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 15,
+              "Justification": 1,
+              "Offsets": {
+                "W": 22.0,
+                "X": 534.0,
+                "Y": 64.0,
+                "Z": 22.0
+              },
+              "Text": "R",
+              "Visibility": 3,
+              "WidgetName": "RKey",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.7137254901960784,
+                "G": 0.7333333333333333,
+                "R": 0.7058823529411765
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 13,
+              "Justification": 1,
+              "Offsets": {
+                "W": 21.0,
+                "X": 487.0,
+                "Y": 89.0,
+                "Z": 74.0
+              },
+              "Text": "정의",
+              "Visibility": 3,
+              "WidgetName": "RName",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.44313725490196076,
+                "G": 0.8,
+                "R": 0.9607843137254902
+              },
+              "Offsets": {
+                "W": 3.0,
+                "X": 494.0,
+                "Y": 23.0,
+                "Z": 60.0
+              },
+              "Percent": 0,
+              "Visibility": 3,
+              "WidgetName": "RActive",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.29411764705882354,
+                "G": 0.4549019607843137,
+                "R": 0.5450980392156862
+              },
+              "Offsets": {
+                "W": 52.0,
+                "X": 578.0,
+                "Y": 21.0,
+                "Z": 52.0
+              },
+              "Visibility": 3,
+              "WidgetName": "DFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "Offsets": {
+                "W": 48.0,
+                "X": 580.0,
+                "Y": 23.0,
+                "Z": 48.0
+              },
+              "TexturePath": "UI/GarenDemo/D.png",
+              "Visibility": 3,
+              "WidgetName": "DIcon",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "TopToBottom",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 0.82,
+                "B": 0.06274509803921569,
+                "G": 0.03137254901960784,
+                "R": 0.011764705882352941
+              },
+              "Offsets": {
+                "W": 48.0,
+                "X": 580.0,
+                "Y": 23.0,
+                "Z": 48.0
+              },
+              "Percent": 0,
+              "Visibility": 3,
+              "WidgetName": "DCooldown",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.9333333333333333,
+                "R": 0.9568627450980393
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 27,
+              "Justification": 1,
+              "Offsets": {
+                "W": 36.0,
+                "X": 580.0,
+                "Y": 28.0,
+                "Z": 48.0
+              },
+              "Text": "",
+              "Visibility": 3,
+              "WidgetName": "DTimer",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.08627450980392157,
+                "G": 0.06274509803921569,
+                "R": 0.027450980392156862
+              },
+              "Offsets": {
+                "W": 22.0,
+                "X": 608.0,
+                "Y": 53.0,
+                "Z": 22.0
+              },
+              "Visibility": 3,
+              "WidgetName": "DKeyPlate",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.6745098039215687,
+                "G": 0.8431372549019608,
+                "R": 0.9176470588235294
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 15,
+              "Justification": 1,
+              "Offsets": {
+                "W": 22.0,
+                "X": 608.0,
+                "Y": 52.0,
+                "Z": 22.0
+              },
+              "Text": "D",
+              "Visibility": 3,
+              "WidgetName": "DKey",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.7137254901960784,
+                "G": 0.7333333333333333,
+                "R": 0.7058823529411765
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 13,
+              "Justification": 1,
+              "Offsets": {
+                "W": 21.0,
+                "X": 573.0,
+                "Y": 77.0,
+                "Z": 62.0
+              },
+              "Text": "점화",
+              "Visibility": 3,
+              "WidgetName": "DName",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.44313725490196076,
+                "G": 0.8,
+                "R": 0.9607843137254902
+              },
+              "Offsets": {
+                "W": 3.0,
+                "X": 580.0,
+                "Y": 23.0,
+                "Z": 48.0
+              },
+              "Percent": 0,
+              "Visibility": 3,
+              "WidgetName": "DActive",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.29411764705882354,
+                "G": 0.4549019607843137,
+                "R": 0.5450980392156862
+              },
+              "Offsets": {
+                "W": 52.0,
+                "X": 640.0,
+                "Y": 21.0,
+                "Z": 52.0
+              },
+              "Visibility": 3,
+              "WidgetName": "FFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "Offsets": {
+                "W": 48.0,
+                "X": 642.0,
+                "Y": 23.0,
+                "Z": 48.0
+              },
+              "TexturePath": "UI/GarenDemo/F.png",
+              "Visibility": 3,
+              "WidgetName": "FIcon",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "TopToBottom",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 0.82,
+                "B": 0.06274509803921569,
+                "G": 0.03137254901960784,
+                "R": 0.011764705882352941
+              },
+              "Offsets": {
+                "W": 48.0,
+                "X": 642.0,
+                "Y": 23.0,
+                "Z": 48.0
+              },
+              "Percent": 0,
+              "Visibility": 3,
+              "WidgetName": "FCooldown",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.9333333333333333,
+                "R": 0.9568627450980393
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 27,
+              "Justification": 1,
+              "Offsets": {
+                "W": 36.0,
+                "X": 642.0,
+                "Y": 28.0,
+                "Z": 48.0
+              },
+              "Text": "",
+              "Visibility": 3,
+              "WidgetName": "FTimer",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.08627450980392157,
+                "G": 0.06274509803921569,
+                "R": 0.027450980392156862
+              },
+              "Offsets": {
+                "W": 22.0,
+                "X": 670.0,
+                "Y": 53.0,
+                "Z": 22.0
+              },
+              "Visibility": 3,
+              "WidgetName": "FKeyPlate",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.6745098039215687,
+                "G": 0.8431372549019608,
+                "R": 0.9176470588235294
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 15,
+              "Justification": 1,
+              "Offsets": {
+                "W": 22.0,
+                "X": 670.0,
+                "Y": 52.0,
+                "Z": 22.0
+              },
+              "Text": "F",
+              "Visibility": 3,
+              "WidgetName": "FKey",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.7137254901960784,
+                "G": 0.7333333333333333,
+                "R": 0.7058823529411765
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 13,
+              "Justification": 1,
+              "Offsets": {
+                "W": 21.0,
+                "X": 635.0,
+                "Y": 77.0,
+                "Z": 62.0
+              },
+              "Text": "점멸",
+              "Visibility": 3,
+              "WidgetName": "FName",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.44313725490196076,
+                "G": 0.8,
+                "R": 0.9607843137254902
+              },
+              "Offsets": {
+                "W": 3.0,
+                "X": 642.0,
+                "Y": 23.0,
+                "Z": 48.0
+              },
+              "Percent": 0,
+              "Visibility": 3,
+              "WidgetName": "FActive",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 1.0,
+                "B": 0.0784313725490196,
+                "G": 0.058823529411764705,
+                "R": 0.03137254901960784
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 1,
+                "Y": 1,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.40784313725490196,
+                "G": 0.6039215686274509,
+                "R": 0.19607843137254902
+              },
+              "Offsets": {
+                "W": 22.0,
+                "X": 270.0,
+                "Y": 119.0,
+                "Z": 422.0
+              },
+              "Percent": 1,
+              "Visibility": 3,
+              "WidgetName": "PlayerHealth",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.9215686274509803,
+                "G": 0.9647058823529412,
+                "R": 0.9450980392156862
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 14,
+              "Justification": 1,
+              "Offsets": {
+                "W": 22.0,
+                "X": 270.0,
+                "Y": 119.0,
+                "Z": 422.0
+              },
+              "Text": "1000 / 1000",
+              "Visibility": 3,
+              "WidgetName": "PlayerHealthText",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.23529411764705882,
+                "G": 0.17254901960784313,
+                "R": 0.07450980392156863
+              },
+              "Offsets": {
+                "W": 11.0,
+                "X": 270.0,
+                "Y": 145.0,
+                "Z": 422.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ResourceBackground",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.23921568627450981,
+                "G": 0.2627450980392157,
+                "R": 0.23529411764705882
+              },
+              "Offsets": {
+                "W": 126.0,
+                "X": 711.0,
+                "Y": 24.0,
+                "Z": 1.0
+              },
+              "Visibility": 3,
+              "WidgetName": "InventoryDivider",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.26666666666666666,
+                "G": 0.3137254901960784,
+                "R": 0.27058823529411763
+              },
+              "Offsets": {
+                "W": 47.0,
+                "X": 730.0,
+                "Y": 23.0,
+                "Z": 47.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ItemFrame0",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.14901960784313725,
+                "G": 0.12156862745098039,
+                "R": 0.06274509803921569
+              },
+              "Offsets": {
+                "W": 45.0,
+                "X": 731.0,
+                "Y": 24.0,
+                "Z": 45.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ItemEmpty0",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.3254901960784314,
+                "G": 0.2980392156862745,
+                "R": 0.21568627450980393
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 18,
+              "Justification": 1,
+              "Offsets": {
+                "W": 47.0,
+                "X": 730.0,
+                "Y": 23.0,
+                "Z": 47.0
+              },
+              "Text": "-",
+              "Visibility": 3,
+              "WidgetName": "ItemDash0",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.26666666666666666,
+                "G": 0.3137254901960784,
+                "R": 0.27058823529411763
+              },
+              "Offsets": {
+                "W": 47.0,
+                "X": 795.0,
+                "Y": 23.0,
+                "Z": 47.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ItemFrame1",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.14901960784313725,
+                "G": 0.12156862745098039,
+                "R": 0.06274509803921569
+              },
+              "Offsets": {
+                "W": 45.0,
+                "X": 796.0,
+                "Y": 24.0,
+                "Z": 45.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ItemEmpty1",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.3254901960784314,
+                "G": 0.2980392156862745,
+                "R": 0.21568627450980393
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 18,
+              "Justification": 1,
+              "Offsets": {
+                "W": 47.0,
+                "X": 795.0,
+                "Y": 23.0,
+                "Z": 47.0
+              },
+              "Text": "-",
+              "Visibility": 3,
+              "WidgetName": "ItemDash1",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.26666666666666666,
+                "G": 0.3137254901960784,
+                "R": 0.27058823529411763
+              },
+              "Offsets": {
+                "W": 47.0,
+                "X": 860.0,
+                "Y": 23.0,
+                "Z": 47.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ItemFrame2",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.14901960784313725,
+                "G": 0.12156862745098039,
+                "R": 0.06274509803921569
+              },
+              "Offsets": {
+                "W": 45.0,
+                "X": 861.0,
+                "Y": 24.0,
+                "Z": 45.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ItemEmpty2",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.3254901960784314,
+                "G": 0.2980392156862745,
+                "R": 0.21568627450980393
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 18,
+              "Justification": 1,
+              "Offsets": {
+                "W": 47.0,
+                "X": 860.0,
+                "Y": 23.0,
+                "Z": 47.0
+              },
+              "Text": "-",
+              "Visibility": 3,
+              "WidgetName": "ItemDash2",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.26666666666666666,
+                "G": 0.3137254901960784,
+                "R": 0.27058823529411763
+              },
+              "Offsets": {
+                "W": 47.0,
+                "X": 730.0,
+                "Y": 78.0,
+                "Z": 47.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ItemFrame3",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.14901960784313725,
+                "G": 0.12156862745098039,
+                "R": 0.06274509803921569
+              },
+              "Offsets": {
+                "W": 45.0,
+                "X": 731.0,
+                "Y": 79.0,
+                "Z": 45.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ItemEmpty3",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.3254901960784314,
+                "G": 0.2980392156862745,
+                "R": 0.21568627450980393
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 18,
+              "Justification": 1,
+              "Offsets": {
+                "W": 47.0,
+                "X": 730.0,
+                "Y": 78.0,
+                "Z": 47.0
+              },
+              "Text": "-",
+              "Visibility": 3,
+              "WidgetName": "ItemDash3",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.26666666666666666,
+                "G": 0.3137254901960784,
+                "R": 0.27058823529411763
+              },
+              "Offsets": {
+                "W": 47.0,
+                "X": 795.0,
+                "Y": 78.0,
+                "Z": 47.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ItemFrame4",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.14901960784313725,
+                "G": 0.12156862745098039,
+                "R": 0.06274509803921569
+              },
+              "Offsets": {
+                "W": 45.0,
+                "X": 796.0,
+                "Y": 79.0,
+                "Z": 45.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ItemEmpty4",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.3254901960784314,
+                "G": 0.2980392156862745,
+                "R": 0.21568627450980393
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 18,
+              "Justification": 1,
+              "Offsets": {
+                "W": 47.0,
+                "X": 795.0,
+                "Y": 78.0,
+                "Z": 47.0
+              },
+              "Text": "-",
+              "Visibility": 3,
+              "WidgetName": "ItemDash4",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.29411764705882354,
+                "G": 0.4549019607843137,
+                "R": 0.5450980392156862
+              },
+              "Offsets": {
+                "W": 47.0,
+                "X": 860.0,
+                "Y": 78.0,
+                "Z": 47.0
+              },
+              "Visibility": 3,
+              "WidgetName": "BFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "Offsets": {
+                "W": 43.0,
+                "X": 862.0,
+                "Y": 80.0,
+                "Z": 43.0
+              },
+              "TexturePath": "UI/GarenDemo/B.png",
+              "Visibility": 3,
+              "WidgetName": "BIcon",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "TopToBottom",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 0.82,
+                "B": 0.06274509803921569,
+                "G": 0.03137254901960784,
+                "R": 0.011764705882352941
+              },
+              "Offsets": {
+                "W": 43.0,
+                "X": 862.0,
+                "Y": 80.0,
+                "Z": 43.0
+              },
+              "Percent": 0,
+              "Visibility": 3,
+              "WidgetName": "BCooldown",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.9333333333333333,
+                "R": 0.9568627450980393
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 27,
+              "Justification": 1,
+              "Offsets": {
+                "W": 31.0,
+                "X": 862.0,
+                "Y": 85.0,
+                "Z": 43.0
+              },
+              "Text": "",
+              "Visibility": 3,
+              "WidgetName": "BTimer",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.08627450980392157,
+                "G": 0.06274509803921569,
+                "R": 0.027450980392156862
+              },
+              "Offsets": {
+                "W": 22.0,
+                "X": 885.0,
+                "Y": 105.0,
+                "Z": 22.0
+              },
+              "Visibility": 3,
+              "WidgetName": "BKeyPlate",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.6745098039215687,
+                "G": 0.8431372549019608,
+                "R": 0.9176470588235294
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 15,
+              "Justification": 1,
+              "Offsets": {
+                "W": 22.0,
+                "X": 885.0,
+                "Y": 104.0,
+                "Z": 22.0
+              },
+              "Text": "B",
+              "Visibility": 3,
+              "WidgetName": "BKey",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.7137254901960784,
+                "G": 0.7333333333333333,
+                "R": 0.7058823529411765
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 13,
+              "Justification": 1,
+              "Offsets": {
+                "W": 21.0,
+                "X": 855.0,
+                "Y": 129.0,
+                "Z": 57.0
+              },
+              "Text": "귀환",
+              "Visibility": 3,
+              "WidgetName": "BName",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.44313725490196076,
+                "G": 0.8,
+                "R": 0.9607843137254902
+              },
+              "Offsets": {
+                "W": 3.0,
+                "X": 862.0,
+                "Y": 80.0,
+                "Z": 43.0
+              },
+              "Percent": 0,
+              "Visibility": 3,
+              "WidgetName": "BActive",
+              "bAutoSize": false
+            }
+          }
+        ],
+        "Class": "UCanvasPanel",
+        "Properties": {
+          "Anchors": {
+            "W": 1.0,
+            "X": 0.5,
+            "Y": 1.0,
+            "Z": 0.5
+          },
+          "Offsets": {
+            "W": 174.0,
+            "X": -480.0,
+            "Y": -188.0,
+            "Z": 960.0
+          },
+          "Visibility": 3,
+          "WidgetName": "ChampionHUD",
+          "bAutoSize": false
+        }
+      },
+      {
+        "Children": [
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.4,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 110.0,
+                "X": -5.0,
+                "Y": -5.0,
+                "Z": 320.0
+              },
+              "Visibility": 3,
+              "WidgetName": "TargetHUDShadow",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.2,
+                "G": 0.3254901960784314,
+                "R": 0.4
+              },
+              "Offsets": {
+                "W": 100.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 310.0
+              },
+              "Visibility": 3,
+              "WidgetName": "TargetHUDFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.98,
+                "B": 0.11764705882352941,
+                "G": 0.09019607843137255,
+                "R": 0.043137254901960784
+              },
+              "Offsets": {
+                "W": 96.0,
+                "X": 2.0,
+                "Y": 2.0,
+                "Z": 306.0
+              },
+              "Visibility": 3,
+              "WidgetName": "TargetHUDBody",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.34901960784313724,
+                "G": 0.6,
+                "R": 0.7333333333333333
+              },
+              "Offsets": {
+                "W": 2.0,
+                "X": 12.0,
+                "Y": 0.0,
+                "Z": 286.0
+              },
+              "Visibility": 3,
+              "WidgetName": "TargetHUDTopLine",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.4745098039215686,
+                "G": 0.7215686274509804,
+                "R": 0.8392156862745098
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 17,
+              "Justification": 0,
+              "Offsets": {
+                "W": 23.0,
+                "X": 16.0,
+                "Y": 9.0,
+                "Z": 270.0
+              },
+              "Text": "적 가렌 (봇)",
+              "Visibility": 3,
+              "WidgetName": "TargetName",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 1.0,
+                "B": 0.0784313725490196,
+                "G": 0.058823529411764705,
+                "R": 0.03137254901960784
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 1,
+                "Y": 1,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.2980392156862745,
+                "G": 0.3176470588235294,
+                "R": 0.7294117647058823
+              },
+              "Offsets": {
+                "W": 17.0,
+                "X": 16.0,
+                "Y": 40.0,
+                "Z": 278.0
+              },
+              "Percent": 1,
+              "Visibility": 3,
+              "WidgetName": "TargetHealth",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 1.0,
+                "G": 1.0,
+                "R": 1.0
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 12,
+              "Justification": 1,
+              "Offsets": {
+                "W": 21.0,
+                "X": 16.0,
+                "Y": 38.0,
+                "Z": 278.0
+              },
+              "Text": "1000 / 1000",
+              "Visibility": 3,
+              "WidgetName": "TargetHealthText",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.7058823529411765,
+                "G": 0.7176470588235294,
+                "R": 0.6588235294117647
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 14,
+              "Justification": 0,
+              "Offsets": {
+                "W": 23.0,
+                "X": 16.0,
+                "Y": 64.0,
+                "Z": 278.0
+              },
+              "Text": "처치 0 / 사망 0",
+              "Visibility": 3,
+              "WidgetName": "TargetDamage",
+              "bAutoSize": false
+            }
+          }
+        ],
+        "Class": "UCanvasPanel",
+        "Properties": {
+          "Anchors": {
+            "W": 0.0,
+            "X": 0.0,
+            "Y": 0.0,
+            "Z": 0.0
+          },
+          "Offsets": {
+            "W": 100.0,
+            "X": 24.0,
+            "Y": 24.0,
+            "Z": 310.0
+          },
+          "Visibility": 3,
+          "WidgetName": "TargetHUD",
+          "bAutoSize": false
+        }
+      },
+      {
+        "Children": [
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.4,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 64.0,
+                "X": -5.0,
+                "Y": -5.0,
+                "Z": 196.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ClockPanelShadow",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.2,
+                "G": 0.3254901960784314,
+                "R": 0.4
+              },
+              "Offsets": {
+                "W": 54.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 186.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ClockPanelFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.98,
+                "B": 0.11764705882352941,
+                "G": 0.09019607843137255,
+                "R": 0.043137254901960784
+              },
+              "Offsets": {
+                "W": 50.0,
+                "X": 2.0,
+                "Y": 2.0,
+                "Z": 182.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ClockPanelBody",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.34901960784313724,
+                "G": 0.6,
+                "R": 0.7333333333333333
+              },
+              "Offsets": {
+                "W": 2.0,
+                "X": 12.0,
+                "Y": 0.0,
+                "Z": 162.0
+              },
+              "Visibility": 3,
+              "WidgetName": "ClockPanelTopLine",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UTextBlock",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.6627450980392157,
+                "G": 0.803921568627451,
+                "R": 0.8470588235294118
+              },
+              "FontPath": "Engine/Fonts/Pretendard.json",
+              "FontSize": 19,
+              "Justification": 1,
+              "Offsets": {
+                "W": 36.0,
+                "X": 10.0,
+                "Y": 8.0,
+                "Z": 166.0
+              },
+              "Text": "대결  00:00",
+              "Visibility": 3,
+              "WidgetName": "GameClock",
+              "bAutoSize": false
+            }
+          }
+        ],
+        "Class": "UCanvasPanel",
+        "Properties": {
+          "Anchors": {
+            "W": 0.0,
+            "X": 1.0,
+            "Y": 0.0,
+            "Z": 1.0
+          },
+          "Offsets": {
+            "W": 54.0,
+            "X": -210.0,
+            "Y": 24.0,
+            "Z": 186.0
+          },
+          "Visibility": 3,
+          "WidgetName": "ClockPanel",
+          "bAutoSize": false
+        }
+      },
+      {
+        "Class": "UTextBlock",
+        "Properties": {
+          "Anchors": {
+            "W": 0.5,
+            "X": 0.5,
+            "Y": 0.5,
+            "Z": 0.5
+          },
+          "ColorAndOpacity": {
+            "A": 1.0,
+            "B": 0.6588235294117647,
+            "G": 0.8392156862745098,
+            "R": 0.9098039215686274
+          },
+          "FontPath": "Engine/Fonts/Pretendard.json",
+          "FontSize": 40,
+          "Justification": 1,
+          "Offsets": {
+            "W": 60.0,
+            "X": -300.0,
+            "Y": -40.0,
+            "Z": 600.0
+          },
+          "Text": "",
+          "Visibility": 3,
+          "WidgetName": "RespawnText",
+          "bAutoSize": false
+        }
+      },
+      {
+        "Class": "UTextBlock",
+        "Properties": {
+          "Anchors": {
+            "W": 1.0,
+            "X": 0.5,
+            "Y": 1.0,
+            "Z": 0.5
+          },
+          "ColorAndOpacity": {
+            "A": 1.0,
+            "B": 1.0,
+            "G": 0.8784313725490196,
+            "R": 0.7490196078431373
+          },
+          "FontPath": "Engine/Fonts/Pretendard.json",
+          "FontSize": 16,
+          "Justification": 1,
+          "Offsets": {
+            "W": 24.0,
+            "X": -150.0,
+            "Y": -238.0,
+            "Z": 300.0
+          },
+          "Text": "",
+          "Visibility": 3,
+          "WidgetName": "RecallText",
+          "bAutoSize": false
+        }
+      },
+      {
+        "Class": "UProgressBar",
+        "Properties": {
+          "Anchors": {
+            "W": 1.0,
+            "X": 0.5,
+            "Y": 1.0,
+            "Z": 0.5
+          },
+          "BackgroundColor": {
+            "A": 0,
+            "B": 0.1411764705882353,
+            "G": 0.10196078431372549,
+            "R": 0.043137254901960784
+          },
+          "BarFillType": "LeftToRight",
+          "BorderPadding": {
+            "X": 0,
+            "Y": 0,
+            "Z": 0
+          },
+          "FillColorAndOpacity": {
+            "A": 1.0,
+            "B": 0.9019607843137255,
+            "G": 0.6627450980392157,
+            "R": 0.35294117647058826
+          },
+          "Offsets": {
+            "W": 7.0,
+            "X": -120.0,
+            "Y": -212.0,
+            "Z": 240.0
+          },
+          "Percent": 0,
+          "Visibility": 3,
+          "WidgetName": "RecallBar",
+          "bAutoSize": false
+        }
+      },
+      {
+        "Children": [
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 0.4,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "Offsets": {
+                "W": 290.0,
+                "X": -5.0,
+                "Y": -5.0,
+                "Z": 290.0
+              },
+              "Visibility": 3,
+              "WidgetName": "MinimapShadow",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.2,
+                "G": 0.3254901960784314,
+                "R": 0.4
+              },
+              "Offsets": {
+                "W": 280.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 280.0
+              },
+              "Visibility": 3,
+              "WidgetName": "MinimapFrame",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "Offsets": {
+                "W": 272.0,
+                "X": 4.0,
+                "Y": 4.0,
+                "Z": 272.0
+              },
+              "TexturePath": "UI/GarenDemo/Minimap.png",
+              "Visibility": 3,
+              "WidgetName": "MinimapImage",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.5490196078431373,
+                "R": 0.2901960784313726
+              },
+              "Offsets": {
+                "W": 6.0,
+                "X": -1000.0,
+                "Y": -1000.0,
+                "Z": 6.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "MapMinion0",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.5490196078431373,
+                "R": 0.2901960784313726
+              },
+              "Offsets": {
+                "W": 6.0,
+                "X": -1000.0,
+                "Y": -1000.0,
+                "Z": 6.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "MapMinion1",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.5490196078431373,
+                "R": 0.2901960784313726
+              },
+              "Offsets": {
+                "W": 6.0,
+                "X": -1000.0,
+                "Y": -1000.0,
+                "Z": 6.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "MapMinion2",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.5490196078431373,
+                "R": 0.2901960784313726
+              },
+              "Offsets": {
+                "W": 6.0,
+                "X": -1000.0,
+                "Y": -1000.0,
+                "Z": 6.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "MapMinion3",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.5490196078431373,
+                "R": 0.2901960784313726
+              },
+              "Offsets": {
+                "W": 6.0,
+                "X": -1000.0,
+                "Y": -1000.0,
+                "Z": 6.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "MapMinion4",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UProgressBar",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "BackgroundColor": {
+                "A": 0.0,
+                "B": 0.0,
+                "G": 0.0,
+                "R": 0.0
+              },
+              "BarFillType": "LeftToRight",
+              "BorderPadding": {
+                "X": 0,
+                "Y": 0,
+                "Z": 0
+              },
+              "FillColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.8784313725490196,
+                "G": 0.5490196078431373,
+                "R": 0.2901960784313726
+              },
+              "Offsets": {
+                "W": 6.0,
+                "X": -1000.0,
+                "Y": -1000.0,
+                "Z": 6.0
+              },
+              "Percent": 1.0,
+              "Visibility": 3,
+              "WidgetName": "MapMinion5",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 0.17647058823529413,
+                "G": 0.21568627450980393,
+                "R": 0.7843137254901961
+              },
+              "Offsets": {
+                "W": 20.0,
+                "X": -1000.0,
+                "Y": -1000.0,
+                "Z": 20.0
+              },
+              "Visibility": 3,
+              "WidgetName": "MapEnemyRing",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "Offsets": {
+                "W": 16.0,
+                "X": -1000.0,
+                "Y": -1000.0,
+                "Z": 16.0
+              },
+              "TexturePath": "UI/GarenDemo/Portrait.png",
+              "Visibility": 3,
+              "WidgetName": "MapEnemy",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "ColorAndOpacity": {
+                "A": 1.0,
+                "B": 1.0,
+                "G": 0.7098039215686275,
+                "R": 0.2784313725490196
+              },
+              "Offsets": {
+                "W": 20.0,
+                "X": -1000.0,
+                "Y": -1000.0,
+                "Z": 20.0
+              },
+              "Visibility": 3,
+              "WidgetName": "MapPlayerRing",
+              "bAutoSize": false
+            }
+          },
+          {
+            "Class": "UImage",
+            "Properties": {
+              "Anchors": {
+                "W": 0.0,
+                "X": 0.0,
+                "Y": 0.0,
+                "Z": 0.0
+              },
+              "Offsets": {
+                "W": 16.0,
+                "X": -1000.0,
+                "Y": -1000.0,
+                "Z": 16.0
+              },
+              "TexturePath": "UI/GarenDemo/Portrait.png",
+              "Visibility": 3,
+              "WidgetName": "MapPlayer",
+              "bAutoSize": false
+            }
+          }
+        ],
+        "Class": "UCanvasPanel",
+        "Properties": {
+          "Anchors": {
+            "W": 1.0,
+            "X": 1.0,
+            "Y": 1.0,
+            "Z": 1.0
+          },
+          "Offsets": {
+            "W": 280.0,
+            "X": -296.0,
+            "Y": -296.0,
+            "Z": 280.0
+          },
+          "Visibility": 3,
+          "WidgetName": "Minimap",
+          "bAutoSize": false
+        }
+      }
+    ],
+    "Class": "UCanvasPanel",
+    "Properties": {
+      "Anchors": {
+        "W": 1.0,
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 1.0
+      },
+      "Offsets": {
+        "W": 0.0,
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0
+      },
+      "Visibility": 3,
+      "WidgetName": "GarenHUDRoot",
+      "bAutoSize": false
+    }
+  },
+  "Version": 2
+}

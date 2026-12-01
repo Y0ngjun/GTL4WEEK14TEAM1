@@ -411,6 +411,31 @@ namespace LuaBindingsDetail
 			Primitive(Ref).SetMaterial(0, Material);
 		};
 
+		// 메시의 모든 재질 슬롯을 인스턴스로 복제해 색을 곱하고, Texture를 주면 디퓨즈 텍스처도 바꾼다.
+		// 텍스처와 조명은 그대로 두므로 팀 색 구분 등에 쓴다. 공유 에셋 재질은 건드리지 않는다.
+		ActorType["SetMaterialTint"] = [](const FLuaActorRef& Ref, float R, float G, float B, sol::optional<std::string> TexturePath)
+		{
+			UTexture2D* Texture = nullptr;
+			if (TexturePath && !TexturePath->empty())
+			{
+				Texture = UAssetManager::GetAssetByPath<UTexture2D>(*TexturePath);
+				if (!Texture)
+					throw sol::error("SetMaterialTint: unknown texture " + *TexturePath);
+			}
+			UPrimitiveComponent& Component = Primitive(Ref);
+			for (int32 Slot = 0; Slot < Component.GetNumMaterials(); ++Slot)
+			{
+				const UMaterial* Source = Component.GetMaterial(Slot);
+				UMaterial* Material = Source ? UMaterial::CreateInstance(Source) : nullptr;
+				if (!Material)
+					continue;
+				Material->BaseColor = FVector4(R, G, B, Source->BaseColor.W);
+				if (Texture)
+					Material->SetBaseColorTexture(Texture);
+				Component.SetMaterial(Slot, Material);
+			}
+		};
+
 		// 이펙트용 머티리얼: 빛을 받지 않고(Unlit) 양면으로 그리며 그림자를 만들지 않는다.
 		// Blend는 "Additive"(기본, 빛 더하기) / "Translucent"(알파 블렌드). Texture는 BaseColor 텍스처 경로(선택).
 		// 충돌도 끈다 (이펙트가 클릭이나 이동을 막지 않도록).
@@ -472,6 +497,23 @@ namespace LuaBindingsDetail
 			    for (UActorComponent* Component : Deref(Ref).GetComponents())
 				    if (auto* Movement = Cast<UCharacterMovementComponent>(Component))
 					    Movement->MaxWalkSpeed = std::max(0.0f, Speed);
+		    });
+
+		// 캐릭터가 이동 방향으로 몸을 돌리는지 (UE bOrientRotationToMovement). 끄면 스크립트가 정한 방향을 유지한다.
+		// CharacterMovementComponent가 없으면 false를 읽고 쓰기는 무시한다.
+		ActorType["OrientRotationToMovement"] = sol::property(
+		    [](const FLuaActorRef& Ref)
+		    {
+			    for (UActorComponent* Component : Deref(Ref).GetComponents())
+				    if (auto* Movement = Cast<UCharacterMovementComponent>(Component))
+					    return Movement->bOrientRotationToMovement;
+			    return false;
+		    },
+		    [](const FLuaActorRef& Ref, bool bOrient)
+		    {
+			    for (UActorComponent* Component : Deref(Ref).GetComponents())
+				    if (auto* Movement = Cast<UCharacterMovementComponent>(Component))
+					    Movement->bOrientRotationToMovement = bOrient;
 		    });
 
 		// 글자

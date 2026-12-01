@@ -64,8 +64,13 @@
 #include "Core/Misc/Paths.h"
 #include "Engine/GameSettings.h"
 #include <wincodec.h>
+#include <cmath>
 
 #pragma comment(lib, "windowscodecs.lib")
+
+// 멤버 초기화와 해제 코드는 클래스 구현과 함께 컴파일한다.
+UEditorEngine::UEditorEngine() = default;
+UEditorEngine::~UEditorEngine() = default;
 
 namespace
 {
@@ -2244,15 +2249,18 @@ void UEditorEngine::BuildNavigation()
 		return;
 
 	const TArray<FNavAgentProperties>& Agents = EditorSettings->GetSettings().NavigationAgents;
-	const FNavigationBuildResult Result = Navigation->Build(Agents);
+	const auto& BuildSettings = EditorSettings->GetSettings().NavigationBuildSettings;
+	const FNavigationBuildResult Result = Navigation->Build(Agents, BuildSettings);
 	if (Result.FailedAt)
 	{
-		KRS_LOG(Warning, "[NavMesh] Build Navigation 실패: {} (지형 {}, 정적 메시 {}, 삼각형 {})",
-			Result.FailedAt, Result.LandscapeCount, Result.MeshComponentCount, Result.TriangleCount);
+		KRS_LOG(Warning, "[NavMesh] Build Navigation 실패: {} (지형 {}, 정적 메시 {}, 삼각형 {}, 격자 {} x {}, 최대 셀 {}, 셀 크기 {})",
+			Result.FailedAt, Result.LandscapeCount, Result.MeshComponentCount, Result.TriangleCount,
+			Result.GridSizeX, Result.GridSizeZ, BuildSettings.MaxGridCells, Result.EffectiveCellSize);
 		return;
 	}
-	KRS_LOG(Info, "[NavMesh] Build Navigation 완료: 에이전트 {}, 지형 {}, 정적 메시 {}, 입력 삼각형 {}, 다각형(기본 에이전트) {}",
-		Agents.Num(), Result.LandscapeCount, Result.MeshComponentCount, Result.TriangleCount, Result.PolygonCount);
+	KRS_LOG(Info, "[NavMesh] Build Navigation 완료: 에이전트 {}, 지형 {}, 정적 메시 {}, 입력 삼각형 {}, 다각형(기본 에이전트) {}, 셀 크기 {}, 격자 {} x {} (Auto {})",
+		Agents.Num(), Result.LandscapeCount, Result.MeshComponentCount, Result.TriangleCount, Result.PolygonCount,
+		Result.EffectiveCellSize, Result.GridSizeX, Result.GridSizeZ, BuildSettings.bAutoCellSize);
 }
 
 void UEditorEngine::ProcessNavMeshShortcut()
@@ -2271,6 +2279,7 @@ void UEditorEngine::OpenNavigationSettings()
 	if (!EditorSettings || IsPlaying())
 		return;
 	NavigationAgentsDraft = EditorSettings->GetSettings().NavigationAgents;
+	NavigationBuildSettingsDraft = EditorSettings->GetSettings().NavigationBuildSettings;
 	bNavigationSettingsSaveFailed = false;
 	bNavigationSettingsRequested = true;
 }
@@ -2292,8 +2301,16 @@ void UEditorEngine::DrawNavigationSettings()
 	// 에이전트마다 내비메시를 따로 굽는다. 경로 질의는 캐릭터 캡슐을 덮는 가장 작은 에이전트를 고른다.
 	constexpr int32 MaxAgents = 8;
 	int32 RemoveIndex = -1;
-	const char* ValidationError = nullptr;
 	ImGui::PushItemWidth(180.0f);
+	ImGui::SeparatorText("Build Settings (All Agents)");
+	ImGui::Checkbox("Auto Cell Size", &NavigationBuildSettingsDraft.bAutoCellSize);
+	ImGui::SetItemTooltip("At each build, increase cell size only as needed to fit Max Grid Cells and the per-axis limit. The configured minimum stays unchanged.");
+	ImGui::InputFloat(NavigationBuildSettingsDraft.bAutoCellSize ? "Min Cell Size (cm)" : "Cell Size (cm)",
+		&NavigationBuildSettingsDraft.CellSize, 0.0f, 0.0f, "%.3f");
+	ImGui::SetItemTooltip("Horizontal voxel size. Larger cells reduce memory use and narrow-path detail. Rebuild required.");
+	ImGui::InputInt("Max Grid Cells", &NavigationBuildSettingsDraft.MaxGridCells, 0, 0);
+	ImGui::SetItemTooltip("Maximum total grid cells for one tile (1 to 16777216). Each axis is still limited to 4096 cells.");
+	const char* ValidationError = NavigationBuildSettingsDraft.GetValidationError();
 	for (int32 Index = 0; Index < NavigationAgentsDraft.Num(); ++Index)
 	{
 		FNavAgentProperties& Agent = NavigationAgentsDraft[Index];
@@ -2311,6 +2328,9 @@ void UEditorEngine::DrawNavigationSettings()
 			RemoveIndex = Index;
 		if (!ValidationError)
 			ValidationError = Agent.GetValidationError();
+		if (!ValidationError && !NavigationBuildSettingsDraft.bAutoCellSize &&
+			std::ceil(Agent.Radius / NavigationBuildSettingsDraft.CellSize) > 127.0f)
+			ValidationError = "Agent radius exceeds 127 cells. Increase Cell Size.";
 		ImGui::PopID();
 	}
 	ImGui::PopItemWidth();
@@ -2332,6 +2352,7 @@ void UEditorEngine::DrawNavigationSettings()
 	if (ImGui::Button("Reset to Defaults"))
 	{
 		NavigationAgentsDraft = {FNavAgentProperties{}};
+		NavigationBuildSettingsDraft = {};
 		bNavigationSettingsSaveFailed = false;
 	}
 
@@ -2339,8 +2360,6 @@ void UEditorEngine::DrawNavigationSettings()
 		ImGui::TextColored(EditorColor::ToVec4(EditorColor::Warning), "%s", ValidationError);
 	else if (bNavigationSettingsSaveFailed)
 		ImGui::TextColored(EditorColor::ToVec4(EditorColor::Warning), "Could not save navigation settings.");
-	else
-		ImGui::TextDisabled("Run Build Navigation to apply saved settings.");
 
 	ImGui::Separator();
 	ImGui::BeginDisabled(ValidationError != nullptr || !EditorSettings || IsPlaying());
@@ -2348,10 +2367,16 @@ void UEditorEngine::DrawNavigationSettings()
 	{
 		TArray<FNavAgentProperties>& SavedAgents = EditorSettings->GetMutableSettings().NavigationAgents;
 		const TArray<FNavAgentProperties> PreviousAgents = SavedAgents;
+		auto& SavedBuildSettings = EditorSettings->GetMutableSettings().NavigationBuildSettings;
+		const FNavigationBuildSettings PreviousBuildSettings = SavedBuildSettings;
 		SavedAgents = NavigationAgentsDraft;
+		SavedBuildSettings = NavigationBuildSettingsDraft;
 		bNavigationSettingsSaveFailed = !EditorSettings->SaveSettings();
 		if (bNavigationSettingsSaveFailed)
+		{
 			SavedAgents = PreviousAgents;
+			SavedBuildSettings = PreviousBuildSettings;
+		}
 		else
 			ImGui::CloseCurrentPopup();
 	}

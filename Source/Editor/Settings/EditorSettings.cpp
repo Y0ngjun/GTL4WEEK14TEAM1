@@ -129,6 +129,9 @@ bool FEditorSettingsManager::SaveSettings() const
 	File << "\n";
 
 	File << "[Navigation]\n";
+	File << "NavigationBuild.CellSize=" << Settings.NavigationBuildSettings.CellSize << "\n";
+	File << "NavigationBuild.MaxGridCells=" << Settings.NavigationBuildSettings.MaxGridCells << "\n";
+	File << "NavigationBuild.AutoCellSize=" << Settings.NavigationBuildSettings.bAutoCellSize << "\n";
 	for (int32 Index = 0; Index < Settings.NavigationAgents.Num(); ++Index)
 		for (const FNavigationSetting& Field : NavigationSettings)
 			File << std::format("NavigationAgent{}.{}={}\n", Index, Field.Key, Settings.NavigationAgents[Index].*(Field.Value));
@@ -178,6 +181,7 @@ bool FEditorSettingsManager::LoadSettings()
 	}
 
 	FNavAgentProperties LoadedNavigationAgents[MaxNavigationAgents];
+	FNavigationBuildSettings LoadedNavigationBuildSettings;
 	bool bLoadedNavigationAgent[MaxNavigationAgents]{};
 	uint8 LocationComponentMasks[4]{};
 	uint8 RotationComponentMasks[4]{};
@@ -200,6 +204,31 @@ bool FEditorSettingsManager::LoadSettings()
 			std::string ValueStr;
 			if (std::getline(Iss, ValueStr))
 			{
+				if (Key == "NavigationBuild.AutoCellSize")
+				{
+					if (ValueStr == "0" || ValueStr == "1")
+						LoadedNavigationBuildSettings.bAutoCellSize = ValueStr == "1";
+					continue;
+				}
+				if (Key == "NavigationBuild.CellSize" || Key == "NavigationBuild.MaxGridCells")
+				{
+					const char* End = ValueStr.data() + ValueStr.size();
+					if (Key == "NavigationBuild.CellSize")
+					{
+						float Value = 0.0f;
+						const auto [Ptr, Error] = std::from_chars(ValueStr.data(), End, Value);
+						if (Error == std::errc() && Ptr == End && std::isfinite(Value) && Value > 0.0f)
+							LoadedNavigationBuildSettings.CellSize = Value;
+					}
+					else
+					{
+						int Value = 0;
+						const auto [Ptr, Error] = std::from_chars(ValueStr.data(), End, Value);
+						if (Error == std::errc() && Ptr == End && Value > 0 && Value <= 4096 * 4096)
+							LoadedNavigationBuildSettings.MaxGridCells = Value;
+					}
+					continue;
+				}
 				if (Key.starts_with("NavigationAgent"))
 				{
 					const size_t Dot = Key.find('.');
@@ -404,6 +433,7 @@ bool FEditorSettingsManager::LoadSettings()
 	if (!Settings.bLocationSnap)
 		Settings.LocationSnapSize = 0.0f;
 	// 앞에서부터 연속으로 저장된 유효한 에이전트만 쓴다. 0번이 잘못됐으면 기본값으로 둔다.
+	Settings.NavigationBuildSettings = LoadedNavigationBuildSettings;
 	Settings.NavigationAgents.Empty();
 	for (int32 Index = 0; Index < MaxNavigationAgents && bLoadedNavigationAgent[Index]; ++Index)
 	{

@@ -189,6 +189,13 @@ namespace LuaBindingsDetail
 
 		// 진행 바(UProgressBar)를 0~1로 채운다.
 		sol::usertype<FLuaWidgetRef> WidgetType = Lua["Widget"];
+		// 부모 안 위치(Offsets의 X, Y)를 바꾼다. 디자인 해상도 기준 픽셀. 미니맵 점처럼 매 프레임 움직이는 표시에 쓴다.
+		WidgetType["SetPosition"] = [](const FLuaWidgetRef& R, float X, float Y)
+		{
+			UWidget& W = DerefWidget<UWidget>(R);
+			W.Offsets.X = X;
+			W.Offsets.Y = Y;
+		};
 		WidgetType["SetPercent"] = [](const FLuaWidgetRef& R, float Percent)
 		{ DerefWidget<UProgressBar>(R).SetPercent(Percent); };
 		// 글자(TextBlock)의 색, 또는 진행 바의 채움 색을 바꾼다. 값은 0~1.

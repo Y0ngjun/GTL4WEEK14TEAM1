@@ -12,9 +12,24 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/MyPlayerController.h"
 #include "Camera/CameraShakeBase.h"
+#include "GameFramework/Character.h"
+#include "Components/CapsuleComponent.h"
+#include "Navigation/NavigationSystem.h"
 
 namespace
 {
+	const char* NavResultName(ENavigationQueryResult Status)
+	{
+		switch (Status)
+		{
+		case ENavigationQueryResult::Success: return "Success";
+		case ENavigationQueryResult::PartialPath: return "PartialPath";
+		case ENavigationQueryResult::NoPath: return "NoPath";
+		case ENavigationQueryResult::NoNavigationData: return "NoNavigationData";
+		default: return "Error";
+		}
+	}
+
 	APlayerController* GetOwnerPlayerController(sol::this_environment& Env)
 	{
 		AActor* Owner = LuaBindingsDetail::OwnerFromEnv(Env);
@@ -92,6 +107,46 @@ namespace LuaBindingsDetail
 			                 case ENavigationQueryResult::NoNavigationData: return "NoNavigationData";
 			                 default: return "Error";
 			                 }
+		                 });
+
+		// 이 스크립트의 캐릭터 발밑에서 Goal까지 경로를 "질의만" 한다 (이동은 하지 않는다).
+		// 컨트롤러가 없는 AI 캐릭터가 경로를 받아 직접 따라갈 때 쓴다. Extent 규칙은 MoveToLocation과 같다.
+		// 반환값: 상태 문자열, 경로 지점 배열(1부터, 내비메시 표면 좌표. 실패하면 nil)
+		Lua.set_function("FindNavPath", [](sol::this_environment Env, sol::this_state State, const FVector& Goal,
+		                                   sol::optional<float> GoalExtentH, sol::optional<float> GoalExtentV)
+		                     -> std::tuple<std::string, sol::object>
+		                 {
+			                 AActor* Owner = OwnerFromEnv(Env);
+			                 const auto* Character = Cast<ACharacter>(Owner);
+			                 if (!Character || !Character->CapsuleComponent)
+				                 return {"Error", sol::lua_nil};
+			                 UNavigationSystemV1* Navigation = UNavigationSystemV1::GetCurrent(Owner->GetWorld());
+			                 if (!Navigation)
+				                 return {"NoNavigationData", sol::lua_nil};
+
+			                 FVector Start = Character->GetActorLocation();
+			                 const float HalfHeight = Character->CapsuleComponent->GetScaledCapsuleHalfHeight();
+			                 Start.Z -= HalfHeight;
+			                 FNavAgentProperties QueryAgent;
+			                 QueryAgent.Radius = Character->CapsuleComponent->GetScaledCapsuleRadius();
+			                 QueryAgent.Height = HalfHeight * 2.0f;
+
+			                 FNavQueryExtent GoalExtent;
+			                 if (GoalExtentH)
+				                 GoalExtent.Horizontal = *GoalExtentH;
+			                 if (GoalExtentV)
+				                 GoalExtent.Vertical = *GoalExtentV;
+			                 const bool bOverride = GoalExtentH || GoalExtentV;
+			                 const FNavigationPathResult Result = Navigation->FindPathToLocationSynchronously(
+			                     Start, Goal, QueryAgent, bOverride ? &GoalExtent : nullptr);
+
+			                 if (Result.Status != ENavigationQueryResult::Success && Result.Status != ENavigationQueryResult::PartialPath)
+				                 return {NavResultName(Result.Status), sol::lua_nil};
+			                 sol::state_view Lua(State);
+			                 sol::table Points = Lua.create_table(static_cast<int>(Result.PathPoints.Num()), 0);
+			                 for (int32 Index = 0; Index < Result.PathPoints.Num(); ++Index)
+				                 Points[Index + 1] = Result.PathPoints[Index];
+			                 return {NavResultName(Result.Status), Points};
 		                 });
 
 		Lua.set_function("IsKeyDown", [](const std::string& K)
@@ -301,6 +356,22 @@ namespace LuaBindingsDetail
 			                 return {
 			                     sol::optional<FVector>(Ray.Origin),
 			                     sol::optional<FVector>(Ray.Direction)};
+		                 });
+
+		// 월드 위치를 HUD 위젯 좌표(왼쪽 위 원점, 화면 높이 1080 기준)로 바꾼다. 카메라 뒤거나 뷰가 없으면 nil.
+		// 위젯:SetPosition과 같은 단위이므로 머리 위 체력바 같은 위젯을 캐릭터에 붙일 때 쓴다.
+		Lua.set_function("WorldToHUD", [](sol::this_environment Env, const FVector& Location)
+		                     -> std::tuple<sol::optional<float>, sol::optional<float>>
+		                 {
+			                 AActor* Owner = OwnerFromEnv(Env);
+			                 UWorld* World = Owner ? Owner->GetWorld() : nullptr;
+			                 FWorldContext* Context = (GEngine && World) ? GEngine->GetWorldContextFromWorld(World) : nullptr;
+			                 if (!Context || !Context->GameViewport)
+				                 return {};
+			                 FVector2 Position;
+			                 if (!Context->GameViewport->WorldToHUD(Location, &Position))
+				                 return {};
+			                 return {sol::optional<float>(Position.X), sol::optional<float>(Position.Y)};
 		                 });
 
 		Lua.set_function("Raycast",

@@ -27,10 +27,10 @@ void APlayerController::ProcessPlayerInput(float DeltaTime)
 {
 	if (!PossessedPawn)
 		return;
-	const float Forward = static_cast<float>(bKeyDown[static_cast<int32>(EKeyCode::W)]) -
-	                      static_cast<float>(bKeyDown[static_cast<int32>(EKeyCode::S)]);
-	const float Right = static_cast<float>(bKeyDown[static_cast<int32>(EKeyCode::D)]) -
-	                    static_cast<float>(bKeyDown[static_cast<int32>(EKeyCode::A)]);
+	float Forward = static_cast<float>(bKeyDown[static_cast<int32>(EKeyCode::W)]) -
+	                static_cast<float>(bKeyDown[static_cast<int32>(EKeyCode::S)]);
+	float Right = static_cast<float>(bKeyDown[static_cast<int32>(EKeyCode::D)]) -
+	              static_cast<float>(bKeyDown[static_cast<int32>(EKeyCode::A)]);
 
 	PossessedPawn->AddControllerYawInput(MouseAxisX * LookSensitivity);
 	PossessedPawn->AddControllerPitchInput(MouseAxisY * LookSensitivity);
@@ -42,8 +42,13 @@ void APlayerController::ProcessPlayerInput(float DeltaTime)
 	    -89.9f, 89.9f);
 
 	MouseAxisX = MouseAxisY = 0.0f;
+	// 이동 입력 무시는 WASD 키 입력만 막는다 (UE SetIgnoreMoveInput). 경로 따라가기는 입력이 아니라 계속 움직인다.
+	// (예: 가렌 데모는 W/D를 스킬 키로 쓰려고 이동 입력을 막지만 우클릭 길찾기 이동은 해야 한다)
 	if (IsMoveInputIgnored())
-		return;
+	{
+		Forward = 0.0f;
+		Right = 0.0f;
+	}
 
 	if (IsFollowingPath())
 	{
@@ -70,7 +75,7 @@ void APlayerController::ProcessPlayerInput(float DeltaTime)
 		PossessedPawn->AddMovementInput(Rotation.GetForwardVector(), Forward);
 	if (Right != 0.0f)
 		PossessedPawn->AddMovementInput(Rotation.GetRightVector(), Right);
-	if (Cast<ADefaultPawn>(PossessedPawn))
+	if (!IsMoveInputIgnored() && Cast<ADefaultPawn>(PossessedPawn))
 	{
 		const float Up = static_cast<float>(bKeyDown[static_cast<int32>(EKeyCode::E)]) -
 		                 static_cast<float>(bKeyDown[static_cast<int32>(EKeyCode::Q)]);

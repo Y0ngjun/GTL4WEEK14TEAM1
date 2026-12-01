@@ -26,6 +26,8 @@ FX.Gold = { 1.8, 1.35, 0.5 }
 FX.White = { 1.7, 1.6, 1.35 }
 FX.Red = { 1.8, 0.45, 0.25 }
 FX.Green = { 0.5, 1.7, 0.65 }
+FX.Blue = { 0.35, 0.85, 1.9 }
+FX.Fire = { 1.9, 0.6, 0.12 }
 
 local PlaneSize = 100.0 -- 기본 Plane 메시 한 변 (cm)
 -- 맵 표면이 바닥 충돌(Z -8)보다 조금 높은 곳이 많아 바닥 이펙트를 그만큼 띄운다
@@ -108,6 +110,22 @@ function FX.Flash(Location, Color, Diameter, Duration)
 		A.Scale = FVector(S, S, S)
 		Fade(A, FX.White, 1.0 - T)
 	end)
+end
+
+-- 불꽃 한 줌: 위로 솟으며 사라지는 주황 구 몇 개 (점화 지속 피해 표시)
+function FX.Burn(Location, Size)
+	for _ = 1, 3 do
+		local Offset = FVector(math.random(-30, 30) * Size / 100.0, math.random(-30, 30) * Size / 100.0, 0)
+		local From = Location + Offset
+		local Ember = FX.Spawn("Sphere", From, nil, Size * 0.002, FX.Fire, 0.7)
+		local Rise = Size * (0.8 + math.random() * 0.6)
+		FX.Animate(Ember, 0.45, function(A, T)
+			local S = Size * Lerp(0.2, 0.05, T) / 100.0
+			A.Scale = FVector(S, S, S * 1.6)
+			A.Location = From + FVector(0, 0, Rise * EaseOut(T))
+			Fade(A, FX.Fire, 0.7 * (1.0 - T))
+		end)
+	end
 end
 
 -- 수평 베기 궤적. Yaw는 베는 방향(캐릭터가 보는 쪽)
