@@ -1,9 +1,10 @@
 -- 최대 피킹 처리 거리
 local TraceDistance = 100000.0
--- 커서/우클릭 설정 상태 체크
-local bPickingReady = false
 
 function BeginPlay ()
+    -- 커서/우클릭 설정 상태 체크
+    script_state.bPickingReady = false
+
     -- 월드 클릭 가능 설정
     if not SetWorldClickEnabled(true) then
         print("[Landscape Pick Lua] 우클릭 피킹 설정 실패")
@@ -18,12 +19,12 @@ function BeginPlay ()
     -- 마우스 커서 가시화/우클릭 설정
     SetShowMouseCursor(true)
     SetIgnoreLookInput(true)
-    bPickingReady = true
+    script_state.bPickingReady = true
 end
 
 function Tick (dt)
     -- 피킹 가능한 상태일때만 Tick 호출
-	if not bPickingReady then
+	if not script_state.bPickingReady then
         return
     end
     -- 뷰포트 내의 적절한 좌표 소비
