@@ -523,6 +523,15 @@ void FViewportsPanel::DrawStatOverlay(ImDrawList* DrawList, const ImVec2& ViewMi
 			           ValueColor});
 		}
 	}
+	if (FStatOverlay::IsEnabled(EStatFlags::Landscape))
+	{
+		Lines.Add({"Landscape", TitleColor});
+		Lines.Add({std::format("  Chunks Drawn {} / {}", Stats.LandscapeDrawnProxies.Num(), Stats.LandscapeTotalChunks), ValueColor});
+		Lines.Add({std::format("  Frustum Passed {}", Stats.LandscapeVisibleChunks), ValueColor});
+		Lines.Add({std::format("  Frustum Culled {}", Stats.LandscapeTotalChunks - Stats.LandscapeVisibleChunks), ValueColor});
+		Lines.Add({std::format("  Draw Calls (Main) {}", Stats.LandscapeMainDrawCalls), ValueColor});
+		Lines.Add({std::format("  Frustum Culling {}", Stats.bLandscapeFrustumCulling ? "ON" : "OFF"), ValueColor});
+	}
 	if (FStatOverlay::IsEnabled(EStatFlags::Decal))
 	{
 		Lines.Add({"Decal", TitleColor});

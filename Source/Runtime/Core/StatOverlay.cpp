@@ -71,7 +71,7 @@ bool FStatOverlay::ExecCommand(const FString& CommandLine, FString& OutMessage)
 
 	if (Tokens.Num() < 2)
 	{
-		OutMessage = "Usage: stat <fps|memory|profile|all|none>";
+		OutMessage = "Usage: stat <fps|memory|profile|light|decal|skinning|particle|physics|landscape|all|none>";
 		return true;
 	}
 
@@ -86,7 +86,7 @@ bool FStatOverlay::ExecCommand(const FString& CommandLine, FString& OutMessage)
 
 	if (EqualsIgnoreCase(Arg, "all"))
 	{
-		Flags = EStatFlags::FPS | EStatFlags::Memory | EStatFlags::Profile | EStatFlags::Light | EStatFlags::Decal;
+		Flags = EStatFlags::FPS | EStatFlags::Memory | EStatFlags::Profile | EStatFlags::Light | EStatFlags::Decal | EStatFlags::Landscape;
 		OutMessage = "stat all: all overlays enabled";
 		return true;
 	}
@@ -108,10 +108,12 @@ bool FStatOverlay::ExecCommand(const FString& CommandLine, FString& OutMessage)
 		Target = EStatFlags::Particle;
 	else if (EqualsIgnoreCase(Arg, "physics"))
 		Target = EStatFlags::Physics;
+	else if (EqualsIgnoreCase(Arg, "landscape"))
+		Target = EStatFlags::Landscape;
 
 	if (Target == EStatFlags::None)
 	{
-		OutMessage = std::format("stat: unknown stat '{}'. Available: fps, memory, profile, light, decal, skinning, particle, physics, all, none", Arg);
+		OutMessage = std::format("stat: unknown stat '{}'. Available: fps, memory, profile, light, decal, skinning, particle, physics, landscape, all, none", Arg);
 		return true;
 	}
 
@@ -150,7 +152,7 @@ uint64 FStatOverlay::GetProcessWorkingSetBytes()
 namespace
 {
 	FAutoConsoleCommand GStatCommand(
-	    "STAT", "STAT <fps|memory|profile|light|decal|skinning|all|none>", "Toggle stat overlays",
+	    "STAT", "STAT <fps|memory|profile|light|decal|skinning|particle|physics|landscape|all|none>", "Toggle stat overlays",
 	    [](const TArray<FString>&, const FString& Line)
 	    {
 			FString Message;

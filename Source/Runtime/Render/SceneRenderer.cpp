@@ -26,6 +26,7 @@
 #include "UObject/UObjectIterator.h"
 #include "Render/GPUStats.h"
 #include "Landscape/LandscapeComponentSceneProxy.h"
+#include "Landscape/LandscapeComponent.h"
 
 #include <cmath>
 #include <algorithm>
@@ -43,6 +44,17 @@ namespace
 {
 	std::atomic<uint32> GCascadeCount{4};
 	std::atomic<float> GCascadeLogRatio{0.8f};
+	bool GLandscapeFrustumCulling = true;
+	FAutoConsoleCommand GLandscapeFrustumCullingCommand(
+	    "r.Landscape.FrustumCulling", "r.Landscape.FrustumCulling [0|1]",
+	    "Toggle Landscape frustum culling in all views for stat comparison",
+	    ConsoleUtils::MakeBoolToggle("r.Landscape.FrustumCulling", GLandscapeFrustumCulling), true);
+
+	const FLandscapeComponentSceneProxy* GetLandscapeProxy(const FPrimitiveSceneProxy* Proxy)
+	{
+		return Cast<ULandscapeComponent>(Proxy->GetComponent())
+		    ? static_cast<const FLandscapeComponentSceneProxy*>(Proxy) : nullptr;
+	}
 
 	TSharedPtr<const FLandscapeViewLODData> PrepareLandscapeLODs(const FScene& Scene,
 	    const FViewContext& View, FSceneRenderData& Data)
@@ -340,7 +352,7 @@ bool FSceneRenderer::AddWorldNormalPass(FRenderGraphBuilder& Graph, FRenderer* R
 			bCorePassSucceeded = Processor.Build(View, RenderData.RenderQueue,
 				&RenderData, EMeshPassType::WorldNormal, Batches);
 			if (bCorePassSucceeded)
-				Renderer->DrawMeshes(Batches); });
+				Renderer->DrawMeshes(Batches, &RenderData.RenderStats); });
 }
 
 bool FSceneRenderer::AddCorePasses(FRenderGraphBuilder& Graph, FRenderer* Renderer, FSceneViewTargets& Targets,
@@ -563,7 +575,7 @@ bool FSceneRenderer::AddCorePasses(FRenderGraphBuilder& Graph, FRenderer* Render
 				}
 			}
 			SCOPED_GPU_STAT(GPUStats::STAT_GPU_ForwardOpaque);
-			Renderer->DrawMeshes(ForwardBatches);
+			Renderer->DrawMeshes(ForwardBatches, &RenderData.RenderStats);
 
 			// 언리얼 본 가중치 히트맵: 활성화된 스켈레탈 메시 위에 와이어프레임 오버레이를 한 번 더 그린다.
 			if (!View.bIsWireframe)
@@ -1008,7 +1020,7 @@ bool FSceneRenderer::AddViewportPasses(FRenderGraphBuilder& Graph, FRenderer* Re
 			                                             EMeshPassType::BillboardOpaque, Batches))
 			                         {
 				                         Renderer->UploadViewMatrix(View.ViewProjectionMatrix);
-				                         Renderer->DrawMeshes(Batches);
+				                         Renderer->DrawMeshes(Batches, &RenderData.RenderStats);
 			                         }
 		                         }))
 			return false;
@@ -1196,7 +1208,7 @@ void FSceneRenderer::RenderTranslucent(FRenderer* Renderer, FConstantBuffer* Fog
 	                    EMeshPassType::Translucent, Batches))
 	{
 		Renderer->UploadViewMatrix(View.ViewProjectionMatrix);
-		Renderer->DrawMeshes(Batches);
+		Renderer->DrawMeshes(Batches, &RenderData.RenderStats);
 	}
 	RenderCommand::BindConstantBuffer(3, nullptr, EShaderBindFlagBits::Pixel);
 }
@@ -1211,6 +1223,7 @@ void FSceneRenderer::GatherRenderPackets(FScene& Scene, FSceneRenderData& Data,
 	FRenderQueue& RenderQueue = Data.RenderQueue;
 	FRenderStats& RenderStats = Data.RenderStats;
 	auto& VisibleProxies = Data.VisibleProxies;
+	RenderStats.bLandscapeFrustumCulling = Frustum && GLandscapeFrustumCulling;
 	auto& GatherChunks = Data.GatherChunks;
 	using FGatherChunk = FSceneRenderData::FGatherChunk;
 
@@ -1219,6 +1232,9 @@ void FSceneRenderer::GatherRenderPackets(FScene& Scene, FSceneRenderData& Data,
 		// 표시 상태는 프록시 캐시로 판정해 오클루전과 드로우 수집 전에 제외한다.
 		const auto Visit = [&](FPrimitiveSceneProxy* Proxy)
 		{
+			// Disabled Landscape culling is handled by the full-scene loop below.
+			if (!GLandscapeFrustumCulling && GetLandscapeProxy(Proxy))
+				return;
 			if (Proxy->IsShown(View.bGameView))
 				VisibleProxies.Add(Proxy);
 		};
@@ -1238,6 +1254,22 @@ void FSceneRenderer::GatherRenderPackets(FScene& Scene, FSceneRenderData& Data,
 			Scene.BVH.QueryCull(0, [](const FBox&, uint32&)
 			                    { return EBVHCullResult::Inside; }, Visit);
 		}
+	}
+
+	for (FPrimitiveSceneProxy* Proxy : Scene.PrimitiveSceneProxies)
+	{
+		const auto* Landscape = GetLandscapeProxy(Proxy);
+		if (!Landscape || !Landscape->IsReadyToRender() || !Proxy->IsShown(View.bGameView))
+			continue;
+		++RenderStats.LandscapeTotalChunks;
+		if (!GLandscapeFrustumCulling)
+			VisibleProxies.Add(Proxy);
+	}
+	for (const FPrimitiveSceneProxy* Proxy : VisibleProxies)
+	{
+		const auto* Landscape = GetLandscapeProxy(Proxy);
+		if (Landscape && Landscape->IsReadyToRender())
+			++RenderStats.LandscapeVisibleChunks;
 	}
 
 	RenderStats.TotalPrimitives = Scene.PrimitiveSceneProxies.Num();
