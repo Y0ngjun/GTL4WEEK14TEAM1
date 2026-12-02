@@ -28,4 +28,16 @@ function V.Visible(Team, At)
 	V.Cache[Key]=false
 	return false
 end
+function V.StructureVisible(Team,Building)
+	if Building.Team==Team then return true end
+	if V.Visible(Team,Building.Location) then return true end
+	-- 건물 중심을 향한 광선은 건물 자체에 막힌다. 외곽의 시야를 검사한다.
+	for I=0,7 do
+		local Angle=I*math.pi/4
+		local Direction=FVector(math.cos(Angle),math.sin(Angle),0)
+		local Radius=V.T and V.T.SurfaceRadius(Building,Building.Location+Direction*1000) or Building.Radius or 500
+		if V.Visible(Team,Building.Location+Direction*(Radius+100)) then return true end
+	end
+	return false
+end
 return V

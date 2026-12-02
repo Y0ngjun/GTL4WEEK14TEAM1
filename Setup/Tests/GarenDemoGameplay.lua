@@ -21,7 +21,37 @@ local function Equal(a, b, message)
 end
 local function Near(a, b) assert((a-b):Length() < 0.01, "position mismatch") end
 local function Graph()
-	return setmetatable({ Bools={}, Floats={} }, { __index = function(_, key)
+	local G={ Bools={}, Floats={}, States={},Transitions={} }
+	function G:StateMachine() return self end
+	function G:AddState(name,node,options)
+		local state={Name=name,Options=options};self.States[name]=state;return state
+	end
+	function G:AddTransition(from,to,rule,options)
+		self.Transitions[#self.Transitions+1]={From=from,To=to,Rule=rule,Priority=options and options.Priority or 0}
+	end
+	function G:Step(name)
+		local state=assert(self.States[name])
+		for _=1,8 do
+			local choices={}
+			for _,t in ipairs(self.Transitions)do
+				if t.To~=state and (not t.From or t.From==state) then choices[#choices+1]=t end
+			end
+			table.sort(choices,function(a,b)return a.Priority<b.Priority end)
+			local chosen
+			for _,t in ipairs(choices)do
+				local r=t.Rule;local pass=false
+				if r.Bool then pass=(self.Bools[r.Bool] or false)==(r.Value~=false)
+				elseif r.Float then local value=self.Floats[r.Float] or 0;pass=r.Op==">" and value>r.Value or r.Op=="<=" and value<=r.Value end
+				if pass then chosen=t;break end
+			end
+			if not chosen then break end
+			state=chosen.To
+			local enter=state.Options and state.Options.OnEnter
+			if enter and enter.Bool then self.Bools[enter.Bool]=enter.Value end
+		end
+		return state.Name
+	end
+	return setmetatable(G, { __index = function(_, key)
 		if key == "SetBool" then return function(self, k, v) self.Bools[k]=v end end
 		if key == "SetFloat" then return function(self, k, v) self.Floats[k]=v end end
 		return function() return Graph() end
@@ -935,5 +965,121 @@ playerEnv.Tick(1.1);runtimeBot.Tick(1.1)
 assert(playerEnv.script_state.Clock>1 and runtimeBot.script_state.Clock>1)
 assert(widgets.GameClock.Text:find("00:02"),"timer keeps updating after XP gain")
 print("PASS actual player and bot updates survive fractional XP fill, 17 waves reach level 18 and timer continues")
+Reset()
+local attacker,attackerActor,attackState=NewChampion("Blue")
+local victim,victimActor=NewChampion("Red")
+attackerActor.Location=FVector(0,0,225);victimActor.Location=FVector(200,0,225)
+attackState.Speed=600;attackState.LastLocation=FVector(-100,0,225)
+attackState.Graph:SetFloat("Speed",600)
+assert(attacker.AttackEnemy());attacker.Tick(0.01)
+assert(attackState.Graph.Bools.DoAttack1)
+-- 엔진처럼 같은 프레임에 여러 전환을 평가해도 Run으로 되돌아가지 않아야 한다.
+attackState.Graph:SetFloat("Speed",600)
+Equal(attackState.Graph:Step("Run"),"Attack1","first swing survives stale locomotion speed")
+Equal(attackState.Graph:Step("Attack1"),"Attack1","attack does not immediately exit to Run")
+Advance(0.36);Equal(Values["GarenDemo.Red.PendingDamage"],66,"first hit damage timing preserved")
+attacker.StopAttack();attacker.MoveToPoint(FVector(-600,0,0));attacker.Tick(0.05)
+assert(attackState.Graph.Bools.AttackMove)
+assert(attackState.Graph:Step("Attack1")~="Attack1","explicit move still cancels attack animation")
+attackState.NextAttackTime=0
+attacker.AttackEnemy();attacker.Tick(0.01)
+Equal(attackState.Graph:Step("Respawn"),"Attack2","second attack uses Any State entry")
+assert(attacker.Learn("Q"));assert(attacker.CastQ());attacker.Tick(0.01)
+Equal(attackState.Graph:Step("RecallFinish"),"Q","Q empowered attack enters from recall finish")
+print("PASS first attack Any State entry, no zero-frame Run cancellation, attack alternation, Q and movement cancellation")
+smart,player,playerState=CombatBot(690,900)
+local originalNav=Engine.FindNavPath
+local stalledAt=FVector(smart.obj.Location.x,smart.obj.Location.y,smart.obj.Location.z)
+Engine.FindNavPath=function()return "PartialPath",{smart.obj.Location-FVector(0,0,225)}end
+for _=1,35 do smart.Tick(0.1) end
+assert((smart.script_state.RecoveryCount or 0)>0,"stationary partial path triggers watchdog")
+Near(smart.obj.Location,stalledAt)
+Engine.FindNavPath=function(goal)
+	local from=smart.obj.Location-FVector(0,0,225)
+	if math.abs(goal.y)<100 then return "PartialPath",{from} end
+	return "Success",{from,goal}
+end
+for _=1,50 do smart.Tick(0.05) end
+assert((smart.obj.Location-stalledAt):Length()>80,"alternative reachable approach resumes pursuit")
+Engine.FindNavPath=originalNav
+Reset()
+local spinner,spinActor,spinState=NewChampion("Red")
+local spinEnemy,spinEnemyActor=NewChampion("Blue")
+spinActor.Location=FVector(0,0,225);spinEnemyActor.Location=FVector(300,0,225)
+assert(spinner.Learn("E"));assert(spinner.AttackEnemy());assert(spinner.CastE())
+spinner.MoveToPoint(FVector(300,0,0),50);spinner.Tick(0.1)
+assert(spinActor.Location.x>30,"attack target must not clear movement during E")
+smart,player,playerState=CombatBot(120,950)
+smart.script_state.RReadyAt=100;smart.script_state.EReadyAt=100;smart.script_state.DReadyAt=100
+local qTrace=Engine.LineTrace
+Engine.LineTrace=function(from,to)return{ImpactPoint=FVector(from.x,from.y,-8),ImpactNormal=FVector(0,0,1)}end
+smart.Tick(0.1)
+assert(smart.script_state.FlashReadyAt>0 and smart.script_state.QReadyAt>0,"flash Q kill when R and E are unavailable")
+Engine.LineTrace=qTrace
+print("PASS stalled-path watchdog, alternate approach, uninterrupted E chase and flash Q finisher")
+
+Reset()
+local towerHUD=Require("Content/Scripts/GarenDemoStructureHUD.lua")(Engine)
+local towerState={};towerHUD.Create(towerState)
+local viewedTower=Structure("Red","Turret")
+Actors.GarenPlayer=Actor(viewedTower.Location+FVector(900,0,225))
+Engine.SetGameValue("GarenDemo.Blue.Alive",1)
+V.Init(Engine,M,T)
+local sightTrace,projection=Engine.LineTrace,Engine.WorldToHUD
+Engine.LineTrace=function(from,to)
+	if FVector(to.x-viewedTower.Location.x,to.y-viewedTower.Location.y,0):Length()<viewedTower.Radius then
+		return{ImpactPoint=viewedTower.Location+FVector(viewedTower.Radius,0,260)}
+	end
+end
+assert(not V.Visible("Blue",viewedTower.Location),"building self occludes center sight ray")
+assert(V.StructureVisible("Blue",viewedTower),"visible building perimeter reveals health bar")
+Engine.WorldToHUD=function(at)return 960,at.z>2000 and -100 or 300 end
+towerHUD.Update(towerState)
+Equal(widgets.SBar1.X,880);Equal(widgets.SBar1.Y,292,"clipped tower head uses visible lower anchor")
+Engine.LineTrace,Engine.WorldToHUD=sightTrace,projection
+print("PASS enemy structure bars survive self occlusion and offscreen tower head")
+MinionNavigation.Query=nil
+local duelWins,duelLosses=0,0
+local duelTrace=Engine.LineTrace
+Engine.LineTrace=function(from,to)return{ImpactPoint=FVector(from.x,from.y,-8),ImpactNormal=FVector(0,0,1)}end
+for _,level in ipairs({6,11}) do
+	for _,distance in ipairs({300,650,1000}) do
+		smart,player,playerState=CombatBot(690,distance)
+		local ranks=level==6 and {Q=2,W=1,E=2,R=1} or {Q=3,W=1,E=5,R=2}
+		for key,value in pairs(ranks) do smart.script_state.Ranks[key]=value;playerState.Ranks[key]=value end
+		playerState.Level=level;smart.script_state.Level=level
+		player.Reload();smart.OnReload()
+		playerState.HP=player.Stats.MaxHP;smart.script_state.HP=player.Stats.MaxHP
+		player.Tick(0.001)
+		local inputAt=0
+		local previousMode
+		for frame=1,700 do
+			Advance(0.05);player.Tick(0.05);smart.Tick(0.05)
+			if level==6 and distance==650 and smart.script_state.Mode~=previousMode then
+				previousMode=smart.script_state.Mode
+				print(string.format("TACTIC %.2f %s bot=%.0f player=%.0f",frame*0.05,tostring(previousMode),smart.script_state.HP,player.HP()))
+			end
+			if player.IsDead() or smart.script_state.Dead then break end
+			if frame*0.05>=inputAt then
+				inputAt=frame*0.05+0.18
+				local gap=player.DistanceToEnemy()
+				player.AttackEnemy()
+				if player.Ready("Q") and gap<1400 then player.CastQ() end
+				if player.Ready("E") and gap<player.Stats.ERadius then player.CastE() end
+				if player.Ready("W") and (player.HP()/player.Stats.MaxHP<0.65 or player.EnemySpinning()) then player.CastW() end
+				if player.Ready("D") and gap<player.Stats.IgniteRange and player.EnemyHP()/player.EnemyMaxHP()<0.45 then player.CastIgnite() end
+				if player.Ready("R") and gap<player.Stats.RRange and player.EnemyHP()/player.EnemyMaxHP()<0.4 then player.CastR() end
+			end
+		end
+		if player.IsDead() and not smart.script_state.Dead then duelWins=duelWins+1
+		elseif smart.script_state.Dead then
+			duelLosses=duelLosses+1
+			print(string.format("DUEL loss level=%d distance=%d opponentHP=%.0f Q=%.2f E=%.2f R=%.2f",level,distance,player.HP(),smart.script_state.QReadyAt or 0,smart.script_state.EReadyAt or 0,smart.script_state.RReadyAt or 0))
+		end
+	end
+end
+Engine.LineTrace=duelTrace
+print(string.format("DUEL equal stats and ranks vs repeated-combo baseline: bot wins=%d losses=%d unresolved=%d",duelWins,duelLosses,6-duelWins-duelLosses))
+assert(duelWins>=4,"bot must beat repeated-combo baseline in majority of equal-stat scenarios")
 V.Clear(); T.Clear(); M.Clear()
 print("All GarenDemo gameplay tests passed.")

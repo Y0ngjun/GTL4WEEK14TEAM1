@@ -50,11 +50,28 @@ function B.ValidatePath(Points)
 	return true
 end
 local function Move(Goal,Name,Radius)
+	if Gap(C.Feet(),Goal)<=(Radius or 90) then S.LastMoveResult="Arrived";return true end
 	if C.Now()<(S.BotRepathAt or 0) and S.BotGoal and Gap(Goal,S.BotGoal)<160 and C.IsMoving() then return true end
 	S.BotGoal=Goal;S.BotRepathAt=C.Now()+0.35
-	local Result=C.MoveToPoint(Goal,Radius or 90)
-	if Result=="NoPath" or Result=="Error" or Result=="UnsafePath" then C.Stop();S.BotGoal=nil;return false end
-	return true
+	local Best,BestScore=nil,-math.huge
+	local From=C.Feet();local OriginalGap=Gap(From,Goal)
+	for _,Offset in ipairs({{0,0},{240,0},{-240,0},{0,240},{0,-240},{400,400},{-400,-400}}) do
+		local Candidate=Goal+FVector(Offset[1],Offset[2],0)
+		local Status,Points=E.FindNavPath(Candidate,350,350)
+		local Last=Points and Points[#Points]
+		if Last and (Status=="Success" or Status=="PartialPath") and B.ValidatePath(Points) then
+			local Progress=OriginalGap-Gap(Last,Goal)
+			-- 부분 경로가 제자리에서 끝나면 성공으로 취급하지 않는다.
+			if Gap(From,Last)>35 and (Progress>60 or OriginalGap<300) then
+				local Score=Progress-(Status=="PartialPath" and 300 or 0)
+				if Score>BestScore then Best,BestScore=Points,Score end
+				if Status=="Success" and Gap(Last,Goal)<120 then break end
+			end
+		end
+	end
+	if Best and C.FollowPath(Best,Radius or 90) then S.LastMoveResult="Moving";return true end
+	S.LastMoveResult="NoProgressPath";S.BotGoal=nil
+	return false
 end
 local function SafeStep(Preferred,Length)
 	-- 퇴로 후보도 실제 내비 경로로 검사한다. 벽을 향해 직선 이동하지 않는다.
@@ -95,8 +112,10 @@ local function Observe()
 		Armor=Read("Armor",38),AD=Read("AttackDamage",66),Level=Read("Level",1),
 		Shield=Read("Shield",0),W=Read("WActive",0)>0.5,Q=Read("QEmpowered",0)>0.5,Spin=C.EnemySpinning(),
 		R=Read("RWindup",0)>0.5,Silenced=Read("SilencedUntil",0)>Now}
-	if O.Spin then S.EnemyESeenUntil=Now+3 end
+	if O.Spin then S.EnemyESeenUntil=Now+5.5 end
 	if O.W then S.EnemyWSeenUntil=Now+4 end
+	if O.R then S.EnemyRSeenUntil=Now+75 end
+	if Previous and Previous.Q and not O.Q then S.EnemyQSeenUntil=Now+2.5 end
 	S.EnemyMemory=O
 	return O
 end
@@ -119,13 +138,19 @@ end
 local function Plan(O,Distance)
 	local _,_,DPS=Wave(Owner.Location)
 	local Away=Direction(Owner.Location,O.At)
-	return P.Plan({EnemyHP=O.HP,EnemyMaxHP=O.MaxHP,Armor=O.Armor,Shield=O.Shield,EnemyW=O.W,
-		EnemyAD=O.AD,EnemyLevel=O.Level,EnemySpinning=O.Spin,EnemyQ=O.Q,OwnHP=C.HP(),OwnMaxHP=Stats.MaxHP,OwnArmor=Stats.Armor,
+	local Result=P.Plan({EnemyHP=O.HP,EnemyMaxHP=O.MaxHP,Armor=O.Armor,Shield=O.Shield,EnemyW=O.W,
+		EnemyAD=O.AD,EnemyLevel=O.Level,EnemySpinning=O.Spin,EnemyQ=O.Q,EnemyRUnavailable=C.Now()<(S.EnemyRSeenUntil or 0),
+		OwnHP=C.HP(),OwnMaxHP=Stats.MaxHP,OwnArmor=Stats.Armor,OwnWActive=C.WActive(),OwnShield=C.Now()<(S.ShieldUntil or 0) and (S.ShieldHP or 0) or 0,
 		Distance=Distance,AttackRange=Stats.AttackRange,MoveSpeed=Stats.MoveSpeed,AttackDamage=Stats.AttackDamage,
 		AttackInterval=1/(0.625*(1+(Stats.AttackSpeedBonus or 0))),Level=C.Level(),
 		QRank=C.Rank("Q"),ERank=C.Rank("E"),RRank=C.Rank("R"),QReady=C.Ready("Q"),QEmpowered=C.QEmpowered(),
 		EReady=C.Ready("E"),Spinning=C.IsSpinning(),SpinCount=S.SpinCount or 7,RReady=C.Ready("R"),DReady=C.Ready("D"),WReady=C.Ready("W"),
 		FleeSpeed=O.Velocity.x*Away.x+O.Velocity.y*Away.y,MinionDPS=DPS})
+	local IgniteTick=(50+20*C.Level())/5
+	-- 이미 걸린 점화 한 틱과 궁의 합으로 죽는 적을 엄격한 궁 단독 기준 때문에 놓치지 않는다.
+	Result.ExecuteWithBurn=C.Ready("R") and (S.BotIgniteUntil or 0)-C.Now()>1.25 and Result.RDamage+IgniteTick>=O.HP+O.Shield+8
+	Result.CanFinishR=Result.ExecuteR or Result.ExecuteWithBurn
+	return Result
 end
 local function Potion()
 	if C.HP()/Stats.MaxHP<0.7 and C.PotionIn()<=0 then
@@ -186,7 +211,16 @@ local function Farm(O,Push)
 	if not Best or Score<-1000 then return false end
 	S.AllowedTower=nil
 	Mode("Farm",Best.HP<=Hit and "막타 우선" or "안전한 미니언 정리")
-	if Best.HP>Hit and not Push and O and Gap(Owner.Location,Best.Actor.Location)<=Stats.AttackRange and Best.HP<Hit*1.8 then C.StopAttack();C.Stop();return true end
+	if Best.HP>Hit and not Push and O and Gap(Owner.Location,Best.Actor.Location)<=Stats.AttackRange and Best.HP<Hit*1.8 then
+		local Helping=false
+		for _,Ally in ipairs(M.List) do
+			if Ally.Team=="Red" and M.Alive(Ally) and Ally.Target and Ally.Target.Minion==Best then Helping=true;break end
+		end
+		if not S.FarmWaitAt or S.FarmWaitTarget~=Best then S.FarmWaitAt=C.Now();S.FarmWaitTarget=Best end
+		-- 다른 개체가 체력을 깎아 주지 않는 미니언 앞에서 무한 대기하지 않는다.
+		if Helping and C.Now()-S.FarmWaitAt<0.3 then C.StopAttack();C.Stop();return true end
+	end
+	S.FarmWaitAt=nil;S.FarmWaitTarget=nil
 	if C.Ready("Q") and Best.Kind=="Siege" and Best.HP>Hit and Best.HP<=Hit+Balance.QDamage[math.max(1,C.Rank("Q"))]+Stats.AttackDamage*0.5 and Gap(Owner.Location,Best.Actor.Location)<Stats.AttackRange then C.CastQ() end
 	C.AttackMinion(Best)
 	local Count=0
@@ -234,17 +268,22 @@ end
 local function Fight(O,Plan)
 	local Distance=Gap(Owner.Location,O.At)
 	local Protected=TowerRoute(Owner.Location,O.At,350)
-	if Protected then
-		C.StopAttack();C.Stop();S.AllowedTower=nil
-		if not Farm(O,false) then Mode("HoldTurret","포탑 안 챔피언 추격 금지") end
-		return
-	end
 	S.AllowedTower=nil
 	-- 점화가 이미 마무리할 적에게 궁/점멸을 중복 사용하지 않는다.
 	local IgniteRemaining=math.max(0,(S.BotIgniteUntil or 0)-C.Now())*(50+20*C.Level())/5
 	local BurningOut=IgniteRemaining>=O.HP+O.Shield+15
-	if Plan.ExecuteR and Distance<=Stats.RRange and not BurningOut and C.AttackWindupIn()<=0 then
+	if not C.IsSpinning() and Distance<=Stats.AttackRange and Plan.QHit>=O.HP+5 and (C.Ready("Q") or C.QEmpowered()) and C.AttackWindupIn()<=0 then
+		if not C.QEmpowered() then C.CastQ() end
+		C.AttackEnemy();Mode("QExecute","강화 평타로 확정 처치하고 궁 보존");return
+	end
+	if Plan.CanFinishR and Distance<=Stats.RRange and not BurningOut then
 		if Distance<=Stats.AttackRange and C.Ready("Q") and not O.Silenced then
+			-- 상대 궁도 들어오는 생존 한계에서는 침묵 연계를 기다리지 않는다.
+			if C.HP()/Stats.MaxHP<0.3 or O.R then
+				Mode("Execute","역처형 전에 즉시 궁 사용")
+				if C.CastR() then S.FinisherUntil=C.Now()+0.65 end
+				return
+			end
 			Mode("SilenceExecute","Q 침묵으로 방어 스킬을 막고 처형")
 			C.CastQ();C.AttackEnemy();return
 		end
@@ -252,12 +291,31 @@ local function Fight(O,Plan)
 		if C.CastR() then S.FinisherUntil=C.Now()+0.65 end
 		return
 	end
-	if Plan.IgniteFinishes and Distance<=Stats.IgniteRange and not Plan.ExecuteR then
+	if Plan.IgniteFinishes and Distance<=Stats.IgniteRange and not Plan.CanFinishR then
 		if C.CastIgnite() then S.BotIgniteUntil=C.Now()+5 end
-		Mode("FinishIgnite","점화로 마무리");if not Plan.Survives then Retreat(O,false) end;return
+		Mode("FinishIgnite","점화로 마무리")
+		if not Plan.Survives then Retreat(O,false) elseif not Protected then C.AttackEnemy() end
+		return
 	end
-	local FlashExecute=Plan.ExecuteR and Distance>Stats.RRange and Distance<=Stats.RRange+Stats.FlashRange-80
-	local FlashCombo=Plan.Lethal and Distance>Stats.AttackRange+150 and Distance<=Stats.AttackRange+Stats.FlashRange-80 and C.Ready("Q") and C.Ready("E")
+	if Protected then
+		C.StopAttack();C.Stop()
+		if not Farm(O,true) then
+			if Escort(Protected) and C.HP()/Stats.MaxHP>0.75 and O.HP/O.MaxHP<0.45 then
+				S.AllowedTower=Protected;C.AttackTurret(Protected);Mode("Push","상대가 포탑 아래에서 회복하는 동안 호위와 공략")
+			else
+				Mode("HoldTurret","위험 범위 밖에서 웨이브 압박")
+				local Away=Direction(Protected.Location,Owner.Location)
+				local Side=FVector(-Away.y,Away.x,0)
+				local Sign=math.floor(C.Now()/2)%2==0 and 1 or -1
+				Move(Protected.Location+Away*(T.Range+500)+Side*(200*Sign),"Zone",75)
+			end
+		end
+		return
+	end
+	local FlashExecute=Plan.CanFinishR and Distance>Stats.RRange and Distance<=Stats.RRange+Stats.FlashRange-80
+	local QAvailable=C.Ready("Q") or C.QEmpowered()
+	local FlashCombo=(Plan.QHit>=O.HP+5 or (Plan.Lethal and C.Ready("E"))) and Distance>Stats.AttackRange+150
+		and Distance<=Stats.AttackRange+Stats.FlashRange-80 and QAvailable
 	if C.Ready("F") and not BurningOut and (FlashExecute or (FlashCombo and C.HP()/Stats.MaxHP>0.5)) and (Plan.Survives or (FlashExecute and C.HP()>100)) then
 		local Aim=O.At+O.Velocity*0.12
 		local Desired=FlashExecute and Stats.RRange*0.65 or Stats.AttackRange*0.65
@@ -266,7 +324,7 @@ local function Fight(O,Plan)
 		if Length>0 and not TowerRoute(Landing,Landing,400) and C.CastFlash(Dir,Length) then
 			Mode("FlashExecute",FlashExecute and "점멸 궁 확정 처형" or "점멸 Q 연계 킬각")
 			if FlashExecute then if C.CastR() then S.FinisherUntil=C.Now()+0.65 end
-			else C.CastQ();C.AttackEnemy() end
+			else if not C.QEmpowered() then C.CastQ() end;C.AttackEnemy() end
 			return
 		end
 	end
@@ -274,12 +332,21 @@ local function Fight(O,Plan)
 	local Advantage=Plan.Trade+((Allies-Enemies)*35)+(C.HP()/Stats.MaxHP-O.HP/O.MaxHP)*180
 	if not O.Spin and C.Now()<(S.EnemyESeenUntil or 0) then Advantage=Advantage+70 end
 	if not O.W and C.Now()<(S.EnemyWSeenUntil or 0) then Advantage=Advantage+40 end
+	if C.Now()<(S.EnemyQSeenUntil or 0) then Advantage=Advantage+45 end
 	local HealthyPressure=C.HP()/Stats.MaxHP>=0.55 and Enemies<=Allies+1.5 and not O.Spin
 	local Commit=Plan.Lethal or (Plan.Survives and (Advantage>-80 or HealthyPressure) and C.HP()/Stats.MaxHP>0.38)
-	local ReachableExecute=Plan.ExecuteR and Distance<Stats.RRange+180 and Plan.Survives
+	local ReachableExecute=Plan.CanFinishR and Distance<Stats.RRange+180 and Plan.Survives
 	if not Commit and not ReachableExecute then
 		if C.HP()/Stats.MaxHP<0.34 or not Plan.Survives then Retreat(O,false)
 		elseif not Farm(O,false) then Retreat(O,true) end
+		return
+	end
+	if O.Spin and not C.IsSpinning() and not C.Ready("E") and not Plan.Lethal and not Plan.CanFinishR and Distance<Stats.ERadius*1.15 then
+		C.StopAttack()
+		if C.Ready("W") then C.CastW() end
+		if C.Ready("Q") then C.CastQ() end
+		SafeStep(Direction(O.At,Owner.Location),440)
+		Mode("KiteE","상대 회전을 피하고 종료 직후 재진입")
 		return
 	end
 	Mode(Plan.Lethal and "AllIn" or "Trade",Plan.Lethal and "2초 콤보 처형 및 생존 가능" or "체력과 웨이브 우세 교환")
@@ -293,7 +360,10 @@ local function Fight(O,Plan)
 		if Distance>Stats.AttackRange*1.1 and Distance<1500 then C.CastQ()
 		elseif Distance<=Stats.AttackRange*1.1 and C.AttackWindupIn()<=0 and C.AttackReadyIn()>0.1 then C.CastQ() end
 	end
-	if C.Ready("E") and not C.Ready("Q") and not C.QEmpowered() and C.AttackWindupIn()<=0 and Distance<Stats.ERadius*0.9 then C.CastE() end
+	if C.IsSpinning() and C.Now()-(S.SpinStarted or C.Now())>1 and Distance>Stats.ERadius and C.Ready("Q") then
+		if C.CastE() then C.CastQ() end -- 닿지 않는 회전을 끝내고 Q로 재접근
+	end
+	if C.Ready("E") and not C.Ready("Q") and not C.QEmpowered() and C.AttackWindupIn()<=0 and Distance<Stats.ERadius*0.98 then C.CastE() end
 	if C.IsSpinning() then
 		local Aim=O.At+O.Velocity*0.2
 		Move(Aim,"SpinFollow",Stats.ERadius*0.3)
@@ -306,13 +376,13 @@ end
 function B.BeforeStep()
 	if not C.IsDead() and not T.Winner then TowerSafety() end
 end
-function B.Tick()
+local function Think()
 	if C.IsDead() then S.Mode=nil;S.AllowedTower=nil;S.EnemyMemory=nil;S.BotIgniteUntil=nil;return end
 	if T.Winner then return end
 	if TowerSafety() then return end
 	if C.Now()<(S.FinisherUntil or 0) then return end
 	if C.Now()<(S.NextThink or 0) then return end
-	S.NextThink=C.Now()+0.12
+	S.NextThink=C.Now()+0.06
 	Potion()
 	local O=Observe()
 	if O and O.R and C.Ready("W") then C.CastW() end
@@ -326,14 +396,75 @@ function B.Tick()
 	if C.InFountain() and HP<0.94 and (not O or Gap(Owner.Location,O.At)>Stats.AttackRange*2) then C.StopAttack();C.Stop();Mode("Recover","충분히 회복한 뒤 재진입");return end
 	local PlanNow=O and Plan(O,Gap(Owner.Location,O.At))
 	S.KillPlan=PlanNow
-	if HP<0.25 and not (PlanNow and PlanNow.ExecuteR and Gap(Owner.Location,O.At)<=Stats.RRange) then Retreat(O,false);return end
-	if (S.Mode=="Retreat" or S.Mode=="Recall" or S.Mode=="Recover") and HP<0.45 and not (PlanNow and (PlanNow.ExecuteR or PlanNow.Lethal)) then Retreat(O,false);return end
+	if HP<0.25 and not (PlanNow and PlanNow.CanFinishR and Gap(Owner.Location,O.At)<=Stats.RRange) then
+		if PlanNow and PlanNow.IgniteFinishes and Gap(Owner.Location,O.At)<=Stats.IgniteRange and C.CastIgnite() then S.BotIgniteUntil=C.Now()+5 end
+		Retreat(O,false);return
+	end
+	if (S.Mode=="Retreat" or S.Mode=="Recall" or S.Mode=="Recover") and HP<0.45 and not (PlanNow and (PlanNow.CanFinishR or PlanNow.Lethal)) then Retreat(O,false);return end
 	if O and Gap(Owner.Location,O.At)<2300 then Fight(O,PlanNow);return end
 	if HP<0.48 or (not O and C.Gold()>=900 and HP<0.8) then Retreat(O,false);return end
 	-- 위협이 사라졌을 때 막타/웨이브를 구조물보다 우선한다.
 	if Farm(O,true) then return end
 	if Defend() then return end
 	Objective(O)
+end
+function B.Chase(Goal,Radius)
+	return Move(Goal,"Chase",Radius) and "Success" or "NoPath"
+end
+local function RecoverProgress()
+	local Best,Distance=nil,math.huge
+	for _,Unit in ipairs(M.List) do
+		if Unit.Team=="Red" and M.Alive(Unit) and not TowerRoute(Owner.Location,Unit.Actor.Location,220) then
+			local D=Gap(Owner.Location,Unit.Actor.Location)
+			if D>350 and D<Distance then Best,Distance=Unit,D end
+		end
+	end
+	if Best then
+		local Behind=Best.Actor.Location+Direction(Best.Actor.Location,C.HomeLocation())*280
+		if Move(Behind,"Escort",120) then return true end
+	end
+	local Nearest,GapTo=1,math.huge
+	for I,Point in ipairs(Layout.MidLane) do
+		local D=Gap(Owner.Location,Point)
+		if D<GapTo then Nearest,GapTo=I,D end
+	end
+	if GapTo<550 then Nearest=math.max(1,Nearest-1) end
+	local Goal=Layout.MidLane[Nearest]
+	local Tower=TowerRoute(Goal,Goal,300)
+	if Tower then Goal=Tower.Location+Direction(Tower.Location,Owner.Location)*(T.Range+600) end
+	if Move(Goal,"LaneRecovery",130) then return true end
+	return SafeStep(Direction(Owner.Location,Goal),450)
+end
+local function Watchdog()
+	local Now=C.Now()
+	if C.IsDead() or C.IsRecalling() or T.Winner or (C.InFountain() and C.HP()/Stats.MaxHP<0.94) or Now<(S.FinisherUntil or 0) then
+		S.WatchAt=Now;S.WatchPosition=Owner.Location;S.StalledFor=0;return false
+	end
+	if not S.WatchAt then S.WatchAt=Now;S.WatchPosition=Owner.Location;return false end
+	local Elapsed=Now-S.WatchAt
+	if Elapsed<0.5 then return false end
+	local Target=S.TargetMinion or S.TargetTurret
+	local TargetHP=Target and Target.HP
+	if not Target and C.VisibleEnemy() then Target=C.Enemy();TargetHP=C.EnemyHP() end
+	local DamageProgress=Target and Target==S.WatchTarget and TargetHP and S.WatchTargetHP and TargetHP<S.WatchTargetHP-0.1
+	local Travel=Gap(Owner.Location,S.WatchPosition)
+	S.WatchAt=Now;S.WatchPosition=FVector(Owner.Location.x,Owner.Location.y,Owner.Location.z)
+	S.WatchTarget=Target;S.WatchTargetHP=TargetHP
+	if Travel>35 or DamageProgress then S.StalledFor=0;return false end
+	S.StalledFor=(S.StalledFor or 0)+Elapsed
+	if S.StalledFor<1.8 then return false end
+	S.StalledFor=0;S.RecoveryCount=(S.RecoveryCount or 0)+1
+	C.StopAttack();C.Stop();S.BotGoal=nil;S.AllowedTower=nil;S.FarmWaitAt=nil
+	S.BotRepathAt=0;S.NextThink=Now+0.4
+	Mode("RecoverPath","이동과 피해 진행이 없어 경로/웨이브를 다시 선택")
+	RecoverProgress()
+	return true
+end
+function B.Tick()
+	if not C.IsDead() and not T.Winner then
+		if TowerSafety() or Watchdog() then return end
+	end
+	Think()
 end
 function B.Shop()
 	if not C.InFountain() or C.IsDead() or C.Now()<(S.BotShopAt or 0) then return end

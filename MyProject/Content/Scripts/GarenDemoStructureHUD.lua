@@ -17,7 +17,8 @@ function H.Create(S)
 	H.Destroy(S)
 	S.StructureWidget=E.CreateWidget("Content/UI/GarenDemo/GarenDemoStructures.widget")
 	S.StructureRefs={}
-	if S.StructureWidget then S.StructureWidget:AddToViewport(19) end
+	if S.StructureWidget then S.StructureWidget:AddToViewport(19)
+	else print("[GarenDemo] 건물 체력바 위젯을 불러오지 못했습니다.") end
 end
 local function Ref(S,Name)
 	local Item=S.StructureRefs[Name]
@@ -38,8 +39,13 @@ function H.Update(S)
 	for Index=0,19 do
 		local Tower=T.List[Index+1]
 		local X,Y
-		if Tower and T.Alive(Tower) and (Tower.Team=="Blue" or V.Visible("Blue",Tower.Location)) then
+		if Tower and T.Alive(Tower) then
 			X,Y=E.WorldToHUD(FVector(Tower.Location.x,Tower.Location.y,Tower.Height+160))
+			if not X or not Y or Y<12 or Y>1060 then
+				X,Y=E.WorldToHUD(FVector(Tower.Location.x,Tower.Location.y,Tower.Height*0.65+120))
+			end
+			if X and Y and Y<12 then Y=20 end
+			if X and Y and X>=-80 and X<=DW+80 and Y>=0 and Y<=1080 and not V.StructureVisible("Blue",Tower) then X,Y=nil,nil end
 		end
 		local Bar=Ref(S,"SBar"..Index)
 		if X and Y and X>=-80 and X<=DW+80 and Y>=0 and Y<=1080 then

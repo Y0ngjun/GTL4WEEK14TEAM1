@@ -41,11 +41,14 @@ function P.Plan(A)
 	local EnemyContact=math.max(0,2.2-math.max(0,A.Distance-A.AttackRange)/math.max(100,A.MoveSpeed))
 	local EnemyAutos=EnemyContact>0.35 and (1+math.floor(math.max(0,EnemyContact-0.4)/(A.EnemyAttackInterval or 1.6))) or 0
 	local EnemySkill=A.EnemySpinning and EnemyAD*2.5*math.min(1,EnemyContact/2.2) or (A.EnemyQ and EnemyAD*0.95 or 0)
-	local Incoming=(EnemyAD*EnemyAutos+EnemySkill)*100/(100+A.OwnArmor)+(A.MinionDPS or 0)*EnemyContact
-	if (A.EnemyLevel or 1)>=6 and A.OwnHP/A.OwnMaxHP<0.5 then Incoming=Incoming+150+(A.OwnMaxHP-A.OwnHP)*0.25 end
+	local Incoming=(EnemyAD*EnemyAutos+EnemySkill+(A.MinionDPS or 0)*EnemyContact)*100/(100+A.OwnArmor)*(A.OwnWActive and 0.7 or 1)
+	if not A.EnemyRUnavailable and (A.EnemyLevel or 1)>=6 and A.OwnHP/A.OwnMaxHP<0.5 then Incoming=Incoming+150+(A.OwnMaxHP-A.OwnHP)*0.25 end
+	Incoming=math.max(0,Incoming-(A.OwnShield or 0))
 	local Buffer=A.WReady and (65+(A.OwnMaxHP-690)*0.12) or 0
 	local Survives=A.OwnHP+Buffer>Incoming*0.95+30
+	local QRaw=A.AttackDamage*1.5+Balance.QDamage[math.max(1,A.QRank)]
 	return { Damage=Damage,Incoming=Incoming,Closing=Closing,Survives=Survives,
+		QHit=math.max(0,QRaw*Physical-(A.Shield or 0)),
 		ExecuteR=A.RReady and RNow>=A.EnemyHP+(A.Shield or 0)+5,
 		RDamage=RNow,IgniteFinishes=A.DReady and Ignite>=A.EnemyHP+(A.Shield or 0)+12,
 		Lethal=HP<=0 and BeforeR<A.EnemyHP and Closing<1.8 and Survives,

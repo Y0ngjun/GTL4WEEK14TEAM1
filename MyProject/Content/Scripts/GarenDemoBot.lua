@@ -8,6 +8,7 @@ local Config={Team="Red",Enemy="GarenPlayer",Title="적 가렌",Controlled=false
 local C=Require("Content/Scripts/GarenDemoChampion.lua")(Engine,obj,S,Config)
 local Brain=Require("Content/Scripts/GarenDemoBotBrain.lua")(Engine,obj,S,C)
 Config.ValidatePath=Brain.ValidatePath
+Config.Chase=function(Goal,Radius)return Brain.Chase(Goal,Radius) end
 local SkillOrder={"Q","E","W","E","E","R","E","Q","E","Q","R","Q","Q","W","W","R","W","W"}
 local function Learn()
     for _=1,18 do
@@ -27,6 +28,7 @@ end
 function BeginPlay()
     for _,Key in ipairs({"FinisherUntil","AvoidTowerUntil","TowerEvadeRepathAt","BotRepathAt","BotGoal","BotShopAt","EnemyMemory","EnemyESeenUntil","EnemyWSeenUntil","BotIgniteUntil","AllowedTower","FarmSamples","HiddenStopDone","InterceptAt","Mode","KillPlan"}) do S[Key]=nil end
     C.Begin();Learn();S.NextThink=1
+    for _,Key in ipairs({"WatchAt","WatchPosition","WatchTarget","WatchTargetHP","StalledFor","RecoveryCount","EnemyRSeenUntil","EnemyQSeenUntil","FarmWaitAt","FarmWaitTarget"}) do S[Key]=nil end
 end
 function OnReload()
     C.Reload();S.NextThink=0;S.AllowedTower=nil;S.BotGoal=nil

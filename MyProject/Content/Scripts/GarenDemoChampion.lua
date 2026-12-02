@@ -420,9 +420,11 @@ local function BuildAnimGraph()
 	-- 스킬/평타: 이동·대기·감정표현·이전 평타 모션 중에도 바로 끊고 들어간다
 	From(Join(Interruptible, { E3 }), R, { Bool = "DoR" }, SkillCut, 0) -- R은 E 회전도 끊는다
 	From(Interruptible, E3, { Bool = "Spinning" }, SkillCut, 1)
-	From(Interruptible, Q, { Bool = "DoQ" }, SkillCut, 2)
-	From(Interruptible, Atk1, { Bool = "DoAttack1" }, AttackCut, 2)
-	From(Interruptible, Atk2, { Bool = "DoAttack2" }, AttackCut, 2)
+	-- 귀환 마무리/부활 모션 중에도 유효한 공격 명령이 바로 진입한다.
+	-- 사망은 우선순위 -10으로 우선하며 스킬/사망 시작 시 공격 트리거를 비운다.
+	SM:AddTransition(nil, Q, { Bool = "DoQ" }, { Crossfade=SkillCut,Priority=2 })
+	SM:AddTransition(nil, Atk1, { Bool = "DoAttack1" }, { Crossfade=AttackCut,Priority=2 })
+	SM:AddTransition(nil, Atk2, { Bool = "DoAttack2" }, { Crossfade=AttackCut,Priority=2 })
 
 	-- 귀환: 칼 짚고 기 모으기(recall) → (길어지면 recall_loop) → 순간이동 직전 칼을 머리 위로(recall_leadout).
 	-- 순간이동하거나 끊기면(Recalling=false) 바로 Idle로
@@ -453,7 +455,9 @@ local function BuildAnimGraph()
 	From({ IdleLeadIn, Idle2, Idle3 }, Idle, { Finished = true }, 0.25, 10)
 
 	-- 이동
-	From(Join(Calm, Actions), Run, Moving, 0.12, 11)
+	From(Calm, Run, Moving, 0.12, 11)
+	-- 직전 달리기의 보간 속도로 첫 평타를 즉시 취소하지 않는다.
+	From(Actions, Run, { Bool="AttackMove" }, 0.12, 11)
 	SM:AddTransition(Run, Idle, Stopped, { Crossfade = 0.15, Priority = 10 })
 	-- 결정타 이속은 전용 질주, 진영 이속(홈가드)은 빠른 달리기
 	SM:AddTransition(Run, RunQ, { Bool = "QBuff" }, { Crossfade = 0.1, Priority = 11 })
@@ -560,6 +564,19 @@ function C.MoveTo(Goal, Radius, ExtentH, ExtentV)
 	return "Manual"
 end
 
+-- 이미 조회·검증한 경로를 재조회 없이 따른다. 봇의 부분 경로/우회 복구에서도 사용한다.
+function C.FollowPath(Points,Radius)
+	if S.Dead or not Points or #Points==0 then return false end
+	if Config.ValidatePath and not Config.ValidatePath(Points) then return false end
+	CancelRecall()
+	S.ManualGoal=nil;S.UseNav=true;S.Path=Points;S.PathIndex=1
+	S.PathRadius=Radius or 80;S.RouteGoal=Points[#Points]
+	if #Points>1 and FlatDistance(Points[1],obj.Location)<400 then S.PathIndex=2 end
+	S.Graph:SetBool("Dancing",false)
+	for _,Name in ipairs({"DoJoke","DoTaunt","DoLaugh"}) do S.Graph:SetBool(Name,false) end
+	return true
+end
+
 -- 땅의 한 점으로 이동 (우클릭, 귀환 등). 목표를 넓은 범위로 내비메시에 붙인다.
 -- 찍은 지점이 벽·장식물 위처럼 내비메시 밖이어도, 범위를 넓혀 가며 가장 가까운 걸을 수 있는 곳을 찾는다
 local SnapExtents = {
@@ -663,6 +680,7 @@ local function UpdateSpeed(DeltaTime)
 	-- 프레임마다 튀는 값을 부드럽게
 	S.Speed = (S.Speed or 0.0) * 0.6 + Speed * 0.4
 	S.Graph:SetFloat("Speed", S.Speed)
+	S.Graph:SetBool("AttackMove",(S.ManualGoal~=nil or S.Path~=nil) and Speed>30)
 	-- E 회전 중: 몸이 보는 방향 대비 이동 방향(-180~180도). 서 있으면 0 (정면 모션)
 	local SpinAngle = 0.0
 	if S.Spinning and S.Speed > 30.0 and S.MoveFrom ~= nil then
@@ -905,6 +923,12 @@ local function BasicAttack(Target, TargetMinion, TargetTurret)
 	local T = Now()
 	S.NextAttackTime = T + AttackInterval
 	S.AttackWindupUntil=T+AttackHitDelay
+	S.Speed=0
+	S.LastLocation=FVector(obj.Location.x,obj.Location.y,obj.Location.z)
+	S.Graph:SetFloat("Speed",0)
+	S.Graph:SetBool("AttackMove",false)
+	obj.Velocity=FVector(0,0,0)
+	ClearAttackTriggers()
 	FaceTowards(Target.Location)
 
 	local bQ = C.QEmpowered()
@@ -1070,6 +1094,9 @@ local function UpdateAttack()
 	end
 
 	local T = Now()
+	-- 회전 중에는 이동 경로를 공격 정지 처리로 지우지 않는다.
+	-- E 추격/플레이어 이동은 유지하고 평타만 잠시 보류한다.
+	if S.Spinning then return end
 	local Distance = FlatDistance(Target.Location, obj.Location)
 	local Range = AttackRange + (TargetTurret and Turrets.SurfaceRadius(TargetTurret,obj.Location) or 0)
 	if Distance > Range then
@@ -1077,7 +1104,9 @@ local function UpdateAttack()
 		if T >= (S.NextChaseUpdate or 0.0) then
 			S.NextChaseUpdate = T + 0.25
 			-- 상대 중심은 캡슐 높이만큼 떠 있다. 발밑 위치를 넓은 범위로 내비메시에 붙여야 길을 찾는다.
-			local Result = C.MoveTo(VictimFeet(Target, TargetMinion, TargetTurret), Range * 0.9, GoalExtentH, GoalExtentV)
+			local Result
+			if Config.Chase then Result=Config.Chase(VictimFeet(Target,TargetMinion,TargetTurret),Range*0.85)
+			else Result=C.MoveTo(VictimFeet(Target, TargetMinion, TargetTurret), Range * 0.9, GoalExtentH, GoalExtentV) end
 			if Result == "NoPath" or Result == "Error" or Result=="UnsafePath" then
 				-- 갈 수 없으면 추적을 멈춘다 (0.25초마다 같은 실패를 반복하지 않게)
 				S.AttackTarget = false
@@ -1088,9 +1117,6 @@ local function UpdateAttack()
 
 	if S.ManualGoal ~= nil or S.Path ~= nil or (Config.Controlled and S.UseNav and (S.Speed or 0) > 30.0) then
 		C.Stop()
-	end
-	if S.Spinning then
-		return -- 회전 중에는 평타를 쓰지 않는다 (롤과 같음)
 	end
 	if T >= (S.NextAttackTime or 0.0) then
 		BasicAttack(Target, TargetMinion, TargetTurret)
@@ -1562,6 +1588,7 @@ end
 -- 수명
 ---------------------------------------------------------------------------
 function C.Begin()
+	S.AttackFlip=false
 	S.AttackWindupUntil=nil
 	S.RCastingUntil=nil
 	BuildAnimGraph()
