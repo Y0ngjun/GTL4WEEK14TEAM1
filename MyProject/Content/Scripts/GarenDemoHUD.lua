@@ -3,6 +3,10 @@
 return function(Ctx)
 local HUD = {}
 local Skills = { "Q", "W", "E", "R", "D", "F" }
+local Balance=Require("Content/Scripts/GarenDemoBalance.lua")
+local Controls=Require("Content/Scripts/GarenDemoControls.lua")
+local Vision=Require("Content/Scripts/GarenDemoVision.lua")
+local Shop=Require("Content/Scripts/GarenDemoShop.lua")
 
 function HUD.Destroy(S)
 	if S.HUDWidget and S.HUDWidget:IsValid() then
@@ -52,15 +56,85 @@ end
 function HUD.Update(S, C)
 	if S.HUDWidget == nil or not S.HUDWidget:IsValid() then return end
 	local Now = C.Now()
-	if Now < (S.HUDNextUpdate or 0) then return end
+	local Winner = Ctx.GetGameValue("GarenDemo.Winner", 0)
+	-- 종료 시 게임 시간이 멈춰도 마지막 승패 표시는 반드시 갱신한다.
+	if Now < (S.HUDNextUpdate or 0) and S.HUDWinner == Winner then return end
+	S.HUDWinner = Winner
 	S.HUDNextUpdate = Now + 0.05
 
 	-- 쿨타임은 게임 수치를 그대로 써서, 쿨타임을 바꿔도 채움 비율이 맞는다.
 	for _, Key in ipairs(Skills) do
 		local Remaining = C.Cooldown(Key)
-		local Cover = C.IsDead() and 1 or math.min(1, Remaining / C.Stats.Cooldowns[Key])
+		local Locked=(Key=="Q" or Key=="W" or Key=="E" or Key=="R") and C.Rank(Key)==0
+		local Cover = (C.IsDead() or Locked) and 1 or math.min(1, Remaining / C.Stats.Cooldowns[Key])
 		Find(S, Key .. "Cooldown"):SetPercent(Cover)
-		Text(S, Key .. "Timer", Remaining > 0 and tostring(math.ceil(Remaining)) or "")
+		Text(S, Key .. "Timer", Locked and "—" or (Remaining > 0 and tostring(math.ceil(Remaining)) or ""))
+		Text(S,Key.."Key",S.Keys and S.Keys[Key] or Key)
+	end
+	for _,Key in ipairs({"Q","W","E","R"}) do
+		Text(S,Key.."Learn",C.CanLearn(Key) and "+ 강화" or "")
+		Text(S,Key.."Rank",string.rep("●",C.Rank(Key))..string.rep("·",(Key=="R" and 3 or 5)-C.Rank(Key)))
+	end
+	Text(S,"LevelText","Lv."..C.Level())
+	Text(S,"GoldText",string.format("%d G",math.floor(C.Gold())))
+	Text(S,"AttackStat",string.format("공격력  %d",math.floor(C.Stats.AttackDamage)))
+	Find(S,"Experience"):SetPercent(C.Level()==18 and 1 or C.XP()/C.XPRequired())
+	Text(S,"XPText",C.Level()==18 and "최대 레벨" or string.format("경험치 %d / %d · 스킬 포인트 %d",C.XP(),C.XPRequired(),C.SkillPoints()))
+	local ItemNames={}
+	for Index=1,5 do
+		local Name="-"
+		for _,Item in ipairs(Balance.Items) do if C.Inventory()[Index]==Item.Id then Name=Item.Short end end
+		Text(S,"ItemDash"..(Index-1),Name=="-" and "-" or "")
+		for _,Item in ipairs(Balance.Items) do Find(S,"Inventory"..(Index-1)..Item.Id).Visible=C.Inventory()[Index]==Item.Id end
+		ItemNames[#ItemNames+1]=Index..":"..Name
+	end
+	local W,H=Ctx.GetViewportSize()
+	local DW=W/(H/1080)
+	Shop.Init(S)
+	Find(S,"ShopPanel"):SetPosition(S.ShopOpen and (DW-Shop.Width)/2 or -2000,S.ShopOpen and Shop.Top or -2000)
+	Find(S,"SettingsPanel"):SetPosition(S.SettingsOpen and DW/2-350 or -1000,S.SettingsOpen and 300 or -1000)
+	if S.ShopOpen then
+		local List=Shop.List(S)
+		for Slot=0,4 do
+			local Item=Balance.Items[List[Slot+1] or 0]
+			for _,Kind in ipairs(Balance.Items) do Find(S,"ShopCatalog"..Slot..Kind.Id).Visible=Item~=nil and Item.Id==Kind.Id end
+			Find(S,"ShopCatalogFrame"..Slot).Visible=Item~=nil
+			Find(S,"ShopCatalogBack"..Slot).Visible=Item~=nil
+			Text(S,"ShopCatalogName"..Slot,Item and Item.Name or "")
+			Text(S,"ShopCatalogCost"..Slot,Item and Item.Cost.." G" or "")
+			Find(S,"ShopCatalogCost"..Slot):SetColor(0.84,Item and C.Gold()>=Item.Cost and 0.73 or 0.35,0.42)
+			Find(S,"ShopCatalogSelected"..Slot):SetPercent(List[Slot+1]==S.ShopSelected and 1 or 0)
+			Find(S,"ShopInvSelected"..Slot):SetPercent(S.ShopInventorySlot==Slot+1 and 1 or 0)
+			for _,Kind in ipairs(Balance.Items) do Find(S,"ShopInv"..Slot..Kind.Id).Visible=C.Inventory()[Slot+1]==Kind.Id end
+		end
+		for I,Tab in ipairs(Shop.Tabs) do Find(S,"ShopTabActive"..(I-1)):SetPercent(S.ShopTab==Tab and 1 or 0) end
+		for I,Category in ipairs(Shop.Categories) do Find(S,"ShopCategoryActive"..(I-1)):SetPercent(S.ShopCategory==Category and 1 or 0) end
+		local Item=Balance.Items[S.ShopSelected]
+		for _,Kind in ipairs(Balance.Items) do Find(S,"ShopDetail"..Kind.Id).Visible=Item and Item.Id==Kind.Id end
+		Text(S,"ShopSearchText",S.ShopSearch~="" and S.ShopSearch..(S.ShopSearching and "|" or "") or (S.ShopSearching and "입력 중 (영문) |" or "아이템 검색 (영문 이름)"))
+		Text(S,"ShopCatalogTitle",S.ShopTab=="Recommended" and "가렌 추천 아이템" or (S.ShopTab=="Consumable" and "소모품" or "기본 아이템"))
+		Text(S,"ShopEmpty",#List==0 and "검색 결과가 없습니다" or "")
+		Text(S,"ShopDetailName",Item.Name)
+		Text(S,"ShopDetailCost",Item.Cost.." G")
+		Text(S,"ShopDetailStats",Shop.Stats(Item))
+		Text(S,"ShopDetailDescription",Item.Description)
+		local CanBuy,Reason=C.PurchaseStatus(S.ShopSelected)
+		Text(S,"ShopStatus",Reason)
+		Find(S,"ShopStatus"):SetColor(CanBuy and 0.6 or 0.85,CanBuy and 0.75 or 0.45,0.55)
+		Text(S,"ShopBuyText",CanBuy and "구매  "..Item.Cost.." G" or "구매 불가")
+		Find(S,"ShopBuyText"):SetColor(CanBuy and 0.94 or 0.45,CanBuy and 0.84 or 0.5,0.6)
+		Text(S,"ShopGold",math.floor(C.Gold()).." G")
+		local Owned=Shop.Item(C.Inventory()[S.ShopInventorySlot or 0])
+		Text(S,"ShopSellText",Owned and "판매 +"..math.floor(Owned.Cost*7/10).." G" or "판매 (70%)")
+		Text(S,"ShopMessage",C.Now()<(S.ShopMessageUntil or 0) and S.ShopMessage or "클릭하여 아이템 확인\n소지품 선택 후 판매할 수 있습니다.")
+	end
+	for Index,Action in ipairs(Controls.Order) do Text(S,"SettingKey"..(Index-1),Action.."     ["..(S.Keys and S.Keys[Action] or Controls.Defaults[Action]).."]"..(S.Rebinding==Action and "  ← 새 키 입력" or "")) end
+	Text(S,"QuickCastSetting","빠른 시전: "..(S.QuickCast==false and "끄기 (키 → 좌클릭)" or "켜기").."  · 클릭하여 변경")
+	Text(S,"AttackCursorSetting","공격 이동 우선: "..(S.AttackOnCursor==false and "내 위치" or "커서 근처").."  · 클릭하여 변경")
+	Text(S,"AimHelp",S.AimAction and (S.AimAction=="Attack" and "공격 이동 위치를 좌클릭 · 우클릭 취소" or S.AimAction.." 시전 위치를 좌클릭 · 우클릭 취소") or "")
+	if S.Keys then
+		Text(S,"ControlHelp",string.format("ESC/O 설정 · %s 상점 · Ctrl+스킬 강화 · %s 공격 이동 · %s 정지 · %s 귀환",S.Keys.Shop,S.Keys.Attack,S.Keys.Stop,S.Keys.Recall))
+		Text(S,"BKey",S.Keys.Recall)
 	end
 	local QActive = C.QEmpowered()
 	Find(S, "QActive"):SetPercent(QActive and 1 or 0)
@@ -79,13 +153,15 @@ function HUD.Update(S, C)
 	-- 적 봇
 	local EnemyMax = C.EnemyMaxHP()
 	local EnemyHP = math.max(0, math.min(EnemyMax, C.EnemyHP()))
-	Find(S, "TargetHealth"):SetPercent(EnemyHP / EnemyMax)
-	Text(S, "TargetHealthText", string.format("%d / %d", math.floor(EnemyHP + 0.5), math.floor(EnemyMax)))
-	Text(S, "TargetName", C.EnemyAlive() and "적 가렌 (봇)" or "적 가렌 · 부활 대기")
+	local Visible=C.VisibleEnemy()
+	Find(S, "TargetHealth"):SetPercent(Visible and EnemyHP / EnemyMax or 0)
+	Text(S, "TargetHealthText", Visible and string.format("%d / %d", math.floor(EnemyHP + 0.5), math.floor(EnemyMax)) or "시야 밖")
+	Text(S, "TargetName", Visible and "적 가렌 (봇)" or "적 가렌 · 시야 없음")
 	Text(S, "TargetDamage", string.format("처치 %d / 사망 %d", Value("Red", "Kills", 0), Value("Red", "Deaths", 0)))
 
 	-- 가운데 큰 글자: 부활까지 남은 시간
-	Text(S, "RespawnText", C.IsDead() and string.format("부활까지 %d초", math.ceil(C.RespawnIn())) or "")
+	Text(S, "RespawnText", Winner > 0 and (Winner == 1 and "승리!" or "패배")
+		or (C.IsDead() and string.format("부활까지 %d초", math.ceil(C.RespawnIn())) or ""))
 
 	-- 귀환(B): 슬롯에는 남은 시간, HUD 위에는 작은 글씨와 진행 막대
 	local Recalling = C.IsRecalling()
@@ -148,7 +224,7 @@ local function UpdateChampionBar(S, Prefix, Actor, bAlive, HP, MaxHP, Level, Nam
 end
 
 local function Level(Team)
-	return math.min(18, 1 + math.floor(Ctx.GetGameValue("GarenDemo." .. Team .. ".Kills", 0)))
+	return Ctx.GetGameValue("GarenDemo."..Team..".Level",1)
 end
 
 -- Owner: 플레이어 가렌 액터, Minions: GarenDemoMinions 표
@@ -165,15 +241,15 @@ function HUD.UpdateWorld(S, C, Owner, Minions, DeltaTime)
 		S.EnemyHitAt = Now
 	end
 	S.EnemyLastHP = EnemyHP
-	UpdateChampionBar(S, "EBar", Enemy, C.EnemyAlive(), EnemyHP, C.EnemyMaxHP(), Level("Red"), "적 가렌",
+	UpdateChampionBar(S, "EBar", Enemy, C.VisibleEnemy(), EnemyHP, C.EnemyMaxHP(), Level("Red"), "적 가렌",
 		DeltaTime, Now, S.EnemyHitAt or -100)
 
 	-- 미니언 체력바와 미니맵 점 (최대 6)
 	local Slot = 0
 	S.MinionColors = S.MinionColors or {}
 	for _, Minion in ipairs(Minions and Minions.List or {}) do
-		if Slot >= 6 then break end
-		if Minions.Alive(Minion) then
+		if Slot >= 32 then break end
+		if Minions.Alive(Minion) and (Minion.Team=="Blue" or Vision.Visible("Blue",Minion.Actor.Location)) then
 			local Location = Minion.Actor.Location
 			local Bar = "MBar" .. Slot
 			local Dot = "MapMinion" .. Slot
@@ -190,13 +266,13 @@ function HUD.UpdateWorld(S, C, Owner, Minions, DeltaTime)
 			else
 				Place(S, Bar, Hidden, Hidden)
 			end
-			Find(S, Bar .. "Fill"):SetPercent(math.max(0.0, Minion.HP / Minions.MaxHP))
+			Find(S, Bar .. "Fill"):SetPercent(math.max(0.0, Minion.HP / (Minion.MaxHP or Minions.MaxHP)))
 			local MX, MY = MapPoint(Location)
 			Place(S, Dot, MX - 3, MY - 3)
 			Slot = Slot + 1
 		end
 	end
-	for Index = Slot, 5 do
+	for Index = Slot, 31 do
 		Place(S, "MBar" .. Index, Hidden, Hidden)
 		Place(S, "MapMinion" .. Index, Hidden, Hidden)
 	end
@@ -212,7 +288,7 @@ function HUD.UpdateWorld(S, C, Owner, Minions, DeltaTime)
 		Place(S, Name .. "Ring", MX - 10, MY - 10)
 		Place(S, Name, MX - 8, MY - 8)
 	end
-	MapChampion("MapEnemy", Enemy, C.EnemyAlive())
+	MapChampion("MapEnemy", Enemy, C.VisibleEnemy())
 	MapChampion("MapPlayer", Owner, not C.IsDead())
 end
 

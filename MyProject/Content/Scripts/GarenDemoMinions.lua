@@ -17,15 +17,20 @@ local AnimRoot = "Content/FBX/SiegeMinion/SiegeMinion_SiegeMinion_"
 local K = 1.8 -- GarenDemoFX.Scale과 같은 배율
 
 -- 진영 위치 (GarenDemoChampion.lua의 Bases와 같게). 미드 라인은 두 진영을 잇는 직선이다
-local Bases = {
-	Blue = FVector(-13000.0, -13000.0, 0.0),
-	Red = FVector(11800.0, 11800.0, 0.0),
-}
+local Layout = Require("Content/Scripts/GarenDemoLayout.lua")
+local Bases = Layout.Bases
+local Turrets = Require("Content/Scripts/GarenDemoTurrets.lua")
 local Champions = { Blue = "GarenPlayer", Red = "GarenBot" }
 local Other = { Blue = "Red", Red = "Blue" }
 
 local FirstWave, WaveInterval = 5.0, 30.0 -- 첫 웨이브와 웨이브 간격(초)
-local MaxPerTeam = 3
+local MaxPerTeam = 16
+local Types = {
+	Melee={HP=477,Damage=12,Range=110*K,Interval=1.25,Gold=21,XP=60,Mesh="Content/FBX/LaneMinions/Melee.obj"},
+	Ranged={HP=296,Damage=24,Range=550*K,Interval=1.5,Gold=14,XP=29,Mesh="Content/FBX/LaneMinions/Ranged.obj"},
+	Siege={HP=500,Damage=40,Range=300*K,Interval=2,Gold=60,XP=93},
+}
+M.Types=Types
 local MaxHP = 500
 M.MaxHP = MaxHP -- 체력바는 플레이어 HUD 위젯(GarenDemoHUD.lua)이 그린다
 local MoveSpeed = 325.0 * K          -- 롤 미니언 이속 325
@@ -81,6 +86,7 @@ function M.Init(Engine)
 	M.FX = Require("Content/Scripts/GarenDemoFX.lua")(Engine)
 	M.Clock = 0.0
 	M.NextWave = FirstWave
+	M.Wave=0
 	M.Disabled = false
 	M.TintWarned = false
 end
@@ -135,14 +141,28 @@ end
 ---------------------------------------------------------------------------
 -- 피해와 사망
 ---------------------------------------------------------------------------
-local function Die(Minion)
+local function Die(Minion, KillerTeam)
 	Minion.Dead = true
 	Minion.DeadAt = M.Clock
 	Minion.Graph:SetBool("Dead", true)
+	if Minion.Kind and Minion.Kind~="Siege" then
+		Minion.Actor.Rotation=FRotator(0,Minion.Actor.Rotation.yaw,75)
+	end
+	if not M.E then return end
+	local Team=Other[Minion.Team]
+	local Definition=Types[Minion.Kind or "Siege"]
+	local Actor=M.E.GetActorByName(Champions[Team])
+	local function Add(Name,Amount)
+		local Key="GarenDemo."..Team.."."..Name
+		M.E.SetGameValue(Key,M.E.GetGameValue(Key,0)+Amount)
+	end
+	if Actor and Actor:IsValid() and M.E.GetGameValue("GarenDemo."..Team..".Alive",0)>0.5
+		and FlatDistance(Actor.Location,Minion.Actor.Location)<=1600*K then Add("PendingXP",Definition.XP) end
+	if KillerTeam==Team then Add("PendingGold",Definition.Gold); Add("PendingCS",1) end
 end
 
 -- 미니언에게 피해를 준다. 이펙트는 때린 쪽이 띄운다. 죽였으면 true
-function M.Damage(Minion, Amount)
+function M.Damage(Minion, Amount, KillerTeam)
 	if not Alive(Minion) then
 		return false
 	end
@@ -154,7 +174,7 @@ function M.Damage(Minion, Amount)
 	end
 	if Minion.HP <= 0 then
 		Minion.HP = 0
-		Die(Minion)
+		Die(Minion, KillerTeam)
 		return true
 	end
 	return false
@@ -200,16 +220,20 @@ local function BuildGraph(Actor)
 	return G
 end
 
-local function SpawnMinion(Team)
+local function SpawnMinion(Team, Kind, Index)
+	Kind=Kind or "Siege"
+	local Definition=Types[Kind]
 	local Home, Target = Bases[Team], Bases[Other[Team]]
 	local Forward = Flat(Target - Home)
 	Forward = Forward / Forward:Length()
 	local Side = FVector(-Forward.y, Forward.x, 0.0)
 	local Spread = (math.random() * 2.0 - 1.0) * SpawnSpread
-	local Location = FVector(Home.x, Home.y, GroundZ) + Forward * (600.0 * K) + Side * Spread
+	local Location = FVector(Home.x, Home.y, GroundZ) + Forward * (600.0 * K-(Index or 0)*160) + Side * Spread
 	local Yaw = math.deg(atan2(Forward.y, Forward.x))
 
-	local Ok, Actor = pcall(M.E.SpawnSkeletalMesh, MeshPath, Location, FRotator(0, Yaw, 0))
+	local Ok, Actor
+	if Kind=="Siege" then Ok,Actor=pcall(M.E.SpawnSkeletalMesh,MeshPath,Location,FRotator(0,Yaw,0))
+	else Ok,Actor=pcall(M.E.SpawnMesh,Definition.Mesh,Location,FRotator(0,Yaw,0),FVector(1,1,1)) end
 	if not Ok or Actor == nil then
 		-- 에셋이 아직 없으면 한 번만 알리고 미니언을 끈다
 		print("[GarenDemo] 대포 미니언 에셋이 없습니다. Content/FBX/SiegeMinion/source/SiegeMinion.fbx 를 "
@@ -217,27 +241,43 @@ local function SpawnMinion(Team)
 		M.Disabled = true
 		return
 	end
-	Actor.Scale = FVector(MeshScale, MeshScale, MeshScale)
-	if TeamTextures[Team] then
+	Actor.Scale = Kind=="Siege" and FVector(MeshScale, MeshScale, MeshScale) or FVector(1,1,1)
+	Actor:SetCollisionEnabled("NoCollision")
+	if Kind~="Siege" then
+		local R,G,B=0.9,0.28,0.2
+		if Team=="Blue" then R,G,B=0.2,0.5,0.95 end
+		Actor:SetMaterialTint(R,G,B)
+	elseif TeamTextures[Team] then
 		local TintOk, TintError = pcall(Actor.SetMaterialTint, Actor, 1.0, 1.0, 1.0, TeamTextures[Team])
 		if not TintOk and not M.TintWarned then
 			M.TintWarned = true
 			print("[GarenDemo] 미니언 팀 색을 바꾸지 못했습니다: " .. tostring(TintError))
 		end
 	end
-	local GraphOk, Graph = pcall(BuildGraph, Actor)
+	local GraphOk, Graph=true,nil
+	if Kind=="Siege" then GraphOk,Graph=pcall(BuildGraph,Actor)
+	else
+		Graph={SetFloat=function(Self,Name,Value) Self[Name]=Value end,
+			SetBool=function(Self,Name,Value) Self[Name]=Value; if Name=="DoAttack1" or Name=="DoAttack2" then Self.AttackAt=M.Clock end end}
+	end
 	if not GraphOk then
 		print("[GarenDemo] 대포 미니언 애니메이션을 만들지 못했습니다: " .. tostring(Graph))
 		Actor:Destroy()
 		M.Disabled = true
 		return
 	end
+	local Route = {}
+	for Index = 1, #Layout.MidLane do
+		Route[#Route + 1] = Layout.MidLane[Team == "Blue" and Index or (#Layout.MidLane + 1 - Index)]
+	end
+	Route[#Route + 1] = FVector(Target.x, Target.y, GroundZ)
 	M.List[#M.List + 1] = {
 		Team = Team,
+		Kind=Kind, MaxHP=Definition.HP, AttackDamage=Definition.Damage, AttackRange=Definition.Range, AttackInterval=Definition.Interval,
 		Actor = Actor,
 		Graph = Graph,
-		HP = MaxHP,
-		Goal = FVector(Target.x, Target.y, GroundZ),
+		HP = Definition.HP,
+		Goal = Route[1], Route = Route, RouteIndex = 1,
 		Forward = Forward,
 		NextAttack = M.Clock + 0.5,
 	}
@@ -270,10 +310,15 @@ local function FindTarget(Minion)
 	if Champion then
 		return { Kind = "Champion", Actor = Champion }
 	end
+	local Turret = Turrets.Nearest(Minion.Team, Location, AggroRange + Turrets.Radius)
+	if Turret then return { Kind = "Turret", Turret = Turret } end
 	return nil
 end
 
 local function TargetLocation(Target)
+	if Target.Kind == "Turret" then
+		return Turrets.Alive(Target.Turret) and Target.Turret.Location or nil
+	end
 	if Target.Kind == "Minion" then
 		return Alive(Target.Minion) and Target.Minion.Actor.Location or nil
 	end
@@ -289,17 +334,30 @@ local function TargetLocation(Target)
 end
 
 local function HitTarget(Minion, Target)
+	if Turrets.Winner then return end
+	if Target.Kind == "Turret" then
+		Turrets.Damage(Target.Turret, Minion.AttackDamage or AttackDamage)
+		return
+	end
 	if Target.Kind == "Minion" then
-		M.Damage(Target.Minion, AttackDamage)
+		M.Damage(Target.Minion, Minion.AttackDamage or AttackDamage)
 		return
 	end
 	local Team = Target.Actor.Name == Champions.Blue and "Blue" or "Red"
 	local Key = "GarenDemo." .. Team .. ".PendingDamage"
-	M.E.SetGameValue(Key, M.E.GetGameValue(Key, 0) + AttackDamage)
+	M.E.SetGameValue(Key, M.E.GetGameValue(Key, 0) + (Minion.AttackDamage or AttackDamage))
 end
 
 -- 포탄: 대포 입구에서 대상까지 포물선으로 날아간다
 local function FireShot(Minion, Target)
+	if Minion.Kind=="Melee" then
+		local At=TargetLocation(Target)
+		if At and FlatDistance(At,Minion.Actor.Location)<=(Minion.AttackRange or AttackRange)+(Target.Kind=="Turret" and Turrets.Radius or 0)+100 then
+			HitTarget(Minion,Target)
+			M.FX.Slash(Minion.Actor.Location+FVector(0,0,120),Minion.Actor.Rotation.yaw,220,M.FX.White,0.2,false)
+		end
+		return
+	end
 	local FX = M.FX
 	local From = Minion.Actor.Location + Minion.Forward * (120.0 * MeshScale / 2.2) + FVector(0, 0, 130.0)
 	local Ball = FX.Spawn("Sphere", From, nil, 0.18, { 1.4, 0.8, 0.3 }, 0.9)
@@ -346,11 +404,12 @@ local function UpdateMinion(Minion, DeltaTime)
 
 	local Speed = 0.0
 	local TargetAt = Minion.Target and TargetLocation(Minion.Target)
-	if TargetAt and FlatDistance(TargetAt, Location) <= AttackRange then
+	local Range = (Minion.AttackRange or AttackRange) + (Minion.Target and Minion.Target.Kind == "Turret" and Turrets.Radius or 0)
+	if TargetAt and FlatDistance(TargetAt, Location) <= Range then
 		-- 사거리 안: 멈춰서 쏜다
 		Actor.Rotation = FRotator(0, YawTo(Location, TargetAt), 0)
 		if M.Clock >= Minion.NextAttack then
-			Minion.NextAttack = M.Clock + AttackInterval
+			Minion.NextAttack = M.Clock + (Minion.AttackInterval or AttackInterval)
 			Minion.AttackFlip = not Minion.AttackFlip
 			Minion.Graph:SetBool(Minion.AttackFlip and "DoAttack1" or "DoAttack2", true)
 			local Target = Minion.Target
@@ -366,7 +425,13 @@ local function UpdateMinion(Minion, DeltaTime)
 		local Goal = TargetAt or Minion.Goal
 		local ToGoal = Flat(Goal - Location)
 		local Distance = ToGoal:Length()
-		if TargetAt == nil and Distance < 500.0 * K then
+		if TargetAt == nil and Minion.Route and Minion.RouteIndex < #Minion.Route and Distance < 200 then
+			Minion.RouteIndex = Minion.RouteIndex + 1
+			Minion.Goal = Minion.Route[Minion.RouteIndex]
+			Minion.Graph:SetFloat("Speed", 0)
+			return
+		end
+		if TargetAt == nil and (not Minion.Route or Minion.RouteIndex >= #Minion.Route) and Distance < 500.0 * K then
 			-- 적 진영에 닿으면 터지며 사라진다
 			M.FX.Flash(Location + FVector(0, 0, 150.0), { 1.6, 0.8, 0.3 }, 300 * K, 0.3)
 			Die(Minion)
@@ -397,19 +462,34 @@ local function UpdateMinion(Minion, DeltaTime)
 		end
 	end
 	Minion.Graph:SetFloat("Speed", Speed)
+	if Minion.Kind and Minion.Kind~="Siege" then
+		local Bob=Speed>0 and math.abs(math.sin(M.Clock*9))*12 or math.sin(M.Clock*2)*2
+		Actor.Location=FVector(Actor.Location.x,Actor.Location.y,GroundZ+Bob)
+		local AttackAt=Minion.Graph.AttackAt or -10
+		if M.Clock-AttackAt<0.5 then Actor.Rotation=FRotator(0,Actor.Rotation.yaw,math.sin((M.Clock-AttackAt)*math.pi*2)*20) end
+	end
 end
 
 function M.Tick(DeltaTime)
 	if M.E == nil then
 		return
 	end
+	if Turrets.Winner then
+		for _, Minion in ipairs(M.List) do
+			if Alive(Minion) then Minion.Graph:SetFloat("Speed", 0) end
+		end
+		return
+	end
 	M.Clock = (M.Clock or 0.0) + DeltaTime
 
 	if not M.Disabled and M.Clock >= M.NextWave then
 		M.NextWave = M.Clock + WaveInterval
+		M.Wave=M.Wave+1
 		for _, Team in ipairs({ "Blue", "Red" }) do
-			if not M.Disabled and M.Count(Team) < MaxPerTeam then
-				SpawnMinion(Team)
+			local Wave={"Melee","Melee","Melee","Ranged","Ranged","Ranged"}
+			if M.Wave%3==0 then Wave[#Wave+1]="Siege" end
+			for Index,Kind in ipairs(Wave) do
+				if not M.Disabled and M.Count(Team)<MaxPerTeam then SpawnMinion(Team,Kind,Index) end
 			end
 		end
 	end

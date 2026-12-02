@@ -24,6 +24,8 @@ local C = Require("Content/Scripts/GarenDemoChampion.lua")(Engine, obj, S, {
 	Controlled = false,
 })
 local Stats = C.Stats
+local Turrets = Require("Content/Scripts/GarenDemoTurrets.lua")
+local Minions = Require("Content/Scripts/GarenDemoMinions.lua")
 
 local RetreatHP = 0.25     -- 이 비율 아래면 후퇴를 고려한다
 local RecoverHP = 0.9      -- 진영에서 이만큼 찰 때까지 쉰다
@@ -64,11 +66,22 @@ end
 local function Think()
 	local Now = C.Now()
 	local Enemy = C.Enemy()
-	local bEnemyAlive = Enemy ~= nil and C.EnemyAlive()
+	local bEnemyAlive = Enemy ~= nil and C.VisibleEnemy()
 	local HPFrac = C.HP() / Stats.MaxHP
 	local EnemyHP = C.EnemyHP()
 	local EnemyFrac = EnemyHP / C.EnemyMaxHP()
 	local Distance = bEnemyAlive and C.DistanceToEnemy() or math.huge
+
+	-- 포탑에 찍혔으면 추격/공격보다 사거리 이탈을 우선한다.
+	local Threat = Turrets.TargetingChampion("Red")
+	if Threat then
+		C.StopAttack()
+		if C.Ready("W") then C.CastW() end
+		local Away = FlatDirection(Threat.Location, obj.Location)
+		if Away then C.MoveToPoint(Threat.Location + Away * (Turrets.Range + 500), 100) end
+		S.Mode = "EvadeTurret"
+		return
+	end
 
 	-- 귀환 중: 상대가 가까이 오면 끊고 도망치거나 싸운다. 아니면 끝날 때까지 기다린다
 	if C.IsRecalling() then
@@ -84,6 +97,24 @@ local function Think()
 		if HPFrac >= RecoverHP or (bEnemyAlive and Distance < Stats.AttackRange * 2.0) then
 			S.Mode = nil
 		else
+			return
+		end
+	end
+
+	-- 멀리 있는 플레이어를 맵 끝까지 쫓기보다 미니언을 정리하고 구조물을 민다.
+	if Distance > ChampionPriority * 2 and HPFrac >= 0.7 then
+		local Minion = C.NearestMinion(FarmRange)
+		if Minion then C.AttackMinion(Minion); return end
+		local Objective = Turrets.Nearest("Red", obj.Location)
+		if Objective then
+			local Escort = Minions.Nearest("Blue", Objective.Location, Turrets.Range)
+			if Objective.Kind == "Nexus" or Escort then
+				C.AttackTurret(Objective)
+			else
+				C.StopAttack()
+				local Away = FlatDirection(Objective.Location, obj.Location)
+				if Away then C.MoveToPoint(Objective.Location + Away * (Turrets.Range + 300), 100) end
+			end
 			return
 		end
 	end
@@ -219,6 +250,7 @@ end
 ---------------------------------------------------------------------------
 function BeginPlay()
 	C.Begin()
+	C.Learn("E")
 	S.NextThink = 1.0 -- 시작하고 잠깐 숨을 고른다
 end
 
@@ -231,6 +263,21 @@ function Tick(DeltaTime)
 		return
 	end
 	C.Tick(DeltaTime)
+	if Turrets.Winner then return end
+	-- 플레이어와 같은 포인트/랭크 제한과 상점 규칙을 사용한다.
+	for _=1,18 do
+		local Learned=false
+		for _,Key in ipairs({"R","E","Q","W"}) do
+			if C.CanLearn(Key) then C.Learn(Key); Learned=true; break end
+		end
+		if not Learned then break end
+	end
+	if C.InFountain() and not C.IsDead() then
+		local HasBoots=false
+		for _,Id in ipairs(C.Inventory()) do if Id=="Boots" then HasBoots=true end end
+		if not HasBoots and C.Gold()>=300 then C.Buy(3)
+		elseif #C.Inventory()<5 and C.Gold()>=400 then C.Buy(C.HP()/Stats.MaxHP<0.6 and 2 or 1) end
+	end
 	if C.IsDead() then
 		S.Mode = nil
 		S.EmoteAt = nil

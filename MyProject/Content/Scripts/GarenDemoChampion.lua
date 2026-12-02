@@ -17,6 +17,11 @@ return function(E, obj, S, Config)
 local FX = Require("Content/Scripts/GarenDemoFX.lua")(E)
 -- 대포 미니언 관리자 (모든 스크립트가 같은 표를 쓴다)
 local Minions = Require("Content/Scripts/GarenDemoMinions.lua")
+local Turrets = Require("Content/Scripts/GarenDemoTurrets.lua")
+local Layout = Require("Content/Scripts/GarenDemoLayout.lua")
+local Balance = Require("Content/Scripts/GarenDemoBalance.lua")
+local Progress = Require("Content/Scripts/GarenDemoProgression.lua")(S)
+local Vision = Require("Content/Scripts/GarenDemoVision.lua")
 local K = FX.Scale -- 거리와 속도 배율 (롤 수치 x K = 이 맵의 cm)
 
 local C = {}
@@ -27,24 +32,24 @@ local AnimRoot = "Content/FBX/Garen/Garen_Garen_"
 ---------------------------------------------------------------------------
 -- 수치
 ---------------------------------------------------------------------------
-local MaxHP = 1000
+local MaxHP = 690
 local MoveSpeed = 340.0 * K      -- 롤 가렌 기본 이속 340
 local AttackRange = 200.0 * K    -- 캡슐 중심 간 거리 기준
-local AttackInterval = 1.0       -- 평타 주기(초)
+local AttackInterval = 1 / 0.625
 local AttackHitDelay = 0.35      -- 평타 시작 후 피해가 들어가는 시점
 local AttackDamage = 66
 local QBonusDamage = 30
 local QWindow = 4.5
 local QSpeedBonus = 0.35         -- 결정타 이속 +35%
 local QSpeedDuration = 2.5
-local QCooldown, WCooldown, ECooldown, RCooldown = 4.0, 12.0, 6.0, 10.0
+local QCooldown, WCooldown, ECooldown, RCooldown = 8, 22, 9, 120
 local WDuration, WReduction = 2.5, 0.3 -- 용기: 받는 피해 30% 감소
 local EDuration, ETickInterval, ERadius, ETickDamage = 3.0, 0.3, 325.0 * K, 14
 local RRange, RBaseDamage, RMissingRatio = 400.0 * K, 150, 0.35
 local RHitDelay = 0.55
-local IgniteRange, IgniteCooldown = 600.0 * K, 20.0 -- 점화: 5초 동안 고정 피해
+local IgniteRange, IgniteCooldown = 600.0 * K, 180.0 -- 점화: 5초 동안 고정 피해
 local IgniteTicks, IgniteTickDamage = 5, 35
-local FlashRange, FlashCooldown = 400.0 * K, 8.0
+local FlashRange, FlashCooldown = 400.0 * K, 300.0
 local FlashRadius = 45.0 * K     -- 데모 캡슐 반지름
 local RespawnDelay = 6.0
 local RecallDuration = 8.0       -- 귀환(B): 8초 동안 가만히 있으면 진영으로 돌아간다
@@ -57,12 +62,9 @@ local HeadHeight = 270.0 * K
 -- 이동 목표를 내비메시에 붙이는 범위(cm). 벽이나 장애물 위를 찍어도 이 범위 안의 가장 가까운 곳까지 간다.
 local GoalExtentH, GoalExtentV = 1000.0, 200.0
 
--- 진영(출발/부활) 위치. 맵 좌하단(Blue)과 우상단(Red) 기지 근처를 잡고, 실행 중 내비메시 위 가장 가까운 점으로 붙인다.
--- 위치가 어색하면 이 값만 고치면 된다 (Z는 무시하고 바닥 높이를 쓴다).
-local Bases = {
-	Blue = FVector(-13000.0, -13000.0, 0.0),
-	Red = FVector(11800.0, 11800.0, 0.0),
-}
+-- 시작/귀환/부활/회복은 넥서스가 아닌 뒤쪽 우물을 공유한다.
+-- 위치 조정은 GarenDemoLayout.lua에서 한다 (Z는 내비메시 높이를 쓴다).
+local Bases = Layout.Fountains
 
 C.Stats = {
 	Scale = K, RecallDuration = RecallDuration, MaxHP = MaxHP, AttackRange = AttackRange, ERadius = ERadius, RRange = RRange,
@@ -155,7 +157,7 @@ end
 -- 살아 있는 상대 (없으면 nil)
 local function LiveEnemy()
 	local Target = C.Enemy()
-	if Target ~= nil and C.EnemyAlive() then
+	if Target ~= nil and C.EnemyAlive() and Vision.Visible(Team,Target.Location) then
 		return Target
 	end
 	return nil
@@ -170,12 +172,92 @@ function C.DistanceToEnemy()
 end
 
 local function DealDamage(Amount, bBig)
+	if Turrets.Winner then return end
 	S.HasteUntil = nil
+	Turrets.OnChampionDamage(Team, EnemyTeam)
 	local Pending = Key(EnemyTeam, "PendingDamage")
 	E.SetGameValue(Pending, E.GetGameValue(Pending, 0) + Amount)
+	E.SetGameValue(Key(EnemyTeam, "PendingChampionHit"), 1)
 	if bBig then
 		E.SetGameValue(Key(EnemyTeam, "PendingBig"), 1)
 	end
+end
+
+local function DealTrueDamage(Amount)
+	if Turrets.Winner then return end
+	Turrets.OnChampionDamage(Team, EnemyTeam)
+	local Pending=Key(EnemyTeam,"PendingTrueDamage")
+	E.SetGameValue(Pending,E.GetGameValue(Pending,0)+Amount)
+	E.SetGameValue(Key(EnemyTeam,"PendingChampionHit"),1)
+end
+
+local function RefreshStats()
+	local Bonus=Progress.Bonus()
+	local Growth=(S.Level-1)*(0.7025+0.0175*(S.Level-1))
+	MaxHP=math.floor(690+98*Growth+Bonus.Health)
+	MoveSpeed=(340+Bonus.Move)*K
+	AttackDamage=66+4.5*Growth+Bonus.Attack
+	AttackInterval=1/(0.625*(1+0.0365*Growth))
+	C.Stats.MaxHP,C.Stats.MoveSpeed,C.Stats.AttackDamage=MaxHP,MoveSpeed,AttackDamage
+	C.Stats.Armor=38+4.2*Growth+Bonus.Armor+(S.Ranks.W>0 and (S.CourageStacks or 0)*0.2 or 0)
+	C.Stats.AttackSpeedBonus=0.0365*Growth
+	C.Stats.Level=S.Level
+	C.Stats.BonusHP=Bonus.Health+98*Growth
+	for Name,Values in pairs(Balance.Cooldowns) do
+		C.Stats.Cooldowns[Name]=Values[math.max(1,(S.Ranks or {})[Name] or 1)]
+	end
+	local Ranks=S.Ranks
+	QBonusDamage=Balance.QDamage[math.max(1,Ranks.Q)]+AttackDamage*0.5
+	QSpeedDuration=Balance.QSpeedDuration[math.max(1,Ranks.Q)]
+	WDuration=Balance.WDuration[math.max(1,Ranks.W)]
+	RBaseDamage=Balance.RDamage[math.max(1,Ranks.R)]
+	RMissingRatio=Balance.RMissing[math.max(1,Ranks.R)]
+	IgniteTickDamage=(50+20*S.Level)/5
+end
+
+function C.Level() return S.Level or 1 end
+function C.Gold() return S.Gold or 0 end
+function C.XP() return S.XP or 0 end
+function C.XPRequired() return Progress.RequiredXP() end
+function C.SkillPoints() return S.SkillPoints or 0 end
+function C.Rank(Name) return (S.Ranks or {})[Name] or 0 end
+function C.CanLearn(Name) return Progress.CanLearn(Name) end
+function C.Learn(Name)
+	if Turrets.Winner or not Progress.Learn(Name) then return false end
+	RefreshStats()
+	return true
+end
+function C.Inventory() return S.Inventory end
+function C.PurchaseStatus(Index) return Progress.CanBuy(Index,C.InFountain(),not S.Dead and not Turrets.Winner) end
+function C.PotionIn() return math.max(0,(S.PotionUntil or 0)-Now()) end
+function C.UseItem(Slot)
+	local Ok,Item=Progress.Consume(Slot,not S.Dead and not Turrets.Winner,S.HP>=MaxHP,C.PotionIn()>0)
+	if not Ok then if Config.Controlled then Notice(Item) end; return false end
+	S.PotionUntil=Now()+Item.Duration
+	S.PotionRate=Item.Heal/Item.Duration
+	if Config.Controlled then Notice("체력 물약 사용") end
+	return true
+end
+function C.Buy(Index)
+	local OldMax=MaxHP
+	local Ok,Message=Progress.Buy(Index,C.InFountain(),not S.Dead and not Turrets.Winner)
+	if Ok then RefreshStats(); S.HP=math.min(MaxHP,S.HP+MaxHP-OldMax) end
+	if Config.Controlled then Notice(Message) end
+	return Ok
+end
+function C.Sell(Slot)
+	local Ok,Message=Progress.Sell(Slot,C.InFountain(),not S.Dead and not Turrets.Winner)
+	if Ok then RefreshStats(); S.HP=math.min(S.HP,MaxHP) end
+	if Config.Controlled then Notice(Message) end
+	return Ok
+end
+function C.VisibleEnemy()
+	local Enemy=C.Enemy()
+	return Enemy~=nil and C.EnemyAlive() and Vision.Visible(Team,Enemy.Location)
+end
+function C.CanCast(Name)
+	return not S.Dead and not Turrets.Winner and (S.Ranks[Name]==nil or S.Ranks[Name]>0)
+		and (Name=="D" or Name=="F" or Now()>=E.GetGameValue(Key(Team,"SilencedUntil"),0))
 end
 
 -- 플레이어가 관련된 큰 타격에서만 화면을 흔든다
@@ -210,7 +292,7 @@ function C.Cooldown(Name)
 end
 
 function C.Ready(Name)
-	return not S.Dead and C.Cooldown(Name) <= 0
+	return C.CanCast(Name) and C.Cooldown(Name) <= 0
 end
 
 function C.InFountain()
@@ -227,6 +309,8 @@ local function Publish()
 	E.SetGameValue(Key(Team, "MaxHP"), MaxHP)
 	E.SetGameValue(Key(Team, "Alive"), S.Dead and 0 or 1)
 	E.SetGameValue(Key(Team, "Spinning"), S.Spinning and 1 or 0)
+	E.SetGameValue(Key(Team, "Level"), S.Level or 1)
+	E.SetGameValue(Key(Team, "Armor"), C.Stats.Armor or 38)
 end
 
 
@@ -587,7 +671,7 @@ local function ResolveHome()
 	local Status, Points = E.FindNavPath(Goal, 2500.0, 1500.0)
 	if Points ~= nil and #Points > 0 then
 		local Last = Points[#Points]
-		if FlatDistance(Last, Goal) <= 2600.0 then
+		if Status == "Success" and FlatDistance(Last, Goal) <= 600.0 then
 			return Last + FVector(0, 0, HalfHeight() + 2.0)
 		end
 	end
@@ -640,6 +724,7 @@ end
 
 local function Die()
 	S.Dead = true
+	S.PotionUntil=nil
 	CancelRecall(true)
 	S.RespawnAt = Now() + RespawnDelay
 	S.AttackTarget = false
@@ -653,9 +738,15 @@ local function Die()
 	S.QSpeedUntil = nil
 	S.WUntil = nil
 	E.SetGameValue(Key(Team, "Deaths"), E.GetGameValue(Key(Team, "Deaths"), 0) + 1)
-	E.SetGameValue(Key(EnemyTeam, "Kills"), E.GetGameValue(Key(EnemyTeam, "Kills"), 0) + 1)
+	-- 포탑/미니언에게 혼자 죽으면 상대 챔피언의 킬로 계산하지 않는다.
+	local ChampionKill = S.LastChampionDamagedAt ~= nil and Now() - S.LastChampionDamagedAt <= 10
+	if ChampionKill then
+		E.SetGameValue(Key(EnemyTeam, "Kills"), E.GetGameValue(Key(EnemyTeam, "Kills"), 0) + 1)
+		E.SetGameValue(Key(EnemyTeam,"PendingGold"), E.GetGameValue(Key(EnemyTeam,"PendingGold"),0)+300)
+		E.SetGameValue(Key(EnemyTeam,"PendingXP"), E.GetGameValue(Key(EnemyTeam,"PendingXP"),0)+186+42*(S.Level-1))
+	end
 	Publish()
-	FX.FloatText(Config.Controlled and "처치당했습니다" or "적 처치!", Feet(obj) + FVector(0, 0, HeadHeight + 80 * K), 80 * K, 80 * K, 1.5)
+	FX.FloatText(Config.Controlled and "처치당했습니다" or (ChampionKill and "적 처치!" or "적 사망"), Feet(obj) + FVector(0, 0, HeadHeight + 80 * K), 80 * K, 80 * K, 1.5)
 	if Config.Controlled then
 		E.StartCameraShake(0.8)
 	end
@@ -664,6 +755,7 @@ end
 local function RespawnNow()
 	S.Dead = false
 	S.HP = MaxHP
+	S.LastChampionDamagedAt = nil
 	S.Graph:SetBool("Dead", false)
 	S.Graph:SetBool("Respawn", true)
 	Teleport(S.Home)
@@ -679,24 +771,38 @@ end
 local function TakePendingDamage()
 	local PendingKey = Key(Team, "PendingDamage")
 	local Pending = E.GetGameValue(PendingKey, 0)
-	if Pending <= 0 then
+	local TrueKey=Key(Team,"PendingTrueDamage")
+	local TrueDamage=E.GetGameValue(TrueKey,0)
+	if Pending <= 0 and TrueDamage <= 0 then
 		return
 	end
 	local BigKey = Key(Team, "PendingBig")
 	local bBig = E.GetGameValue(BigKey, 0) > 0.5
 	E.SetGameValue(PendingKey, 0)
+	E.SetGameValue(TrueKey,0)
 	E.SetGameValue(BigKey, 0)
+	local ChampionHit = E.GetGameValue(Key(Team, "PendingChampionHit"), 0) > 0.5
+	E.SetGameValue(Key(Team, "PendingChampionHit"), 0)
 	if S.Dead then
 		return
 	end
+	if ChampionHit then S.LastChampionDamagedAt = Now() end
 	local bShielded = C.WActive()
-	local Amount = Pending
+	local Armor=C.Stats.Armor
+	if Now()<E.GetGameValue(Key(Team,"ArmorShredUntil"),0) then Armor=Armor*0.75 end
+	local Amount = Pending*100/(100+Armor)
 	if bShielded then
 		Amount = Amount * (1.0 - WReduction)
 		local Shield = S.WShield
 		if Shield and Shield:IsValid() then
 			FX.Flash(obj.Location, FX.Blue, 160 * K, 0.15)
 		end
+	end
+	Amount=Amount+TrueDamage
+	if Now()<(S.ShieldUntil or 0) then
+		local Absorbed=math.min(S.ShieldHP or 0,Amount)
+		S.ShieldHP=(S.ShieldHP or 0)-Absorbed
+		Amount=Amount-Absorbed
 	end
 	S.HP = S.HP - Amount
 	S.LastDamagedAt = Now()
@@ -715,15 +821,18 @@ end
 local function ScheduleHit(Delay, Fn)
 	E.StartCoroutine(function()
 		wait(Delay)
-		Fn()
+		if not Turrets.Winner then Fn() end
 	end)
 end
 
 -- 지금 평타 대상. 미니언이면 (액터, 미니언), 상대 가렌이면 (액터, nil), 없으면 nil
 local function AttackVictim()
+	if S.TargetTurret ~= nil then
+		return Turrets.Alive(S.TargetTurret) and S.TargetTurret.Actor or nil, nil, S.TargetTurret
+	end
 	local Minion = S.TargetMinion
 	if Minion ~= nil then
-		if Minions.Alive(Minion) then
+		if Minions.Alive(Minion) and Vision.Visible(Team,Minion.Actor.Location) then
 			return Minion.Actor, Minion
 		end
 		return nil
@@ -732,8 +841,8 @@ local function AttackVictim()
 end
 
 -- 대상의 발 위치 (가렌은 캡슐 중심에서 내리고, 미니언 액터는 원점이 발이다)
-local function VictimFeet(Actor, Minion)
-	if Minion ~= nil then
+local function VictimFeet(Actor, Minion, Turret)
+	if Minion ~= nil or Turret ~= nil then
 		return Actor.Location
 	end
 	return Feet(Actor)
@@ -741,10 +850,13 @@ end
 
 local function DamageMinion(Minion, Amount)
 	S.HasteUntil = nil
-	Minions.Damage(Minion, Amount)
+	if Minions.Damage(Minion, Amount, Team) then
+		S.CourageStacks=math.min(150,(S.CourageStacks or 0)+1)
+		RefreshStats()
+	end
 end
 
-local function BasicAttack(Target, TargetMinion)
+local function BasicAttack(Target, TargetMinion, TargetTurret)
 	local T = Now()
 	S.NextAttackTime = T + AttackInterval
 	FaceTowards(Target.Location)
@@ -764,20 +876,27 @@ local function BasicAttack(Target, TargetMinion)
 	ScheduleHit(AttackHitDelay, function()
 		-- 휘두르는 사이에 죽었거나 상대가 멀어졌으면 빗나간다
 		local Victim
-		if TargetMinion ~= nil then
+		if TargetTurret ~= nil then
+			Victim = Turrets.Alive(TargetTurret) and TargetTurret.Actor or nil
+		elseif TargetMinion ~= nil then
 			Victim = Minions.Alive(TargetMinion) and TargetMinion.Actor or nil
 		else
 			Victim = LiveEnemy()
 		end
-		if S.Dead or Victim == nil or FlatDistance(Victim.Location, obj.Location) > AttackRange * 1.4 then
+		local Range = AttackRange + (TargetTurret and Turrets.Radius or 0)
+		if S.Dead or Victim == nil or FlatDistance(Victim.Location, obj.Location) > Range * 1.4 then
 			return
 		end
-		if TargetMinion ~= nil then
+		if TargetTurret ~= nil then
+			S.HasteUntil = nil
+			Turrets.Damage(TargetTurret, Damage)
+		elseif TargetMinion ~= nil then
 			DamageMinion(TargetMinion, Damage)
 		else
 			DealDamage(Damage, bQ)
+			if bQ then E.SetGameValue(Key(EnemyTeam,"SilencedUntil"),Now()+1.5) end
 		end
-		local VictimAt = VictimFeet(Victim, TargetMinion)
+		local VictimAt = VictimFeet(Victim, TargetMinion, TargetTurret)
 		local Yaw = YawTo(obj.Location, Victim.Location)
 		local SlashAt = Feet(obj) + FVector(0, 0, ChestHeight * 0.8)
 		local HitAt = VictimAt + FVector(0, 0, ChestHeight * (TargetMinion and 0.7 or 1.0))
@@ -787,7 +906,7 @@ local function BasicAttack(Target, TargetMinion)
 			FX.GroundGlow(VictimAt, FX.Gold, 420 * K, 0.6, 1.0)
 			FX.GroundRing(VictimAt, FX.Gold, 80 * K, 380 * K, 0.4, 1.0)
 			FX.Flash(HitAt, FX.Gold, 220 * K, 0.3)
-			FX.FloatText("침묵!", HitAt + FVector(0, 0, 120 * K), 50 * K, 40 * K, 0.8)
+			if not TargetTurret then FX.FloatText("침묵!", HitAt + FVector(0, 0, 120 * K), 50 * K, 40 * K, 0.8) end
 			if Config.Controlled then
 				Impact(0.6, 0.07, 0.05)
 			end
@@ -809,6 +928,7 @@ function C.AttackEnemy()
 	CancelRecall()
 	S.AttackTarget = true
 	S.TargetMinion = nil
+	S.TargetTurret = nil
 	S.Graph:SetBool("Dancing", false)
 	return true
 end
@@ -824,48 +944,93 @@ function C.AttackMinion(Minion)
 	CancelRecall()
 	S.AttackTarget = true
 	S.TargetMinion = Minion
+	S.TargetTurret = nil
 	S.Graph:SetBool("Dancing", false)
 	return true
 end
 
 -- 클릭 지점 근처의 적 미니언 (없으면 nil)
 function C.PickMinion(Point, Radius)
-	return Minions.Pick(Team, Point, Radius)
+	local Minion=Minions.Pick(Team, Point, Radius)
+	return Minion and Vision.Visible(Team,Minion.Actor.Location) and Minion or nil
 end
 
 -- 가장 가까운 적 미니언과 거리
 function C.NearestMinion(Range)
-	return Minions.Nearest(Team, obj.Location, Range)
+	local Minion,Distance=Minions.Nearest(Team, obj.Location, Range)
+	if Minion and Vision.Visible(Team,Minion.Actor.Location) then return Minion,Distance end
 end
 
 function C.TargetIsMinion()
 	return S.AttackTarget == true and S.TargetMinion ~= nil
 end
 
+function C.AttackTurret(Turret)
+	if S.Dead or not Turrets.Attackable(Turret) or Turret.Team == Team then return false end
+	if not S.AttackTarget or S.TargetTurret ~= Turret then S.NextChaseUpdate = 0 end
+	CancelRecall()
+	S.AttackTarget, S.TargetTurret, S.TargetMinion = true, Turret, nil
+	S.Graph:SetBool("Dancing", false)
+	return true
+end
+
+function C.PickTurret(Point) return Turrets.Pick(Team, Point) end
+
 function C.StopAttack()
 	S.AttackTarget = false
 	S.TargetMinion = nil
+	S.TargetTurret = nil
+	S.AttackMoveGoal = nil
+end
+
+function C.AttackMove(Goal, OnCursor)
+	if S.Dead or Turrets.Winner then return false end
+	C.StopAttack()
+	S.AttackMoveGoal,S.AttackOnCursor=Goal,OnCursor
+	C.MoveToPoint(Goal,80)
+	return true
+end
+
+local function UpdateAttackMove()
+	local Goal=S.AttackMoveGoal
+	if not Goal or S.AttackTarget then return end
+	local At=S.AttackOnCursor and Goal or obj.Location
+	local Best,Score=nil,math.huge
+	for _,Minion in ipairs(Minions.List) do
+		if Minion.Team~=Team and Minions.Alive(Minion) and FlatDistance(Minion.Actor.Location,obj.Location)<=600*K
+			and Vision.Visible(Team,Minion.Actor.Location) then
+			local D=FlatDistance(Minion.Actor.Location,At)
+			if D<Score then Best,Score=Minion,D end
+		end
+	end
+	local Enemy=LiveEnemy()
+	if Enemy and FlatDistance(Enemy.Location,obj.Location)<=600*K and FlatDistance(Enemy.Location,At)<Score then C.AttackEnemy(); return end
+	if Best then C.AttackMinion(Best); return end
+	if FlatDistance(Goal,obj.Location)<120 then S.AttackMoveGoal=nil; C.Stop()
+	elseif Now()>=(S.AttackMoveRepath or 0) then S.AttackMoveRepath=Now()+0.5; C.MoveToPoint(Goal,80) end
 end
 
 local function UpdateAttack()
 	if not S.AttackTarget then
 		return
 	end
-	local Target, TargetMinion = AttackVictim()
+	local Target, TargetMinion, TargetTurret = AttackVictim()
 	if Target == nil then
 		S.AttackTarget = false
 		S.TargetMinion = nil
+		S.TargetTurret = nil
 		return
 	end
 
 	local T = Now()
 	local Distance = FlatDistance(Target.Location, obj.Location)
-	if Distance > AttackRange then
+	local Range = AttackRange + (TargetTurret and Turrets.Radius or 0)
+	if Distance > Range then
 		-- 대상이 사거리 밖이면 0.25초마다 경로를 다시 잡는다
 		if T >= (S.NextChaseUpdate or 0.0) then
 			S.NextChaseUpdate = T + 0.25
 			-- 상대 중심은 캡슐 높이만큼 떠 있다. 발밑 위치를 넓은 범위로 내비메시에 붙여야 길을 찾는다.
-			local Result = C.MoveTo(VictimFeet(Target, TargetMinion), AttackRange * 0.8, GoalExtentH, GoalExtentV)
+			local Result = C.MoveTo(VictimFeet(Target, TargetMinion, TargetTurret), Range * 0.9, GoalExtentH, GoalExtentV)
 			if Result == "NoPath" or Result == "Error" then
 				-- 갈 수 없으면 추적을 멈춘다 (0.25초마다 같은 실패를 반복하지 않게)
 				S.AttackTarget = false
@@ -881,7 +1046,7 @@ local function UpdateAttack()
 		return -- 회전 중에는 평타를 쓰지 않는다 (롤과 같음)
 	end
 	if T >= (S.NextAttackTime or 0.0) then
-		BasicAttack(Target, TargetMinion)
+		BasicAttack(Target, TargetMinion, TargetTurret)
 	end
 end
 
@@ -890,14 +1055,14 @@ end
 ---------------------------------------------------------------------------
 -- Q 결정타: 이동 속도 증가 + 다음 평타 강화
 function C.CastQ()
-	if S.Dead then return false end
+	if not C.CanCast("Q") then return false end
 	local T = Now()
 	if T < (S.QReadyAt or 0.0) then
 		CooldownNotice("Q", S.QReadyAt)
 		return false
 	end
 	CancelRecall(true)
-	S.QReadyAt = T + QCooldown
+	S.QReadyAt = T + C.Stats.Cooldowns.Q
 	S.QReadyUntil = T + QWindow
 	S.QSpeedUntil = T + QSpeedDuration
 	S.NextAttackTime = math.min(S.NextAttackTime or 0.0, T) -- 결정타는 평타 타이머를 초기화한다
@@ -959,15 +1124,17 @@ end
 
 -- W 용기: 잠깐 받는 피해 감소. 몸을 감싸는 파란 보호막과 발밑 오라
 function C.CastW()
-	if S.Dead then return false end
+	if not C.CanCast("W") then return false end
 	local T = Now()
 	if T < (S.WReadyAt or 0.0) then
 		CooldownNotice("W", S.WReadyAt)
 		return false
 	end
 	CancelRecall(true)
-	S.WReadyAt = T + WCooldown
+	S.WReadyAt = T + C.Stats.Cooldowns.W
 	S.WUntil = T + WDuration
+	S.ShieldHP=Balance.WShield[S.Ranks.W]+C.Stats.BonusHP*0.18
+	S.ShieldUntil=T+0.75
 	local At = Feet(obj)
 	FX.GroundRing(At, FX.Blue, 380 * K, 120 * K, 0.35, 1.0)
 	FX.GroundGlow(At, FX.Blue, 320 * K, 0.5, 1.0)
@@ -1016,17 +1183,27 @@ end
 
 -- E 심판: 회전하며 주변에 지속 피해 (회전 중 이동 가능)
 function C.CastE()
-	if S.Dead or S.Spinning then return false end
+	if not C.CanCast("E") then return false end
 	local T = Now()
+	if S.Spinning then
+		if T<(S.SpinStarted or T)+1 then return false end
+		EndSpin()
+		S.EReadyAt=T+C.Stats.Cooldowns.E
+		return true
+	end
 	if T < (S.EReadyAt or 0.0) then
 		CooldownNotice("E", S.EReadyAt)
 		return false
 	end
 	CancelRecall(true)
-	S.EReadyAt = T + ECooldown
+	S.EReadyAt = T + EDuration + C.Stats.Cooldowns.E
 	S.Spinning = true
+	S.SpinStarted=T
 	S.SpinEnd = T + EDuration
-	S.NextSpinTick = T
+	S.SpinTicks=0
+	S.SpinCount=7+math.floor(C.Stats.AttackSpeedBonus/0.25)
+	ETickInterval=EDuration/S.SpinCount
+	S.NextSpinTick = T+ETickInterval
 	S.SpinYaw = 0.0
 	-- 회전하는 동안 몸 방향을 고정하고(가까운 적이 있으면 적을 본다) 다리 모션을 이동 방향에 맞춘다
 	S.SpinFacing = obj.Rotation.yaw
@@ -1050,10 +1227,6 @@ local function UpdateE(DeltaTime)
 		return
 	end
 	local T = Now()
-	if T >= S.SpinEnd then
-		EndSpin()
-		return
-	end
 
 	local Near = LiveEnemy()
 	if Near and FlatDistance(Near.Location, obj.Location) <= ERadius * 1.6 then
@@ -1077,23 +1250,29 @@ local function UpdateE(DeltaTime)
 		end
 	end
 
-	if T >= S.NextSpinTick then
+	while T >= S.NextSpinTick and (S.SpinTicks or 0)<S.SpinCount do
+		S.SpinTicks=S.SpinTicks+1
 		S.NextSpinTick = S.NextSpinTick + ETickInterval
+		ETickDamage=Balance.EDamage[S.Ranks.E]+(S.Level-1)*0.5+Balance.ERatio[S.Ranks.E]*AttackDamage
 		local Target = LiveEnemy()
+		local NearestMinion,MinionDistance=Minions.Nearest(Team,obj.Location,ERadius)
+		local ChampionDistance=Target and FlatDistance(Target.Location,obj.Location) or math.huge
 		if Target and FlatDistance(Target.Location, obj.Location) <= ERadius then
-			DealDamage(ETickDamage, false)
+			DealDamage(ETickDamage*(ChampionDistance<=(MinionDistance or math.huge) and 1.25 or 1), false)
+			if S.SpinTicks>=6 then E.SetGameValue(Key(EnemyTeam,"ArmorShredUntil"),Now()+6) end
 			FX.Flash(Feet(Target) + FVector(0, 0, ChestHeight), FX.Gold, 110 * K, 0.15)
 		end
 		Minions.ForEachEnemyInRadius(Team, obj.Location, ERadius, function(Minion)
 			FX.Flash(Minion.Actor.Location + FVector(0, 0, ChestHeight * 0.6), FX.Gold, 90 * K, 0.15)
-			DamageMinion(Minion, ETickDamage)
+			DamageMinion(Minion, ETickDamage*(Minion==NearestMinion and (MinionDistance or math.huge)<ChampionDistance and 1.25 or 1))
 		end)
 	end
+	if T>=S.SpinEnd then EndSpin() end
 end
 
 -- R 데마시아의 정의: 사거리 안 상대에게 하늘에서 검이 떨어진다 (잃은 체력 비례 피해)
 function C.CastR()
-	if S.Dead then return false end
+	if not C.CanCast("R") then return false end
 	local T = Now()
 	if T < (S.RReadyAt or 0.0) then
 		CooldownNotice("R", S.RReadyAt)
@@ -1109,7 +1288,8 @@ function C.CastR()
 		return false
 	end
 	CancelRecall(true)
-	S.RReadyAt = T + RCooldown
+	S.RReadyAt = T + C.Stats.Cooldowns.R
+	EndSpin()
 	C.Stop()
 	FaceTowards(Target.Location)
 	S.Graph:SetBool("Dancing", false)
@@ -1118,7 +1298,7 @@ function C.CastR()
 	S.NextAttackTime = T + 1.2
 	FX.JusticeSword(Feet(Target), RHitDelay, function()
 		if not S.Dead and C.EnemyAlive() then
-			DealDamage(C.RDamage(), true)
+			DealTrueDamage(C.RDamage())
 		end
 		FX.FloatText("데마시아!", Feet(obj) + FVector(0, 0, HeadHeight + 60 * K), 70 * K, 70 * K, 1.0)
 		-- 내가 쓰든 맞든 플레이어 화면이 흔들린다
@@ -1129,7 +1309,7 @@ end
 
 -- D 점화: 사거리 안 상대를 5초 동안 불태운다
 function C.CastIgnite()
-	if S.Dead then return false end
+	if not C.CanCast("D") then return false end
 	local T = Now()
 	if T < (S.DReadyAt or 0.0) then
 		CooldownNotice("D", S.DReadyAt)
@@ -1145,6 +1325,8 @@ function C.CastIgnite()
 	end
 	CancelRecall(true)
 	S.DReadyAt = T + IgniteCooldown
+	E.SetGameValue(Key(EnemyTeam,"GrievousUntil"),T+IgniteTicks)
+	local DamagePerTick=IgniteTickDamage
 	local HitAt = Feet(Target) + FVector(0, 0, ChestHeight)
 	FX.Flash(HitAt, FX.Fire, 240 * K, 0.35)
 	FX.GroundRing(Feet(Target), FX.Fire, 320 * K, 120 * K, 0.4, 1.0)
@@ -1154,13 +1336,13 @@ function C.CastIgnite()
 		local Steps = IgniteTicks * 4
 		for Step = 1, Steps do
 			wait(0.25)
-			local Victim = LiveEnemy()
+			local Victim = C.EnemyAlive() and C.Enemy() or nil
 			if Victim == nil then
 				return
 			end
 			FX.Burn(Feet(Victim) + FVector(0, 0, ChestHeight * 0.9), 110 * K)
 			if Step % 4 == 0 then
-				DealDamage(IgniteTickDamage, false)
+				DealTrueDamage(DamagePerTick)
 			end
 		end
 	end)
@@ -1169,7 +1351,7 @@ end
 
 -- F 점멸: Direction(수평 단위 벡터) 쪽으로 최대 400 순간이동. 벽 앞에서 멈춘다
 function C.CastFlash(Direction, Distance)
-	if S.Dead then return false end
+	if not C.CanCast("F") then return false end
 	local T = Now()
 	if T < (S.FlashReadyAt or 0.0) then
 		CooldownNotice("F", S.FlashReadyAt)
@@ -1177,17 +1359,18 @@ function C.CastFlash(Direction, Distance)
 	end
 	Distance = math.min(Distance or FlashRange, FlashRange)
 	local From = Feet(obj)
-	-- 몸통 높이의 장애물 앞에서 멈춰 벽 안에 들어가지 않게 한다.
-	local Body = From + FVector(0, 0, HalfHeight())
-	local Wall = E.LineTrace(Body, Body + Direction * (Distance + FlashRadius), "Visibility", obj)
-	if Wall then
-		Distance = math.min(Distance, math.max(0, FlatDistance(Body, Wall.ImpactPoint) - FlashRadius - 2.0))
-	end
 	if Distance < 1.0 then
 		if Config.Controlled then Notice("점멸 불가") end
 		return false
 	end
 	local Goal = From + Direction * Distance
+	-- 경로 중간의 얇은 벽은 넘되 착지 지점은 걸을 수 있는 바닥이어야 한다.
+	local Status,Points=E.FindNavPath(Goal,FlashRadius,150*K)
+	if Status~="NoNavigationData" then
+		local Last=Points and Points[#Points]
+		if not Last or FlatDistance(Last,Goal)>FlashRadius then return false end
+		Goal=Last
+	end
 	-- 낭떠러지나 급경사로는 점멸하지 않는다. 실패하면 쿨타임을 쓰지 않는다.
 	local Ground = E.LineTrace(Goal + FVector(0, 0, 100 * K), Goal - FVector(0, 0, 150 * K), "Visibility", obj)
 	if Ground == nil or Ground.ImpactNormal.z < 0.7 then
@@ -1332,6 +1515,10 @@ end
 ---------------------------------------------------------------------------
 function C.Begin()
 	BuildAnimGraph()
+	Progress.Init()
+	S.CourageStacks=0
+	S.PotionUntil=nil
+	RefreshStats()
 	S.Clock = 0.0
 	S.HalfHeight = obj.Location.z - (E.GetGameValue("GarenDemo.GroundZ", -8.0))
 	obj.MaxWalkSpeed = MoveSpeed
@@ -1341,6 +1528,9 @@ function C.Begin()
 	S.Dead = false
 	E.SetGameValue(Key(Team, "PendingDamage"), 0)
 	E.SetGameValue(Key(Team, "PendingBig"), 0)
+	E.SetGameValue(Key(Team, "PendingChampionHit"), 0)
+	for _, Name in ipairs({"PendingTrueDamage","PendingXP","PendingGold","PendingCS","SilencedUntil","ArmorShredUntil","GrievousUntil"}) do E.SetGameValue(Key(Team,Name),0) end
+	S.LastChampionDamagedAt = nil
 	E.SetGameValue(Key(Team, "Kills"), 0)
 	E.SetGameValue(Key(Team, "Deaths"), 0)
 	-- 양쪽 끝 진영에서 출발한다
@@ -1356,6 +1546,8 @@ end
 function C.Reload()
 	-- 핫 리로드 때 엔진이 수동 그래프를 비우므로 다시 만든다
 	BuildAnimGraph()
+	if not S.Ranks then Progress.Init() end
+	RefreshStats()
 	S.QBuffApplied = nil
 	S.HasteApplied = nil
 end
@@ -1364,17 +1556,43 @@ function C.Tick(DeltaTime)
 	if S.Graph == nil then
 		return
 	end
+	if Turrets.Winner then
+		C.StopAttack()
+		C.Stop()
+		CancelRecall(true)
+		EndSpin()
+		S.Graph:SetFloat("Speed", 0)
+		return
+	end
 	-- 쿨타임과 공격 주기는 Tick의 dt를 쌓은 게임 시간으로 잰다 (일시정지/TimeDilation과 맞도록)
 	S.Clock = (S.Clock or 0.0) + DeltaTime
+	local OldMax=MaxHP
+	local XP=E.GetGameValue(Key(Team,"PendingXP"),0)
+	E.SetGameValue(Key(Team,"PendingXP"),0)
+	local Levels=Progress.AddXP(XP)
+	S.Gold=S.Gold+E.GetGameValue(Key(Team,"PendingGold"),0)+(Now()>45 and DeltaTime*2 or 0)
+	S.CS=S.CS+E.GetGameValue(Key(Team,"PendingCS"),0)
+	E.SetGameValue(Key(Team,"PendingGold"),0)
+	E.SetGameValue(Key(Team,"PendingCS"),0)
+	if Levels>0 then
+		RefreshStats()
+		if not S.Dead then S.HP=math.min(MaxHP,S.HP+MaxHP-OldMax) end
+		FX.GroundRing(Feet(obj),FX.Gold,100*K,600*K,0.6,1)
+		Notice("레벨 "..S.Level.."!")
+	end
 	TakePendingDamage()
 	if S.Dead then
 		if Now() >= (S.RespawnAt or 0) then
 			RespawnNow()
 		end
 	else
-		if C.InFountain() and S.HP < MaxHP then
-			S.HP = math.min(MaxHP, S.HP + MaxHP * FountainRegen * DeltaTime)
-		end
+		local Regen=C.InFountain() and FountainRegen or (Now()-C.LastDamagedAt()>=8 and (0.015+0.086*(S.Level-1)/17)/5 or 0)
+		local PotionTime=math.min(DeltaTime,math.max(0,(S.PotionUntil or 0)-(Now()-DeltaTime)))
+		local PotionHeal=PotionTime*(S.PotionRate or 0)
+		if Now()<E.GetGameValue(Key(Team,"GrievousUntil"),0) then Regen=Regen*0.6 end
+		if Now()<E.GetGameValue(Key(Team,"GrievousUntil"),0) then PotionHeal=PotionHeal*0.6 end
+		S.HP=math.min(MaxHP,S.HP+MaxHP*Regen*DeltaTime+PotionHeal)
+		UpdateAttackMove()
 		UpdateAttack()
 		UpdateE(DeltaTime)
 		UpdateRecall()
