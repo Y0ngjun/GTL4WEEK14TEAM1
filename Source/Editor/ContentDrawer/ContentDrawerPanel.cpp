@@ -385,7 +385,7 @@ namespace
 		{
 			return {"Static Mesh", EditorColor::AssetStaticMesh, true};
 		}
-		if (Ext == ".png" || Ext == ".dds")
+		if (Ext == ".png" || Ext == ".dds" || Ext == ".hdr")
 		{
 			return {"Texture", EditorColor::AssetTexture, true};
 		}

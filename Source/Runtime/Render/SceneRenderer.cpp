@@ -12,6 +12,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SceneManagement.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/SkySphereComponent.h"
 #include "Render/PostProcess/DOFRenderer.h"
 #include "Render/PostProcess/HeightFogRenderer.h"
 #include "Render/PostProcess/CameraOverlayRenderer.h"
@@ -146,6 +147,25 @@ bool FSceneRenderer::IntersectSphereFrustum(const FVector4& PositionRadius, cons
 		}
 	}
 	return true;
+}
+
+// 이 월드에 놓인 SkySphere 컴포넌트 중 텍스처가 지정된 첫 번째의 파노라마를 쓴다. 없으면 nullptr.
+FTexture2D* FSceneRenderer::FindLevelSkyTexture() const
+{
+	if (!World)
+		return nullptr;
+
+	for (TObjectIterator<USkySphereComponent> Sky; Sky; ++Sky)
+	{
+		if (!Sky || !Sky->IsRegistered() || !Sky->IsShown(View.bGameView) || !Sky->GetOwner() ||
+		    Sky->GetOwner()->GetWorld() != World)
+			continue;
+
+		UTexture2D* Panorama = Sky->GetPanorama();
+		if (Panorama && Panorama->GetResource() && Panorama->GetResource()->GetSRV())
+			return Panorama->GetResource();
+	}
+	return nullptr;
 }
 
 // 아래 두 함수는 UEditorEngine의 같은 이름 함수 본문이다. TargetWorld·SceneView 대신 멤버 World·View를 쓴다.
@@ -354,22 +374,31 @@ bool FSceneRenderer::AddCorePasses(FRenderGraphBuilder& Graph, FRenderer* Render
 	PrepareDrawData(Renderer, RenderData);
 
 	// 스카이 배경을 물체보다 먼저 HDR 타깃에 깐다. 이 패스가 LightingHDR을 Clear하고, 포워드 패스는 Load로 그 위에 그린다.
+	// 우선순위: 에셋 에디터 미리보기 하늘 > 레벨의 SkySphere 컴포넌트 > 기본 하늘(Sky.hdr)
 	FSkyboxRenderer* PreviewSkybox = Renderer->GetPreviewSkybox();
-	FSkyboxRenderer* Skybox = (Options.bUsePreviewSkybox && PreviewSkybox && PreviewSkybox->IsValid())
-	                              ? PreviewSkybox
-	                              : Renderer->GetSkybox();
+	FSkyboxRenderer* Skybox = nullptr;
+	FTexture2D* LevelSkyTexture = nullptr;
+	if (Options.bUsePreviewSkybox && PreviewSkybox && PreviewSkybox->IsValid())
+	{
+		Skybox = PreviewSkybox;
+	}
+	else
+	{
+		Skybox = Renderer->GetSkybox();
+		LevelSkyTexture = FindLevelSkyTexture();
+	}
 	// 직교 뷰에서는 스카이를 그리지 않는다.
-	const bool bDrawSkybox = Skybox && Skybox->IsValid() && View.bIsPerspective;
+	const bool bDrawSkybox = Skybox && Skybox->CanRender(LevelSkyTexture) && View.bIsPerspective;
 	if (bDrawSkybox)
 	{
 		FRenderGraphRasterPassDesc Sky{};
 		Sky.Name = "Skybox";
 		Sky.ColorAttachments = {
 		    {FinalColor, ERenderGraphLoadAction::Clear, {0.0f, 0.0f, 0.0f, 1.0f}}};
-		if (!Graph.AddRasterPass(std::move(Sky), [this, Skybox]
+		if (!Graph.AddRasterPass(std::move(Sky), [this, Skybox, LevelSkyTexture]
 		                         {
 				if (bCorePassSucceeded)
-					Skybox->OnRender(View.ViewProjectionMatrix, View.ViewLocation); }))
+					Skybox->OnRender(View.ViewProjectionMatrix, View.ViewLocation, LevelSkyTexture); }))
 			return false;
 	}
 

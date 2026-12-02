@@ -159,11 +159,13 @@ void FRenderer::EndObjectConstants()
 void FRenderer::InitScenePasses()
 {
 	// 스카이 배경 파노라마(엔진 콘텐츠). 로드에 실패하면 배경은 검정으로 남는다.
+	// 셰이더만 준비됐으면 객체는 남겨 둔다. 레벨의 SkySphere 텍스처는 기본 파노라마 없이도 그릴 수 있다.
 	Skybox = MakeUnique<FSkyboxRenderer>();
 	if (!Skybox->Init(FPaths::EngineFileUtf8("EngineResources/SkySphere/Sky.hdr")))
 	{
 		KRS_LOG(Warning, "Skybox panorama not loaded");
-		Skybox.reset();
+		if (!Skybox->HasShader())
+			Skybox.reset();
 	}
 	PreviewSkybox = MakeUnique<FSkyboxRenderer>();
 	if (!PreviewSkybox->Init(FPaths::EngineFileUtf8("EngineResources/SkySphere/PreViewer.hdr")))

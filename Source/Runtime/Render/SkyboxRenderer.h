@@ -24,9 +24,15 @@ public:
 	bool Init(const FString& PanoramaPath);
 
 	// 불투명 물체보다 먼저 호출한다. 깊이를 쓰지 않으므로 이후 물체가 위에 그려진다.
-	void OnRender(const FMatrix& ViewProjection, const FVector& CameraPosition);
+	// OverrideTexture가 있으면 기본 파노라마 대신 그 텍스처를 그린다(레벨의 SkySphere 컴포넌트).
+	void OnRender(const FMatrix& ViewProjection, const FVector& CameraPosition, FTexture2D* OverrideTexture = nullptr);
 
-	bool IsValid() const { return Shader != nullptr && PanoramaTexture != nullptr; }
+	bool HasShader() const { return Shader != nullptr && ConstantBuffer != nullptr; }
+	bool IsValid() const { return HasShader() && PanoramaTexture != nullptr; }
+	bool CanRender(const FTexture2D* OverrideTexture) const
+	{
+		return HasShader() && ((OverrideTexture && OverrideTexture->GetSRV()) || PanoramaTexture != nullptr);
+	}
 
 private:
 	FShaderProgram* Shader = nullptr;

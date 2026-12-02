@@ -128,6 +128,7 @@ private:
 	TArray<FShadowedLight> ShadowedLights;
 
 	bool RenderHeightFog(FRenderer* Renderer, FTexture2D* DepthTarget, FTexture2D* ColorTarget);
+	FTexture2D* FindLevelSkyTexture() const;
 	void RenderSceneText(FRenderer* Renderer);
 
 	UWorld* World = nullptr;

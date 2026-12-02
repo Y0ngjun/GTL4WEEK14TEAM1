@@ -50,7 +50,8 @@ namespace
 	EAssetType GetAssetTypeFromPath(const FString& Path)
 	{
 		const FString Extension{GetAssetExtension(Path)};
-		if (Extension == ".png" || Extension == ".dds")
+		// .hdr은 SkySphere 파노라마용. R32G32B32A32_FLOAT로 올라간다.
+		if (Extension == ".png" || Extension == ".dds" || Extension == ".hdr")
 		{
 			return EAssetType::Texture;
 		}
