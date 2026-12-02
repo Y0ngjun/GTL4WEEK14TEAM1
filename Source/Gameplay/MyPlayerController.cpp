@@ -2,6 +2,7 @@
 #include "Gameplay/MyPlayerController.h"
 #include "Camera/CameraModifier_Photo.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Camera/CameraShakeBase.h"
 #include "UI/ViewfinderWidget.h"
 #include "Gameplay/MyCharacter.h"
 #include "GameFramework/WheeledVehicle.h"
@@ -117,6 +118,39 @@ bool AMyPlayerController::HandlePhotoKey(int32 Key)
 	return false;
 }
 
+bool AMyPlayerController::HandleCameraShakeTestKey(int32 Key)
+{
+	APlayerCameraManager* PCM = GetCameraManager();
+	if (!PCM)
+		return false;
+
+	if (Key == static_cast<int32>(EKeyCode::F6))
+	{
+		// 이전 테스트를 끊고 새로 실행한다.
+		PCM->StopAllCameraShakes(true);
+		UCameraShakeBase* Shake = PCM->StartCameraShake(UCameraShakeBase::StaticClass(), 1.0f);
+		if (!Shake)
+			return true;
+
+		// 테스트용 설정은 CDO가 아니라 이번 인스턴스에만 적용한다. CDO를 바꾸면 이후 모든 Shake의 기본값이 바뀐다.
+		Shake->Duration = 1.0f;
+		Shake->BlendInTime = 0.05f;
+		Shake->BlendOutTime = 0.3f;
+		Shake->RotationPitch.Amplitude = 2.0f;
+		Shake->RotationPitch.Frequency = 10.0f;
+		Shake->RotationYaw.Amplitude = 1.0f;
+		Shake->RotationYaw.Frequency = 13.0f;
+		Shake->StartShake(1.0f); // 바뀐 Duration/진동 설정으로 위상과 블렌드를 다시 초기화한다.
+		return true;
+	}
+	if (Key == static_cast<int32>(EKeyCode::F7))
+	{
+		PCM->StopAllCameraShakes(true);
+		return true;
+	}
+	return false;
+}
+
 bool AMyPlayerController::CanAcceptWorldClick() const
 {
 	return !const_cast<AMyPlayerController*>(this)->IsPhotoModeActive();
@@ -145,6 +179,7 @@ void AMyPlayerController::InputKey(int32 Key, bool bDown, const FVector2* Viewpo
 		return;
 
 	if (HandlePhotoKey(Key)) return;
+	if (HandleCameraShakeTestKey(Key)) return;
 
 	// 월드 클릭(우클릭)은 APlayerController::InputKey가 처리한다.
 	if (Key == static_cast<int32>(EKeyCode::RButton) && IsWorldClickEnabled())

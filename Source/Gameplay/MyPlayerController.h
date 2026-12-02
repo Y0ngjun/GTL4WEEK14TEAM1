@@ -16,6 +16,8 @@ public:
 	class UCameraModifier_Photo* GetPhotoModifier(bool bCreate);
 	bool IsPhotoModeActive();
 	bool HandlePhotoKey(int32 Key);
+	// F6: 테스트 카메라 셰이크 재생, F7: 모든 셰이크 정지 (게임 디버그 키)
+	bool HandleCameraShakeTestKey(int32 Key);
 	void InputKey(int32 Key, bool bDown, const FVector2* ViewportPosition = nullptr) override;
 
 protected:
