@@ -174,7 +174,7 @@ FVector UProjectileMovementComponent::ComputAcceleration(const FVector& InVeloci
 
 	Acceleration += PendingForceThisUpdate;
 
-	if (bIsHomingProjectile && HomingTargetComponent != nullptr)
+	if (bIsHomingProjectile && HomingTargetComponent.IsValid())
 	{
 		Acceleration += ComputeHomingAcceleration(InVelocity, DeltaTime);
 	}
@@ -184,7 +184,10 @@ FVector UProjectileMovementComponent::ComputAcceleration(const FVector& InVeloci
 
 FVector UProjectileMovementComponent::ComputeHomingAcceleration(const FVector& InVelocity, float DeltaTime) const
 {
-	FVector HomingAcceleration = (HomingTargetComponent->GetWorldLocation() - UpdatedComponent->GetWorldLocation()).Normalized();
+	const USceneComponent* Target = HomingTargetComponent.Get();
+	if (!Target)
+		return FVector::ZeroVector;
+	FVector HomingAcceleration = (Target->GetWorldLocation() - UpdatedComponent->GetWorldLocation()).Normalized();
 	return HomingAcceleration;
 }
 

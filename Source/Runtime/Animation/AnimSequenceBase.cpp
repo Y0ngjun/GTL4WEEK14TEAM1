@@ -647,7 +647,8 @@ void UAnimSequenceBase::GetAnimNotifies(float StartTime, float DeltaTime, FAnimN
 	// 최대 1000번까지 루프 가능
 	if (PlayLength > 0.0f && std::abs(DeltaTime) > PlayLength)
 	{
-		MaxLoopCount = FMath::Clamp(int32(DesiredDeltaMove / PlayLength), 2, 1000);
+		// 역재생(음수 DeltaTime)도 같은 횟수만큼 감아야 하므로 크기로 계산한다.
+		MaxLoopCount = FMath::Clamp(int32(std::abs(DesiredDeltaMove) / PlayLength), 2, 1000);
 	}
 
 	for (uint32_t i = 0; i < MaxLoopCount; i++)

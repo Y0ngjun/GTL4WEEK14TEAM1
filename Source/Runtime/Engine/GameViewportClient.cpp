@@ -261,11 +261,11 @@ FSceneView FGameViewportClient::CalcSceneView(const FRect& InViewRect)
 
 	const float Aspect = static_cast<float>(Width) / static_cast<float>(Height);
 
-	if (!CameraComponent && World)
+	if (!CameraComponent.IsValid() && World)
 	{
 		CameraComponent = FindPlayerCamera();
 
-		if (!CameraComponent && World->GetMainCamera())
+		if (!CameraComponent.IsValid() && World->GetMainCamera())
 			CameraComponent = World->GetMainCamera()->GetCameraComponent();
 	}
 
@@ -311,24 +311,24 @@ FSceneView FGameViewportClient::CalcSceneView(const FRect& InViewRect)
 		}
 	}
 
-	if (CameraComponent)
+	if (UCameraComponent* Camera = CameraComponent.Get())
 	{
-		CameraComponent->SetAspectRatio(Aspect);
+		Camera->SetAspectRatio(Aspect);
 
-		OutView.ViewLocation = CameraComponent->GetWorldLocation();
-		OutView.ViewRotation = CameraComponent->GetWorldRotation();
+		OutView.ViewLocation = Camera->GetWorldLocation();
+		OutView.ViewRotation = Camera->GetWorldRotation();
 		OutView.ViewForward = OutView.ViewRotation.Quaternion().GetForwardVector();
-		OutView.ViewMatrix = CameraComponent->GetViewMatrix();
-		OutView.ProjectionMatrix = CameraComponent->GetProjectionMatrix();
-		OutView.ViewProjectionMatrix = CameraComponent->GetViewProjectionMatrix();
-		OutView.FieldOfView = CameraComponent->GetFieldOfView();
+		OutView.ViewMatrix = Camera->GetViewMatrix();
+		OutView.ProjectionMatrix = Camera->GetProjectionMatrix();
+		OutView.ViewProjectionMatrix = Camera->GetViewProjectionMatrix();
+		OutView.FieldOfView = Camera->GetFieldOfView();
 		OutView.AspectRatio = Aspect;
-		OutView.NearClip = CameraComponent->GetNearZ();
-		OutView.FarClip = CameraComponent->GetFarZ();
-		OutView.OrthoWidth = CameraComponent->GetOrthoWidth();
-		OutView.bIsPerspective = !CameraComponent->GetIsOrthogonal();
+		OutView.NearClip = Camera->GetNearZ();
+		OutView.FarClip = Camera->GetFarZ();
+		OutView.OrthoWidth = Camera->GetOrthoWidth();
+		OutView.bIsPerspective = !Camera->GetIsOrthogonal();
 		OutView.bIsWireframe = false;
-		OutView.FinalPostProcessSettings.OverridePostProcessSettings(CameraComponent->GetPostProcessSettings(), CameraComponent->PostProcessBlendWeight);
+		OutView.FinalPostProcessSettings.OverridePostProcessSettings(Camera->GetPostProcessSettings(), Camera->PostProcessBlendWeight);
 	}
 	else
 	{
@@ -378,7 +378,7 @@ bool FGameViewportClient::Draw(FRenderer* Renderer, FUIRenderer* UIRenderer)
   Options.ShowFlags.LensFlares = true;
  }
  SceneRenderer.InitViews(Renderer, Options);
- const bool bHasViewCamera = CameraComponent != nullptr || (PCM && PCM->HasCameraCache());
+ const bool bHasViewCamera = CameraComponent.IsValid() || (PCM && PCM->HasCameraCache());
  const bool bRendered = SceneRenderer.Render(Renderer, ViewTargets, Options,
 	                            [this, UIRenderer, Renderer, Photo, &SceneView](FScenePassCallbacks& Callbacks)
 	                            {
