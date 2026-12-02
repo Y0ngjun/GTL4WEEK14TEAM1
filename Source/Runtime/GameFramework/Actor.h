@@ -42,7 +42,9 @@ public:
 	void SetActorEnableCollision(bool bEnabled) { bActorEnableCollision = bEnabled; }
 	bool GetActorEnableCollision() const { return bActorEnableCollision; }
 
-	void RemoveOwnedComponent(UActorComponent* Component);
+	// 파생 액터가 컴포넌트 보조 목록(예: ALandscapeProxy::LandscapeComponents)을 함께 정리할 수 있게 virtual.
+	// AActor 소멸자 안에서는 파생 부분이 이미 소멸했으므로 AActor 버전만 불린다.
+	virtual void RemoveOwnedComponent(UActorComponent* Component);
 
 	FVector GetActorLocation() const;
 	FRotator GetActorRotation() const;

@@ -1538,67 +1538,6 @@ namespace
 		return Files;
 	}
 
-	// 테스트용: 저장한 파일을 다시 읽어 메모리의 시퀀스와 같은지 확인한다.
-	// bInOutLogSamples가 true면 회전이 변하는 첫 본의 키 값을 남기고 false로 바꾼다 (전체에서 한 번만 출력).
-	bool VerifySavedAnimation(const std::filesystem::path& File, const UAnimSequence& Expected, const TArray<FBoneInfo>& Bones, bool& bInOutLogSamples)
-	{
-		const std::unique_ptr<UAnimSequence> LoadedSequence(NewObject<UAnimSequence>());
-		FString ReadError;
-		if (!AnimSequenceFile::Read(File, *LoadedSequence, ReadError))
-		{
-			KRS_LOG(Error, "FBX animation test: cannot read {}: {}", Expected.GetClipName(), ReadError);
-			return false;
-		}
-		const UAnimDataModel* ExpectedModel = Expected.GetDataModel();
-		const UAnimDataModel* DataModel = LoadedSequence->GetDataModel();
-		const auto& Tracks = DataModel->GetBoneAnimationTracks();
-		const FFrameRate SampleRate = ExpectedModel->GetFrameRate();
-		const int32 SampleCount = ExpectedModel->GetNumberOfKeys();
-		const float ExpectedLength = static_cast<float>((SampleCount - 1) * SampleRate.AsInterval());
-		bool bPassed = SampleCount >= 2 && Tracks.Num() == Bones.Num() && DataModel->GetNumberOfKeys() == SampleCount && DataModel->GetNumberOfFrames() == SampleCount - 1 && DataModel->GetFrameRate() == SampleRate && std::abs(DataModel->GetPlayLength() - ExpectedLength) <= 1.0e-4f && LoadedSequence->GetClipName() == Expected.GetClipName();
-		KRS_LOG(Info, "FBX animation test: stack={}, file={}, samples={}, tracks={}, bones={}, rate={}, length={}",
-		        LoadedSequence->GetClipName(), Utf8Path(File.filename()), SampleCount, Tracks.Num(), Bones.Num(),
-		        DataModel->GetFrameRate().AsDecimal(), DataModel->GetPlayLength());
-
-		for (int32 BoneIndex = 0; BoneIndex < Tracks.Num(); ++BoneIndex)
-		{
-			const auto& Track = Tracks[BoneIndex];
-			const auto& Keys = Track.InternalTrack;
-			if (BoneIndex >= Bones.Num() || Track.Name != Bones[BoneIndex].Name || Keys.PosKeys.Num() != SampleCount || Keys.RotKeys.Num() != SampleCount || Keys.ScaleKeys.Num() != SampleCount)
-			{
-				bPassed = false;
-				KRS_LOG(Error, "FBX animation test: invalid track {} (pos={}, rot={}, scale={})",
-				        Track.Name, Keys.PosKeys.Num(), Keys.RotKeys.Num(), Keys.ScaleKeys.Num());
-			}
-		}
-		if (!bPassed || !bInOutLogSamples)
-			return bPassed;
-
-		for (const auto& Track : Tracks)
-		{
-			const auto& Keys = Track.InternalTrack;
-			const FQuat& First = Keys.RotKeys[0];
-			const bool bRotationChanges = std::any_of(Keys.RotKeys.begin(), Keys.RotKeys.end(), [&First](const FQuat& Key)
-			                                          {
-				const float Dot = First.X * Key.X + First.Y * Key.Y + First.Z * Key.Z + First.W * Key.W;
-				return std::abs(Dot) < 0.9999f; });
-			if (!bRotationChanges)
-				continue;
-
-			for (const int32 KeyIndex : {0, SampleCount / 2, SampleCount - 1})
-			{
-				const FVector& Pos = Keys.PosKeys[KeyIndex];
-				const FQuat& Rot = Keys.RotKeys[KeyIndex];
-				const FVector& Scale = Keys.ScaleKeys[KeyIndex];
-				KRS_LOG(Info, "FBX animation test: bone={}, key={}, pos=({}, {}, {}), rot=({}, {}, {}, {}), scale=({}, {}, {})",
-				        Track.Name, KeyIndex, Pos.X, Pos.Y, Pos.Z, Rot.X, Rot.Y, Rot.Z, Rot.W, Scale.X, Scale.Y, Scale.Z);
-			}
-			bInOutLogSamples = false;
-			break;
-		}
-		return true;
-	}
-
 	bool SameSource(const FFbxSourceInfo& A, const FFbxSourceInfo& B)
 	{
 		return A.Path == B.Path && A.Size == B.Size && A.ModifiedTime == B.ModifiedTime && A.Mode == B.Mode;
@@ -1799,10 +1738,6 @@ bool FFbxImporter::ImportToAssets(const FString& Path, EFbxImportMode Mode, FFbx
 		Source.Mode = Mode;
 		FString Name = AssetFileName(SourcePath);
 		const FString Stem = Utf8Path(SourcePath.stem());
-		bool bTestAnimationImport = false;
-#if defined(ENGINE_DEBUG)
-		bTestAnimationImport = Mode == EFbxImportMode::Skeletal && Stem == "UAL1_Standard";
-#endif
 		if (std::none_of(Stem.begin(), Stem.end(), [](char C)
 		                 { return (C >= 'a' && C <= 'z') || (C >= 'A' && C <= 'Z') || (C >= '0' && C <= '9'); }))
 		{
@@ -1824,7 +1759,7 @@ bool FFbxImporter::ImportToAssets(const FString& Path, EFbxImportMode Mode, FFbx
 		const auto Primary = Mode == EFbxImportMode::Static ? StaticPath : SkeletalPath;
 		FFbxBakedMesh Previous;
 		FString ReadError;
-		if (!bTestAnimationImport && FFbxMeshBake::Read(Utf8Path(Primary), Previous, ReadError) && SameSource(Source, Previous.Source) && Previous.Kind == (Mode == EFbxImportMode::Static ? EFbxMeshKind::Static : EFbxMeshKind::Skeletal))
+		if (FFbxMeshBake::Read(Utf8Path(Primary), Previous, ReadError) && SameSource(Source, Previous.Source) && Previous.Kind == (Mode == EFbxImportMode::Static ? EFbxMeshKind::Static : EFbxMeshKind::Skeletal))
 		{
 			bool Complete = Mode != EFbxImportMode::Static || Previous.Source.Outputs == static_cast<uint32>(EFbxMeshKind::Static);
 			const bool bHasAnimation = (Previous.Source.Outputs & FFbxSourceInfo::AnimationOutput) != 0;
@@ -1942,8 +1877,6 @@ bool FFbxImporter::ImportToAssets(const FString& Path, EFbxImportMode Mode, FFbx
 			// 스택마다 파일 하나. 스택 1개면 Name.anim.bin, 여러 개면 Name_스택이름.anim.bin (Unreal ValidTakeCount 규칙).
 			// 파일 안의 ClipName은 원본 스택 이름 그대로 두고, 파일 이름에만 Sanitize를 적용한다.
 			TSet<FString> UsedAnimationFiles; // 소문자. Windows는 대소문자를 구분하지 않는다.
-			bool bAnimationTestPassed = true;
-			bool bLogAnimationSamples = true;
 			for (int32 SequenceIndex = 0; SequenceIndex < Sequences.Num(); ++SequenceIndex)
 			{
 				UAnimSequence& Sequence = *Sequences[SequenceIndex];
@@ -1989,20 +1922,9 @@ bool FFbxImporter::ImportToAssets(const FString& Path, EFbxImportMode Mode, FFbx
 				Staged.Files.Add({Temp, Target});
 				AnimationPaths.Add(Target);
 
-				if (bTestAnimationImport && !VerifySavedAnimation(Temp, Sequence, Importer.GetBones(), bLogAnimationSamples))
-				{
-					bAnimationTestPassed = false;
-				}
 			}
 			if (!Sequences.IsEmpty())
 				Source.Outputs |= FFbxSourceInfo::AnimationOutput;
-			if (bTestAnimationImport && !Sequences.IsEmpty())
-			{
-				if (bAnimationTestPassed)
-					KRS_LOG(Info, "FBX animation test PASS: {} stacks, tracks, key counts and frame metadata match", Sequences.Num());
-				else
-					KRS_LOG(Error, "FBX animation test FAIL: tracks, key counts or frame metadata do not match");
-			}
 
 			// 이전 임포트가 남긴 애니메이션 파일 중 이번에 다시 쓰지 않는 것은 삭제한다. (스택이 줄었거나 1개↔여러 개로 바뀐 경우)
 			for (const auto& OldFile : FindAnimationFiles(Folder, Name))

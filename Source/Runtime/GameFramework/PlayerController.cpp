@@ -169,14 +169,13 @@ void APlayerController::InputKey(int32 Key, bool bDown, const FVector2* /*Viewpo
 
 	if (Key == static_cast<int32>(EKeyCode::F6))
 	{
-		UClass* ShakeClass = UCameraShakeBase::StaticClass();
-		auto* Settings = static_cast<UCameraShakeBase*>(
-		    ShakeClass->GetDefaultObject());
-
+		// 이전 테스트를 끊고 새로 실행한다.
+		PlayerCameraManager->StopAllCameraShakes(true);
+		UCameraShakeBase* Settings = PlayerCameraManager->StartCameraShake(UCameraShakeBase::StaticClass(), 1.0f);
 		if (!Settings)
 			return;
 
-		// 새 Shake를 생성할 때 복사할 테스트용 기본 설정.
+		// 테스트용 설정은 CDO가 아니라 이번 인스턴스에만 적용한다. CDO를 바꾸면 이후 모든 Shake의 기본값이 바뀐다.
 		Settings->Duration = 1.0f;
 		Settings->BlendInTime = 0.05f;
 		Settings->BlendOutTime = 0.3f;
@@ -187,9 +186,7 @@ void APlayerController::InputKey(int32 Key, bool bDown, const FVector2* /*Viewpo
 		Settings->RotationYaw.Amplitude = 1.0f;
 		Settings->RotationYaw.Frequency = 13.0f;
 
-		// 이전 테스트를 끊고 새로 실행한다.
-		PlayerCameraManager->StopAllCameraShakes(true);
-		PlayerCameraManager->StartCameraShake(ShakeClass, 1.0f);
+		Settings->StartShake(1.0f); // 바뀐 Duration/진동 설정으로 위상과 블렌드를 다시 초기화한다.
 	}
 	else if (Key == static_cast<int32>(EKeyCode::F7))
 	{
