@@ -60,6 +60,18 @@
                                 "bHiddenInGame": false,
                                 "bVisible": true
                             }
+                        },
+                        {
+                            "Class": "UScriptComponent",
+                            "DefaultSubobjectName": "",
+                            "Name": "UScriptComponent_2",
+                            "Parent": "",
+                            "Properties": {
+                                "ScriptPath": "Content/Scripts/LandscapeClick.lua",
+                                "bAutoActivate": true,
+                                "bHiddenInGame": false,
+                                "bVisible": true
+                            }
                         }
                     ],
                     "Name": "AWorldSettings",
@@ -86,7 +98,7 @@
                                     "Location": {
                                         "X": 0.0,
                                         "Y": 0.0,
-                                        "Z": 0.0
+                                        "Z": 240.0
                                     },
                                     "Rotation": {
                                         "Pitch": 0.0,
@@ -96,7 +108,7 @@
                                     "Scale": {
                                         "X": 15.0,
                                         "Y": 15.0,
-                                        "Z": 3.0
+                                        "Z": 4.0
                                     }
                                 },
                                 "bAutoActivate": true,
@@ -1429,8 +1441,8 @@
                             "Asset": "Materials/Dirt.mat"
                         },
                         "ScriptPath": "",
-                        "SplatMap": "C:/Users/JUNGLE/Desktop/Jungle/Week14/GTL4WEEK14TEAM1/MyProject/Content/Textures/Landscape/splatmap_seoul.png",
-                        "TileSize": 1024.0,
+                        "SplatMap": "Textures/Landscape/splatmap_seoul.png",
+                        "TileSize": 500.0,
                         "bActorEnableCollision": true,
                         "bFlipSplatV": false
                     },
@@ -1620,9 +1632,9 @@
                                         "Z": 300.0
                                     },
                                     "Rotation": {
-                                        "Pitch": 41.06602478027344,
-                                        "Roll": -18.469844818115234,
-                                        "Yaw": -34.00395584106445
+                                        "Pitch": 41.06602096557617,
+                                        "Roll": -18.469846725463867,
+                                        "Yaw": -34.00397872924805
                                     },
                                     "Scale": {
                                         "X": 1.0,
@@ -2435,7 +2447,7 @@
                                     "Location": {
                                         "X": 2789.343994140625,
                                         "Y": 2876.980712890625,
-                                        "Z": -643.6340942382813
+                                        "Z": -613.6340942382813
                                     },
                                     "Rotation": {
                                         "Pitch": 0.0,

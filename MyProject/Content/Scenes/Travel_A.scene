@@ -60,6 +60,18 @@
                                 "bHiddenInGame": false,
                                 "bVisible": true
                             }
+                        },
+                        {
+                            "Class": "UScriptComponent",
+                            "DefaultSubobjectName": "",
+                            "Name": "UScriptComponent_1",
+                            "Parent": "",
+                            "Properties": {
+                                "ScriptPath": "Content/Scripts/LandscapeClick.lua",
+                                "bAutoActivate": true,
+                                "bHiddenInGame": false,
+                                "bVisible": true
+                            }
                         }
                     ],
                     "Name": "AWorldSettings",
@@ -1429,7 +1441,7 @@
                             "Asset": "Materials/Sand.mat"
                         },
                         "ScriptPath": "",
-                        "SplatMap": "C:/Users/JUNGLE/Desktop/Jungle/Week14/GTL4WEEK14TEAM1/MyProject/Content/Textures/Landscape/splatmap_test.png",
+                        "SplatMap": "Textures/Landscape/splatmap_test.png",
                         "TileSize": 500.0,
                         "bActorEnableCollision": true,
                         "bFlipSplatV": false
@@ -1445,7 +1457,7 @@
                             "Name": "USkyLightComponent",
                             "Parent": "",
                             "Properties": {
-                                "Intensity": 0.5,
+                                "Intensity": 0.30000001192092896,
                                 "LightColor": 4294967295,
                                 "Mobility": "Movable",
                                 "ShadowBias": 0.5,
@@ -1899,9 +1911,9 @@
                                         "Z": 150.0
                                     },
                                     "Rotation": {
-                                        "Pitch": 18.88951301574707,
+                                        "Pitch": 18.889516830444336,
                                         "Roll": 16.68543243408203,
-                                        "Yaw": 42.794960021972656
+                                        "Yaw": 42.79496383666992
                                     },
                                     "Scale": {
                                         "X": 1.0,
