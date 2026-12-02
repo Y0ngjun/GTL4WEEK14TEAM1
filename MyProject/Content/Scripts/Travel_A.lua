@@ -1,5 +1,5 @@
 function Tick(dt)
     if IsKeyPressed("Q") then
-        OpenLevel("Earth", "FromA")
+        OpenLevel("1_Earth", "FromA")
     end
 end

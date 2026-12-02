@@ -3026,7 +3026,7 @@
                     "ParentComponent": "",
                     "Properties": {
                         "ScriptPath": "",
-                        "TargetLevel": "Moon",
+                        "TargetLevel": "2_Moon",
                         "TargetPlayerStartTag": "FromEarth",
                         "bActorEnableCollision": true
                     },

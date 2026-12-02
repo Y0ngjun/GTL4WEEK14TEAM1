@@ -1,5 +1,5 @@
 function Tick(dt)
     if IsKeyPressed("Q") then
-        OpenLevel("Earth", "FromMoon")
+        OpenLevel("1_Earth", "FromMoon")
     end
 end
