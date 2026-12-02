@@ -231,9 +231,14 @@ void FJsonArchiveOutputFormatter::Serialize(UObject*& Value)
 	}
 
 	// 패키지가 없으므로 에셋 경로가 참조의 식별자 역할을 한다
+	// 파일 대화상자로 고른 에셋은 절대 경로를 갖는다. 그대로 쓰면 다른 PC에서 열 수 없으므로
+	// 애니메이션·파티클처럼 Content/EngineResources 기준 키로 바꿔 저장한다. 키를 못 만들면 원래 경로를 유지한다.
 	URenderAsset* Asset = Cast<URenderAsset>(Value);
 	if (Asset && !Asset->GetPath().empty())
-		Top() = Asset->GetPath();
+	{
+		const FString Key = FAssetUtils::GetAssetKey(Asset->GetPath());
+		Top() = Key.empty() ? Asset->GetPath() : Key;
+	}
 	else
 		Top() = nullptr; // 경로 없는 객체는 되찾을 수 없음
 }

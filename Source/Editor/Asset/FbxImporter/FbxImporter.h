@@ -84,7 +84,6 @@ private:
 	FbxScene* Scene = nullptr;
 	FString SourcePath; // 원본 FBX 파일 경로 문자열
 	TArray<FFbxMeshNodeData> MeshNodes;
-	bool bIsBlender = false; // Armature 예외 처리용
 	TArray<FBoneInfo> Bones;
 	TMap<FbxNode*, int32> BoneIndices;                // Import 중 SDK Node를 출력 Bone 번호로 연결
 	TMap<FbxNode*, FFbxMeshNodeData> RigidBindMeshes; // Skeleton과 함께 비우며, 현재 Global 기준 MeshNodes는 유지한다.

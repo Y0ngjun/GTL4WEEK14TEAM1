@@ -235,15 +235,15 @@ namespace
 		return Type == FbxNodeAttribute::eSkeleton || Type == FbxNodeAttribute::eNull || Type == FbxNodeAttribute::eMesh;
 	}
 
-	FbxNode* FindSkeletonRoot(FbxNode* Node, FbxScene* Scene, bool bIsBlender)
+	FbxNode* FindSkeletonRoot(FbxNode* Node, FbxScene* Scene)
 	{
 		while (FbxNode* Parent = Node->GetParent())
 		{
 			if (Parent == Scene->GetRootNode() || !IsBoneNode(Parent))
 				break;
 			const auto Type = Parent->GetNodeAttribute()->GetAttributeType();
-			// Blender의 Armature 컨테이너는 Bone에서 제외한다. 그 Transform은 Root의 Global에 남는다.
-			// if (bIsBlender && Type == FbxNodeAttribute::eNull && Parent->GetParent() == Scene->GetRootNode() && _stricmp(Parent->GetName(), "armature") == 0) break;
+			// Blender의 Armature 컨테이너(eNull)도 Bone으로 포함한다. 축 회전·단위 스케일이 Armature 본의 Bind에 남아야
+			// 루트 모션 변환(USkeletalMeshComponent::ConvertRootMotionToWorld)이 root의 부모로 Armature를 거칠 수 있다.
 			// UE GetRootSkeleton처럼 Skin Mesh가 Bone의 조상인 경우 그 Mesh까지 올라가지 않는다.
 			if (Type == FbxNodeAttribute::eMesh && Parent->GetMesh()->GetDeformerCount(FbxDeformer::eSkin) > 0)
 				break;
@@ -803,9 +803,6 @@ bool FFbxImporter::Open(const FString& Path, FString& OutError, const FString& E
 	}
 	Extraction.ResolveTextures(Scene);
 
-	// Creator는 Reader가 살아 있을 때 읽어 두고 Blender Armature 예외 판별에 사용한다.
-	const FbxIOFileHeaderInfo* Header = Reader->GetFileHeaderInfo();
-	bIsBlender = Header && FString(Header->mCreator.Buffer()).starts_with("Blender");
 	// 파일 읽기는 끝났으므로 Reader를 닫고 메모리에 있는 Scene만 유지한다.
 	Reader->Destroy();
 	SourcePath = Path;
@@ -817,7 +814,6 @@ void FFbxImporter::Close()
 	ClearSkeletonData();
 	MeshNodes.Empty();
 	SourcePath.clear();
-	bIsBlender = false;
 	// Manager가 아직 남아 있는 Reader, Scene, IOSettings를 함께 해제한다.
 	if (Manager)
 		Manager->Destroy();
@@ -959,7 +955,7 @@ bool FFbxImporter::ReadSkeletonData(TArray<FString>& OutWarnings, FString& OutEr
 					OutError = "FBX: Cluster has no Link: " + FString(Mesh.Node->GetName());
 					return false;
 				}
-				FbxNode* Candidate = FindSkeletonRoot(Link, Scene, bIsBlender);
+				FbxNode* Candidate = FindSkeletonRoot(Link, Scene);
 				if (Root && Root != Candidate)
 				{
 					OutError = "FBX: multiple skeleton roots";

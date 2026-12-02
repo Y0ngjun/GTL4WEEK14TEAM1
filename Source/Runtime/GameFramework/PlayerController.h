@@ -48,6 +48,9 @@ public:
 	// Wolrd Tick으로부터 전달
 	void UpdateCameraManager(float DeltaTime);
 	APlayerCameraManager* GetCameraManager() const { return PlayerCameraManager; }
+	// 3D 사운드의 리스너 위치와 방향 (UE APlayerController::GetAudioListenerPosition).
+	// 카메라 매니저의 최종 시점을 쓰고, 없으면 조종 중인 Pawn, 둘 다 없으면 원점을 돌려준다.
+	void GetAudioListenerPosition(FVector& OutLocation, FVector& OutFrontDir, FVector& OutRightDir) const;
 
 	// 새 입력 프레임과 포커스 상실 때 파생 컨트롤러의 일회성 입력 정리
 	virtual void ResetFrameInput(){}

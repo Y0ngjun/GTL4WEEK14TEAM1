@@ -158,6 +158,25 @@ FNavigationPathResult APlayerController::MoveToLocation(const FVector& Goal, flo
 	return Result;
 }
 
+void APlayerController::GetAudioListenerPosition(FVector& OutLocation, FVector& OutFrontDir, FVector& OutRightDir) const
+{
+	FQuat Rotation = FQuat::Identity();
+	OutLocation = FVector::ZeroVector;
+	if (PlayerCameraManager)
+	{
+		const FMinimalViewInfo& POV = PlayerCameraManager->GetCameraCachePOV();
+		OutLocation = POV.Location;
+		Rotation = POV.Rotation.Quaternion();
+	}
+	else if (PossessedPawn)
+	{
+		OutLocation = PossessedPawn->GetActorLocation();
+		Rotation = PossessedPawn->GetActorQuat();
+	}
+	OutFrontDir = Rotation.GetForwardVector();
+	OutRightDir = Rotation.GetRightVector();
+}
+
 void APlayerController::InputKey(int32 Key, bool bDown, const FVector2* /*ViewportPosition*/)
 {
 	if (Key < 0 || Key >= 256)

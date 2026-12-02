@@ -16,6 +16,7 @@
 #include "Render/GeometryGenerator.h"
 
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Engine/Level.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -1190,7 +1191,7 @@ void UEditorEngine::Tick(const float DeltaTime)
 		if (PC)
 		{
 			FVector Location, Front, Right;
-			// PC->GetAudioListenerPosition(Location, Front, Right);
+			PC->GetAudioListenerPosition(Location, Front, Right);
 			AudioDevice->SetListener(PlayWorld, Location, Front, Right);
 		}
 		else
