@@ -180,6 +180,7 @@ void APlayerController::ResetFrameInput()
 {
 	// 지난 프레임의 미소비 클릭이 나중에 실행되지 않도록 정리
 	PendingCursorClick.Reset();
+	PendingMouseWheel = 0.0f;
 }
 
 void APlayerController::SetWorldClickEnabled(bool bEnabled)
@@ -195,6 +196,14 @@ TOptional<FVector2> APlayerController::ConsumeCursorClick()
 	const TOptional<FVector2> Click = PendingCursorClick;
 	PendingCursorClick.Reset();
 	return Click;
+}
+
+float APlayerController::ConsumeMouseWheel()
+{
+	constexpr float WheelNotch = 120.0f;
+	const float Notches = PendingMouseWheel / WheelNotch;
+	PendingMouseWheel = 0.0f;
+	return Notches;
 }
 
 void APlayerController::InputKey(int32 Key, bool bDown, const FVector2* ViewportPosition)
@@ -216,6 +225,12 @@ void APlayerController::InputKey(int32 Key, bool bDown, const FVector2* Viewport
 
 void APlayerController::InputAxis(EGameInputAxis Axis, float Delta)
 {
+	// 휠은 시점 회전이 아니므로 SetIgnoreLookInput(true) 중에도 받는다 (탑다운 줌 등)
+	if (Axis == EGameInputAxis::MouseWheel)
+	{
+		PendingMouseWheel += Delta;
+		return;
+	}
 	if (IgnoreLookInput > 0)
 		return;
 	if (Axis == EGameInputAxis::MouseX)

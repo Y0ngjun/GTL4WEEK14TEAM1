@@ -340,6 +340,8 @@ private:
 	FString PendingThumbnailScene;
 
 	bool bGameMouseCaptured = false;
+	// 에디터 뷰 입력 처리에서 게임 화면 몫으로 떼어 둔 휠 값. TickPIEInput이 게임에 넘긴다.
+	int32 PendingPIEWheelDelta = 0;
 	// PIE 시작 / SIE → 게임 복귀 시 다음 입력 틱에서 자동 캡처 (UE bCaptureMouseOnLaunch)
 	bool bPendingPIEMouseCapture = false;
 	// 캡처 중 커서를 되돌려 놓는 화면 좌표

@@ -146,6 +146,11 @@ void UEditorEngine::ToggleBetweenPIEandSIE()
 
 void UEditorEngine::TickPIEInput(float DeltaTime)
 {
+	// 이번 프레임 휠 값: 에디터 뷰 처리에서 게임 몫으로 떼어 둔 값 + 아직 아무도 안 읽은 값.
+	// 포커스가 없어 일찍 돌아가더라도 다음 프레임에 쌓이지 않게 먼저 꺼내 둔다.
+	const int32 WheelDelta = PendingPIEWheelDelta + FInputSystem::GetWheelDelta();
+	PendingPIEWheelDelta = 0;
+
 	FWorldContext* Context = GetPIEWorldContext();
 	if (!Context || !Context->GameViewport)
 		return;
@@ -289,6 +294,8 @@ void UEditorEngine::TickPIEInput(float DeltaTime)
 	}
 	GameViewport.InputAxis(nullptr, 0, EGameInputAxis::MouseX, MouseX, DeltaTime);
 	GameViewport.InputAxis(nullptr, 0, EGameInputAxis::MouseY, MouseY, DeltaTime);
+	if (WheelDelta != 0)
+		GameViewport.InputAxis(nullptr, 0, EGameInputAxis::MouseWheel, static_cast<float>(WheelDelta), DeltaTime);
 }
 
 bool UEditorEngine::GetPIECaptureScreenRect(int32& OutLeft, int32& OutTop, int32& OutRight, int32& OutBottom) const

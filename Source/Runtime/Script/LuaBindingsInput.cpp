@@ -15,6 +15,7 @@
 #include "GameFramework/Character.h"
 #include "Components/CapsuleComponent.h"
 #include "Navigation/NavigationSystem.h"
+#include "Script/LuaActorRef.h"
 
 namespace
 {
@@ -324,6 +325,23 @@ namespace LuaBindingsDetail
 							}
 							return {sol::optional<float>(Click->X), sol::optional<float>(Click->Y)};
 						});
+
+		// 이번 프레임에 굴린 휠 칸 수를 꺼낸다 (위로 +, 아래로 -, 없으면 0). 한 프레임에 한 번만 읽힌다.
+		Lua.set_function("ConsumeMouseWheel", [](sol::this_environment Env)
+		                 {
+			                 APlayerController* PC = WorldFromEnv(Env, "ConsumeMouseWheel")->GetPlayerController();
+			                 return PC ? PC->ConsumeMouseWheel() : 0.0f;
+		                 });
+
+		// 플레이어 컨트롤러가 빙의한 Pawn. 지형처럼 다른 액터의 스크립트에서 플레이어 카메라를 다룰 때 쓴다.
+		Lua.set_function("GetPlayerPawn", [](sol::this_environment Env) -> sol::optional<FLuaActorRef>
+		                 {
+			                 APlayerController* PC = WorldFromEnv(Env, "GetPlayerPawn")->GetPlayerController();
+			                 APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+			                 if (!Pawn)
+				                 return sol::nullopt;
+			                 return FLuaActorRef::Make(Pawn);
+		                 });
 
 		Lua.set_function("ScreenToWorldRay",
 		                 [](sol::this_environment Env, float X, float Y)

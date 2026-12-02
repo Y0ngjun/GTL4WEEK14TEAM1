@@ -61,6 +61,9 @@ public:
 	bool IsWorldClickEnabled() const { return bWorldClickEnabled; }
 	TOptional<FVector2> ConsumeCursorClick();
 
+	// 이번 프레임에 굴린 휠 칸 수(위로 +, 아래로 -)를 꺼내고 비운다. 보기 입력 차단과 무관하게 받는다.
+	float ConsumeMouseWheel();
+
 	// 게임이 마우스를 사용하는 동안의 커서 표시 요청
 	void SetShowMouseCursor(bool bVisible){ ShowMouseCursorOverride.Emplace(bVisible); }
 
@@ -81,6 +84,8 @@ private:
 	bool bWorldClickEnabled = false;
 	// 피킹용으로 받아 두고 스크립트가 아직 읽지 않은 클릭 좌표
 	TOptional<FVector2> PendingCursorClick;
+	// 스크립트가 아직 읽지 않은 이번 프레임 휠 값 (Win32 단위, 한 칸 = 120)
+	float PendingMouseWheel = 0.0f;
 protected:
 	// 파생 컨트롤러가 다른 용도(카메라 모드 등)로 우클릭을 쓰는 동안 false를 돌려 월드 클릭을 막는다.
 	virtual bool CanAcceptWorldClick() const { return true; }

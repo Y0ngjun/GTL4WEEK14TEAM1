@@ -1016,6 +1016,16 @@ void UEditorEngine::Tick(const float DeltaTime)
 			Settings.CameraSpeed = FMath::Clamp(Settings.CameraSpeed * powf(1.2f, WheelDelta / 120.0f), 0.1f, 100.0f);
 			WheelDelta = 0;
 		}
+		// 게임 화면(또는 PIE 창) 위에서 굴린 휠은 에디터 카메라가 아니라 게임에 넘긴다.
+		const bool bWheelForPIE =
+		    GameOwnedViewIndex != InvalidViewIndex &&
+		    (HoveredViewIndex == GameOwnedViewIndex ||
+		     (IsPIEInWindow() && ::GetForegroundWindow() == PIEWindow->GetHandle()));
+		if (bWheelForPIE && WheelDelta != 0)
+		{
+			PendingPIEWheelDelta += WheelDelta;
+			WheelDelta = 0;
+		}
 		const float MoveSpeed = 1000.0f * EditorSettings->GetSettings().CameraSpeed;
 		const float MouseSens = 0.2f * EditorSettings->GetSettings().MouseSensitivity;
 
