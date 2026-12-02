@@ -4235,6 +4235,7 @@
                     "ParentActor": "",
                     "ParentComponent": "",
                     "Properties": {
+                        "AutoPossessPlayer": "Player0",
                         "RunSpeed": 328.3900146484375,
                         "ScriptPath": "",
                         "WalkSpeed": 146.02000427246094,

@@ -1,5 +1,6 @@
 #include "EnginePCH.h"
 #include "Editor/Details/DetailsPrivate.h"
+#include "Editor/Details/PropertyHandle.h"
 
 // 프로퍼티 타입별 값 위젯과 다중 선택 편집 (UE PropertyEditor 모듈의 값 위젯 부분).
 namespace DetailsPrivate
@@ -72,6 +73,121 @@ namespace DetailsPrivate
 
 	// 프로퍼티 타입에 맞는 위젯 하나를 그린다. 값이 바뀌면 true
 	// UE도 FProperty는 위젯을 모르고, 에디터(PropertyEditor 모듈)가 CastField로 타입을 보고 위젯을 고른다.
+	// float/int/uint32/bool/enum 값 위젯. 단일·다중 선택이 같은 코드를 쓴다 (객체 1개면 단일 선택).
+	// 처리한 타입이면 bHandled를 true로 하고, 값이 바뀌었으면 true를 돌려준다.
+	static bool DrawSimplePropertyWidget(const FPropertyHandle& Handle, const char* Label, const FPropertyMeta* MetaOverride, bool& bHandled)
+	{
+		const FProperty& Property = Handle.GetProperty();
+		auto MetaOf = [MetaOverride](const FNumericProperty& Numeric) -> const FPropertyMeta&
+		{
+			return MetaOverride ? *MetaOverride : Numeric.Meta;
+		};
+		constexpr float FloatEps = 1e-4f;
+		bHandled = true;
+
+		if (const FFloatProperty* FloatProperty = CastField<FFloatProperty>(&Property))
+		{
+			float Value = 0.0f;
+			const bool bMixed = Handle.GetValue(Value,
+			    [FloatProperty](void* Ptr) { return FloatProperty->GetPropertyValue(Ptr); },
+			    [](float A, float B) { return std::abs(A - B) <= FloatEps; }) == FPropertyAccess::MultipleValues;
+			const FPropertyMeta& Meta = MetaOf(*FloatProperty);
+			const FDragSettings Drag = GetDragSettings(Meta, 0.1f);
+			if (!ImGui::DragFloat(Label, &Value, Drag.Speed, Drag.Min, Drag.Max, bMixed ? "Multiple Values" : "%.3f"))
+				return false;
+			ClampToMeta(&Value, 1, Meta);
+			Handle.SetValue([FloatProperty, Value](void* Ptr) { FloatProperty->GetPropertyValue(Ptr) = Value; });
+			return true;
+		}
+		if (const FIntProperty* IntProperty = CastField<FIntProperty>(&Property))
+		{
+			int32 Value = 0;
+			const bool bMixed = Handle.GetValue(Value,
+			    [IntProperty](void* Ptr) { return IntProperty->GetPropertyValue(Ptr); },
+			    [](int32 A, int32 B) { return A == B; }) == FPropertyAccess::MultipleValues;
+			const FPropertyMeta& Meta = MetaOf(*IntProperty);
+			const FDragSettings Drag = GetDragSettings(Meta, 1.0f);
+			if (!ImGui::DragInt(Label, &Value, Drag.Speed, ToIntBound(Drag.Min), ToIntBound(Drag.Max), bMixed ? "Multiple Values" : "%d"))
+				return false;
+			if (Meta.HasClamp())
+				Value = ToIntBound(std::clamp(static_cast<float>(Value), Meta.ClampMin, Meta.ClampMax));
+			Handle.SetValue([IntProperty, Value](void* Ptr) { IntProperty->GetPropertyValue(Ptr) = Value; });
+			return true;
+		}
+		if (const FUInt32Property* UIntProperty = CastField<FUInt32Property>(&Property))
+		{
+			uint32 Value = 0;
+			const bool bMixed = Handle.GetValue(Value,
+			    [UIntProperty](void* Ptr) { return UIntProperty->GetPropertyValue(Ptr); },
+			    [](uint32 A, uint32 B) { return A == B; }) == FPropertyAccess::MultipleValues;
+			const FPropertyMeta& Meta = MetaOf(*UIntProperty);
+			const FDragSettings Drag = GetDragSettings(Meta, 1.0f);
+			const uint32 Min = ToUIntBound(Drag.Min);
+			const uint32 Max = Drag.Min < Drag.Max ? ToUIntBound(Drag.Max) : UINT_MAX;
+			if (!ImGui::DragScalar(Label, ImGuiDataType_U32, &Value, Drag.Speed, &Min, &Max, bMixed ? "Multiple Values" : "%u"))
+				return false;
+			if (Meta.HasClamp())
+				Value = ToUIntBound(std::clamp(static_cast<float>(Value), Meta.ClampMin, Meta.ClampMax));
+			Handle.SetValue([UIntProperty, Value](void* Ptr) { UIntProperty->GetPropertyValue(Ptr) = Value; });
+			return true;
+		}
+		if (const FBoolProperty* BoolProperty = CastField<FBoolProperty>(&Property))
+		{
+			bool Value = false;
+			const bool bMixed = Handle.GetValue(Value,
+			    [BoolProperty](void* Ptr) { return BoolProperty->GetPropertyValue(Ptr); },
+			    [](bool A, bool B) { return A == B; }) == FPropertyAccess::MultipleValues;
+			// 값이 섞여 있으면 체크 상자를 "-"로 보이고, 누르면 모두 켠다 (UE와 같다).
+			bool Display = bMixed ? false : Value;
+			ImGui::PushItemFlag(ImGuiItemFlags_MixedValue, bMixed);
+			const bool bClicked = ImGui::Checkbox(Label, &Display);
+			ImGui::PopItemFlag();
+			if (!bClicked)
+				return false;
+			const bool NewValue = bMixed ? true : Display;
+			Handle.SetValue([BoolProperty, NewValue](void* Ptr) { BoolProperty->GetPropertyValue(Ptr) = NewValue; });
+			return true;
+		}
+		if (const FEnumProperty* EnumProperty = CastField<FEnumProperty>(&Property))
+		{
+			// UENUM: 이름 목록으로 콤보박스를 그린다. UMETA(Hidden) 항목은 목록에서 뺀다.
+			const FEnumInfo* EnumInfo = EnumProperty->Enum;
+			if (!EnumInfo)
+			{
+				ImGui::TextDisabled("(No enum info)");
+				return false;
+			}
+			int64 Current = 0;
+			const bool bMixed = Handle.GetValue(Current,
+			    [EnumProperty](void* Ptr) { return EnumProperty->GetValue(Ptr); },
+			    [](int64 A, int64 B) { return A == B; }) == FPropertyAccess::MultipleValues;
+			bool bChanged = false;
+			const FString Preview = bMixed ? FString("Multiple Values") : EnumInfo->ToName(Current);
+			if (ImGui::BeginCombo(Label, Preview.c_str()))
+			{
+				for (const FEnumEntry& Entry : EnumInfo->Entries)
+				{
+					if (Entry.bHidden)
+						continue;
+					const bool bSelected = !bMixed && Entry.Value == Current;
+					if (ImGui::Selectable(Entry.Name.c_str(), bSelected) && !bSelected)
+					{
+						const int64 NewValue = Entry.Value;
+						Handle.SetValue([EnumProperty, NewValue](void* Ptr) { EnumProperty->SetValue(Ptr, NewValue); });
+						bChanged = true;
+					}
+					if (bSelected)
+						ImGui::SetItemDefaultFocus();
+				}
+				ImGui::EndCombo();
+			}
+			return bChanged;
+		}
+
+		bHandled = false;
+		return false;
+	}
+
 	bool DrawPropertyValue(UObject* Object, const FProperty& Property, void* ValuePtr, const char* Label, ImFont* CustomFont, const FPropertyMeta* MetaOverride)
 	{
 		auto MetaOf = [MetaOverride](const FNumericProperty& Numeric) -> const FPropertyMeta&
@@ -79,40 +195,16 @@ namespace DetailsPrivate
 			return MetaOverride ? *MetaOverride : Numeric.Meta;
 		};
 
-		if (const FFloatProperty* FloatProperty = CastField<FFloatProperty>(&Property))
 		{
-			float* Value = &FloatProperty->GetPropertyValue(ValuePtr);
-			const FDragSettings Drag = GetDragSettings(MetaOf(*FloatProperty), 0.1f);
-			const bool bChanged = ImGui::DragFloat(Label, Value, Drag.Speed, Drag.Min, Drag.Max);
-			if (bChanged)
-				ClampToMeta(Value, 1, MetaOf(*FloatProperty));
-			return bChanged;
-		}
-		if (const FIntProperty* IntProperty = CastField<FIntProperty>(&Property))
-		{
-			int32* Value = &IntProperty->GetPropertyValue(ValuePtr);
-			const FPropertyMeta& Meta = MetaOf(*IntProperty);
-			const FDragSettings Drag = GetDragSettings(Meta, 1.0f);
-			const bool bChanged = ImGui::DragInt(Label, Value, Drag.Speed, ToIntBound(Drag.Min), ToIntBound(Drag.Max));
-			if (bChanged && Meta.HasClamp())
-			{
-				*Value = ToIntBound(std::clamp(static_cast<float>(*Value), Meta.ClampMin, Meta.ClampMax));
-			}
-			return bChanged;
-		}
-		if (const FUInt32Property* UIntProperty = CastField<FUInt32Property>(&Property))
-		{
-			uint32* Value = &UIntProperty->GetPropertyValue(ValuePtr);
-			const FPropertyMeta& Meta = MetaOf(*UIntProperty);
-			const FDragSettings Drag = GetDragSettings(Meta, 1.0f);
-			const uint32 Min = ToUIntBound(Drag.Min);
-			const uint32 Max = Drag.Min < Drag.Max ? ToUIntBound(Drag.Max) : UINT_MAX;
-			const bool bChanged = ImGui::DragScalar(Label, ImGuiDataType_U32, Value, Drag.Speed, &Min, &Max);
-			if (bChanged && Meta.HasClamp())
-			{
-				*Value = ToUIntBound(std::clamp(static_cast<float>(*Value), Meta.ClampMin, Meta.ClampMax));
-			}
-			return bChanged;
+			// 단순 타입은 단일·다중 선택 공용 위젯으로 그린다.
+			TArray<UObject*> HandleObjects;
+			TArray<void*> HandleValues;
+			HandleObjects.Add(Object);
+			HandleValues.Add(ValuePtr);
+			bool bHandled = false;
+			const bool bChanged = DrawSimplePropertyWidget(FPropertyHandle(Property, HandleObjects, HandleValues), Label, MetaOverride, bHandled);
+			if (bHandled)
+				return bChanged;
 		}
 		if (const FVectorProperty* VectorProperty = CastField<FVectorProperty>(&Property))
 		{
@@ -146,45 +238,6 @@ namespace DetailsPrivate
 			const bool bChanged = ImGui::DragFloat4(Label, &Value.X, Drag.Speed, Drag.Min, Drag.Max);
 			if (bChanged)
 				ClampToMeta(&Value.X, 4, MetaOf(*Vector4Property));
-			return bChanged;
-		}
-		if (const FBoolProperty* BoolProperty = CastField<FBoolProperty>(&Property))
-		{
-			return ImGui::Checkbox(Label, &BoolProperty->GetPropertyValue(ValuePtr));
-		}
-		if (const FEnumProperty* EnumProperty = CastField<FEnumProperty>(&Property))
-		{
-			// UENUM: 이름 목록으로 콤보박스를 그린다. UMETA(Hidden) 항목은 목록에서 뺀다.
-			const FEnumInfo* EnumInfo = EnumProperty->Enum;
-			if (!EnumInfo)
-			{
-				ImGui::TextDisabled("(No enum info)");
-				return false;
-			}
-			bool bChanged = false;
-			const int64 Current = EnumProperty->GetValue(ValuePtr);
-			const FString Preview = EnumInfo->ToName(Current);
-			if (ImGui::BeginCombo(Label, Preview.c_str()))
-			{
-				for (const FEnumEntry& Entry : EnumInfo->Entries)
-				{
-					if (Entry.bHidden)
-					{
-						continue;
-					}
-					const bool bSelected = Entry.Value == Current;
-					if (ImGui::Selectable(Entry.Name.c_str(), bSelected) && !bSelected)
-					{
-						EnumProperty->SetValue(ValuePtr, Entry.Value);
-						bChanged = true;
-					}
-					if (bSelected)
-					{
-						ImGui::SetItemDefaultFocus();
-					}
-				}
-				ImGui::EndCombo();
-			}
 			return bChanged;
 		}
 		if (const FColorProperty* ColorProperty = CastField<FColorProperty>(&Property))
@@ -654,162 +707,12 @@ namespace DetailsPrivate
 		}
 		constexpr float FloatEps = 1e-4f;
 
-		if (const FFloatProperty* FloatProp = CastField<FFloatProperty>(&Property))
 		{
-			const float First = FloatProp->GetPropertyValue(ValuePtrs[0]);
-			bool bMixed = false;
-			for (int32 i = 1; i < ValuePtrs.Num(); ++i)
-			{
-				if (std::abs(FloatProp->GetPropertyValue(ValuePtrs[i]) - First) > FloatEps)
-				{
-					bMixed = true;
-					break;
-				}
-			}
-			float Val = First;
-			const FDragSettings Drag = GetDragSettings(FloatProp->Meta, 0.1f);
-			if (ImGui::DragFloat(Label, &Val, Drag.Speed, Drag.Min, Drag.Max, bMixed ? "Multiple Values" : "%.3f"))
-			{
-				ClampToMeta(&Val, 1, FloatProp->Meta);
-				for (void* Ptr : ValuePtrs)
-				{
-					FloatProp->GetPropertyValue(Ptr) = Val;
-				}
-				return true;
-			}
-			return false;
-		}
-
-		if (const FIntProperty* IntProp = CastField<FIntProperty>(&Property))
-		{
-			const int32 First = IntProp->GetPropertyValue(ValuePtrs[0]);
-			bool bMixed = false;
-			for (int32 i = 1; i < ValuePtrs.Num(); ++i)
-			{
-				if (IntProp->GetPropertyValue(ValuePtrs[i]) != First)
-				{
-					bMixed = true;
-					break;
-				}
-			}
-			int32 Val = First;
-			const FPropertyMeta& Meta = IntProp->Meta;
-			const FDragSettings Drag = GetDragSettings(Meta, 1.0f);
-			if (ImGui::DragInt(Label, &Val, Drag.Speed, ToIntBound(Drag.Min), ToIntBound(Drag.Max), bMixed ? "Multiple Values" : "%d"))
-			{
-				if (Meta.HasClamp())
-				{
-					Val = ToIntBound(std::clamp(static_cast<float>(Val), Meta.ClampMin, Meta.ClampMax));
-				}
-				for (void* Ptr : ValuePtrs)
-				{
-					IntProp->GetPropertyValue(Ptr) = Val;
-				}
-				return true;
-			}
-			return false;
-		}
-
-		if (const FUInt32Property* UIntProp = CastField<FUInt32Property>(&Property))
-		{
-			const uint32 First = UIntProp->GetPropertyValue(ValuePtrs[0]);
-			bool bMixed = false;
-			for (int32 i = 1; i < ValuePtrs.Num(); ++i)
-			{
-				if (UIntProp->GetPropertyValue(ValuePtrs[i]) != First)
-				{
-					bMixed = true;
-					break;
-				}
-			}
-			uint32 Val = First;
-			const FPropertyMeta& Meta = UIntProp->Meta;
-			const FDragSettings Drag = GetDragSettings(Meta, 1.0f);
-			const uint32 Min = ToUIntBound(Drag.Min);
-			const uint32 Max = Drag.Min < Drag.Max ? ToUIntBound(Drag.Max) : UINT_MAX;
-			if (ImGui::DragScalar(Label, ImGuiDataType_U32, &Val, Drag.Speed, &Min, &Max, bMixed ? "Multiple Values" : "%u"))
-			{
-				if (Meta.HasClamp())
-				{
-					Val = ToUIntBound(std::clamp(static_cast<float>(Val), Meta.ClampMin, Meta.ClampMax));
-				}
-				for (void* Ptr : ValuePtrs)
-				{
-					UIntProp->GetPropertyValue(Ptr) = Val;
-				}
-				return true;
-			}
-			return false;
-		}
-
-		if (const FBoolProperty* BoolProp = CastField<FBoolProperty>(&Property))
-		{
-			bool bAllTrue = true;
-			bool bAllFalse = true;
-			for (void* Ptr : ValuePtrs)
-			{
-				const bool V = BoolProp->GetPropertyValue(Ptr);
-				bAllTrue &= V;
-				bAllFalse &= !V;
-			}
-			const bool bMixed = !(bAllTrue || bAllFalse);
-			bool DisplayVal = bAllTrue;
-			ImGui::PushItemFlag(ImGuiItemFlags_MixedValue, bMixed);
-			const bool bClicked = ImGui::Checkbox(Label, &DisplayVal);
-			ImGui::PopItemFlag();
-			if (bClicked)
-			{
-				const bool NewVal = !bAllTrue;
-				for (void* Ptr : ValuePtrs)
-				{
-					BoolProp->GetPropertyValue(Ptr) = NewVal;
-				}
-				return true;
-			}
-			return false;
-		}
-
-		if (const FEnumProperty* EnumProp = CastField<FEnumProperty>(&Property))
-		{
-			const FEnumInfo* EnumInfo = EnumProp->Enum;
-			if (!EnumInfo)
-			{
-				ImGui::TextDisabled("(No enum info)");
-				return false;
-			}
-			const int64 First = EnumProp->GetValue(ValuePtrs[0]);
-			bool bMixed = false;
-			for (int32 i = 1; i < ValuePtrs.Num(); ++i)
-			{
-				if (EnumProp->GetValue(ValuePtrs[i]) != First)
-				{
-					bMixed = true;
-					break;
-				}
-			}
-			bool bChanged = false;
-			const FString Preview = bMixed ? "Multiple Values" : EnumInfo->ToName(First);
-			if (ImGui::BeginCombo(Label, Preview.c_str()))
-			{
-				for (const FEnumEntry& Entry : EnumInfo->Entries)
-				{
-					if (Entry.bHidden)
-						continue;
-					const bool bSelected = !bMixed && Entry.Value == First;
-					if (ImGui::Selectable(Entry.Name.c_str(), bSelected) && (bMixed || !bSelected))
-					{
-						for (void* Ptr : ValuePtrs)
-						{
-							EnumProp->SetValue(Ptr, Entry.Value);
-						}
-						bChanged = true;
-					}
-					if (bSelected)
-						ImGui::SetItemDefaultFocus();
-				}
-				ImGui::EndCombo();
-			}
-			return bChanged;
+			// 단순 타입은 단일·다중 선택 공용 위젯으로 그린다.
+			bool bHandled = false;
+			const bool bChanged = DrawSimplePropertyWidget(FPropertyHandle(Property, Objects, ValuePtrs), Label, nullptr, bHandled);
+			if (bHandled)
+				return bChanged;
 		}
 
 		if (const FVectorProperty* VecProp = CastField<FVectorProperty>(&Property))

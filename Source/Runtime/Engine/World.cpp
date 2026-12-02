@@ -12,7 +12,6 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/Pawn.h"
-#include "GameFramework/DefaultPawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/GameSettings.h"
 #include "Core/Misc/Paths.h"
@@ -1331,56 +1330,48 @@ void UWorld::BeginPlay()
 		}
 	}
 
-	if (GameModeClass)
+	// 설정이 비어 있거나 잘못된 경우에도 엔진 기본 GameMode로 시작한다.
+	if (!GameModeClass)
+		GameModeClass = AGameModeBase::StaticClass();
+
+	// GameMode로 컨트롤러를 만들고, 배치된 Pawn 중 AutoPossessPlayer가 설정된 것이 있으면 우선 빙의한다.
+	if (!AuthorityGameMode)
+		AuthorityGameMode = Cast<AGameModeBase>(SpawnActor(GameModeClass));
+
+	if (AuthorityGameMode)
 	{
-		// GameMode가 정한 클래스로 만든다. 맵에 배치된 Pawn은 플레이어로 쓰지 않는다.
-		if (!AuthorityGameMode)
-			AuthorityGameMode = Cast<AGameModeBase>(SpawnActor(GameModeClass));
+		if (!PlayerController)
+			PlayerController = AuthorityGameMode->SpawnPlayerController();
 
-		if (AuthorityGameMode)
+		if (!PlayerPawn)
 		{
-			if (!PlayerController)
-				PlayerController = AuthorityGameMode->SpawnPlayerController();
-
-			if (!PlayerPawn)
+			for (ULevel* Level : Levels)
 			{
-				// 이동할 때 받은 태그로 찾는다. 처음 시작했거나 태그가 없으면 기본 시작 지점을 쓴다.
-				APlayerStart* StartSpot = AuthorityGameMode->FindPlayerStart(URL.Portal);
-				PlayerPawn = AuthorityGameMode->SpawnDefaultPawnFor(StartSpot);
+				if (!Level)
+					continue;
+				for (AActor* Actor : Level->GetActors())
+				{
+					if (APawn* Pawn = Cast<APawn>(Actor); Pawn && Pawn->AutoPossessPlayer == EAutoReceiveInput::Player0)
+					{
+						PlayerPawn = Pawn;
+						break;
+					}
+				}
+				if (PlayerPawn)
+					break;
 			}
 		}
-		else
+
+		if (!PlayerPawn)
 		{
-			KRS_LOG(Error, "Failed to spawn GameMode: {}", GameModeClass->Name);
+			// 이동할 때 받은 태그로 찾는다. 처음 시작했거나 태그가 없으면 기본 시작 지점을 쓴다.
+			APlayerStart* StartSpot = AuthorityGameMode->FindPlayerStart(URL.Portal);
+			PlayerPawn = AuthorityGameMode->SpawnDefaultPawnFor(StartSpot);
 		}
 	}
 	else
 	{
-		// 맵에도 프로젝트에도 GameMode가 없으면 GameMode 없이 시작한다: 배치된 Pawn을 엔진 기본 컨트롤러로 조종한다.
-
-		if (!URL.Portal.IsNone())
-			KRS_LOG(Warning, "PlayerStart tag '{}' is ignored because GameMode is None", URL.Portal.ToString());
-
-		if (!PlayerPawn)
-		{
-			for (AActor* Actor : PersistentLevel->GetActors())
-			{
-				if (APawn* Pawn = Cast<APawn>(Actor))
-				{
-					PlayerPawn = Pawn;
-					break;
-				}
-			}
-		}
-
-		if (!PlayerPawn)
-		{
-			FTransform Transform = MainCamera ? MainCamera->GetActorTransform() : FTransform::Identity;
-			PlayerPawn = SpawnActor<ADefaultPawn>(NAME_None, &Transform);
-		}
-
-		if (!PlayerController)
-			PlayerController = SpawnActor<APlayerController>();
+		KRS_LOG(Error, "Failed to spawn GameMode: {}", GameModeClass->Name);
 	}
 
 	if (PlayerController)

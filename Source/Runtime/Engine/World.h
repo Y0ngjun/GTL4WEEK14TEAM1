@@ -156,7 +156,7 @@ public:
 
 	APawn* GetPlayerPawn() const { return PlayerPawn; }
 	APlayerController* GetPlayerController() const { return PlayerController; }
-	// 이번 플레이의 GameMode. WorldSettings가 None이거나 플레이 중이 아니면 nullptr.
+	// 이번 플레이의 GameMode. 생성 전이나 EndPlay 후에는 nullptr.
 	AGameModeBase* GetAuthGameMode() const { return AuthorityGameMode; }
 	bool IsPaused() const { return bIsPaused; }
 	void SetPaused(bool bPaused) { bIsPaused = bPaused; }

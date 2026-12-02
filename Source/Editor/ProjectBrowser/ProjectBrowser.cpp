@@ -132,6 +132,8 @@ namespace
 		       "[Game]\n"
 		       "; Startup scene, relative to the project folder. The editor saves the scene to this path.\n"
 		       "GameDefaultMap=Content/Scenes/Main.scene\n"
+		       "; Used when the scene's WorldSettings has no GameMode override.\n"
+		       "GlobalDefaultGameMode=AGameModeBase\n"
 		       "\n"
 		       "[Window]\n"
 		       "Title=" +

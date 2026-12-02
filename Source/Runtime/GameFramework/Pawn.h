@@ -6,6 +6,14 @@
 class APlayerController;
 class UPawnMovementComponent;
 
+// UE EAutoReceiveInput::Type에 대응. 레벨에 배치된 Pawn을 플레이어가 자동 빙의할지 정한다.
+UENUM()
+enum class EAutoReceiveInput : uint8
+{
+	Disabled,
+	Player0
+};
+
 UCLASS()
 class APawn : public AActor
 {
@@ -40,6 +48,10 @@ public:
 
 	// PlayerController가 WASD를 월드 방향으로 바꿀 때 쓰는 기준 회전. 기본은 액터 회전
 	virtual FRotator GetMovementInputRotation() const { return GetActorRotation(); }
+
+	// 레벨에 배치된 Pawn을 플레이 시작 시 자동으로 빙의할지 정한다 (UE APawn::AutoPossessPlayer).
+	UPROPERTY(EditAnywhere)
+	EAutoReceiveInput AutoPossessPlayer = EAutoReceiveInput::Disabled;
 
 protected:
 	// 이번 프레임에 누적 중인 입력

@@ -14,7 +14,7 @@ class AWorldSettings : public AActor
 public:
 	AWorldSettings();
 
-	// 이 레벨에서 쓸 GameMode. None이면 기존 방식으로 플레이어를 정한다.
+	// 이 레벨에서 쓸 GameMode 오버라이드. None이면 프로젝트 기본 GameMode를 사용한다.
 	UPROPERTY(EditAnywhere)
 	TSubclassOf<AGameModeBase> DefaultGameMode;
 };

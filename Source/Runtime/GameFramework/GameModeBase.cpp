@@ -76,7 +76,7 @@ APawn* AGameModeBase::SpawnDefaultPawnFor(const AActor* StartSpot)
 APawn* AGameModeBase::SpawnDefaultPawnAtTransform(const FTransform& SpawnTransform)
 {
 	UWorld* World = GetWorld();
-	if (!World)
+	if (!World || !DefaultPawnClass)
 		return nullptr;
 
 	APawn* NewPawn = Cast<APawn>(World->SpawnActor(DefaultPawnClass, NAME_None, &SpawnTransform));

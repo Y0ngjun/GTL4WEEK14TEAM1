@@ -170,7 +170,7 @@ function BeginPlay()
 	C.Begin()
 	Minions.Init(Engine)
 	if not IsPlayerControlled() then
-		print("[GarenDemo] GarenPlayer가 빙의되지 않았습니다. 씬에서 첫 번째 Pawn이어야 합니다.")
+		print("[GarenDemo] GarenPlayer가 빙의되지 않았습니다. AutoPossessPlayer가 Player0인지 확인하세요.")
 		return
 	end
 	EnableClickInput()
