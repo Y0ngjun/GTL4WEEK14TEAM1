@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Containers/Array.h"
+#include "Editor/Details/PropertyEditSession.h"
 
 class UObject;
 class FProperty;
@@ -30,12 +31,21 @@ public:
 	const TArray<UObject*>& GetObjects() const { return Objects; }
 	const TArray<void*>& GetValuePtrs() const { return ValuePtrs; }
 	int32 GetNumValues() const { return ValuePtrs.Num(); }
+	bool IsValid() const
+	{
+		if (ValuePtrs.IsEmpty() || Objects.Num() != ValuePtrs.Num())
+			return false;
+		for (int32 Index = 0; Index < ValuePtrs.Num(); ++Index)
+			if (!Objects[Index] || !ValuePtrs[Index])
+				return false;
+		return true;
+	}
 
 	// Get(ValuePtr)로 값을 읽고 Equal로 첫 값과 비교한다.
 	template <typename T, typename FGet, typename FEqual>
 	FPropertyAccess::Result GetValue(T& Out, FGet Get, FEqual Equal) const
 	{
-		if (ValuePtrs.IsEmpty())
+		if (!IsValid())
 			return FPropertyAccess::Fail;
 		Out = Get(ValuePtrs[0]);
 		for (int32 Index = 1; Index < ValuePtrs.Num(); ++Index)
@@ -44,13 +54,21 @@ public:
 		return FPropertyAccess::Success;
 	}
 
-	// 모든 객체에 같은 값을 쓴다. Set(ValuePtr)가 한 객체의 값을 바꾼다.
-	// PostEditChangeProperty와 Undo 기록은 지금처럼 호출하는 쪽(프로퍼티 행)이 맡는다.
-	template <typename FSet>
-	void SetValue(FSet Set) const
+	bool CanEdit() const;
+	template <typename FEdit>
+	FPropertyAccess::Result Edit(FEdit Apply) const
 	{
-		for (void* ValuePtr : ValuePtrs)
-			Set(ValuePtr);
+		if (!CanEdit())
+			return FPropertyAccess::Fail;
+		FScopedPropertyEdit Change(Objects, &Property);
+		Apply();
+		return FPropertyAccess::Success;
+	}
+	template <typename FSet>
+	FPropertyAccess::Result SetValue(FSet Set) const
+	{
+		return Edit([&]()
+		            { for (void* ValuePtr : ValuePtrs) Set(ValuePtr); });
 	}
 
 private:

@@ -126,7 +126,7 @@ namespace DetailsPrivate
 
 	FString GetAssetDisplayName(const FString& Path);
 
-	void DrawFontSlot(UObject* Owner, UFont** FontPtr);
+	bool DrawFontPicker(UFont* Current, bool bMixed, const std::function<void(UFont*)>& OnPick);
 
 	void DrawSkeletalMeshSlot(USkinnedMeshComponent* Component);
 
@@ -142,7 +142,7 @@ namespace DetailsPrivate
 
 	FString ToLowerCopy(FString Text);
 
-	void DrawMeshSlot(UObject* Owner, UStaticMesh** StaticMeshPtr);
+	bool DrawMeshPicker(UStaticMesh* Current, bool bMixed, const std::function<void(UStaticMesh*)>& OnPick);
 
 	bool DrawPhysicalMaterialPicker(UPhysicalMaterial* Current, bool bMixed, const char* Id, const std::function<void(UPhysicalMaterial*)>& OnPick);
 
@@ -157,18 +157,16 @@ namespace DetailsPrivate
 	bool SetMaterialTexture(UMeshComponent* MeshComponent, int32 MaterialSlot, int32 TextureSlot, UTexture2D* Texture, UMaterial*& Effective, UMaterial*& Override);
 
 	bool DrawTexturePicker(UTexture2D* Current, const char* Label,
-	                       const std::function<void(UTexture2D*)>& OnPick);
+	                       const std::function<void(UTexture2D*)>& OnPick, bool bMixed = false);
 
 	void DrawMaterialTextureSlot(UMeshComponent* MeshComponent, int32 MaterialSlot, int32 TextureSlot, const char* Label, UMaterial*& Effective, UMaterial*& Override);
 
 	FString GetMaterialDisplayName(const UMaterial* Material);
 
 	bool DrawMaterialAssetSlot(UMaterial* Current, const char* Id, const std::function<void(UMaterial*)>& OnPick,
-	                           bool bShowReset = false, const std::function<void()>& OnReset = {});
+	                           bool bShowReset = false, const std::function<void()>& OnReset = {}, bool bMixed = false);
 
 	const char* GetSamplerComboName(ESamplerState State);
-
-	void DrawMaterialRenderStateRows(UMaterial*& Effective, const std::function<UMaterial*()>& Edit);
 
 	void DrawMaterialSlots(UMeshComponent* MeshComponent);
 
@@ -213,7 +211,8 @@ namespace DetailsPrivate
 	    const bool Mixed[3],
 	    bool OutAxisChanged[3],
 	    float ResetValue,
-	    float ColumnWidth);
+	    float ColumnWidth,
+	    const FPropertyMeta* Meta = nullptr);
 
 	bool DrawMultiPropertyValue(
 	    const TArray<UObject*>& Objects,

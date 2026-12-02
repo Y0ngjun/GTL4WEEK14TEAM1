@@ -241,96 +241,18 @@ namespace DetailsPrivate
 		}
 	}
 
-	bool DrawAxisControl(const FString& _label, float& _value, float _speed, float _minValue, float _maxValue, float _resetValue, ImU32 Color)
+	bool DrawAxisControl(const FString& Label, float& Value, float Speed, float MinValue, float MaxValue, float ResetValue, ImU32 Color)
 	{
-		bool isValueChanged = false;
-
-		float lineHeight = ImGui::GetFrameHeight();
-		ImVec2 buttonSize = {lineHeight + EditorStyle::Scale(2.0f), lineHeight};
-
-		// 각 버튼의 색상 설정
-		EditorStyle::PushTintedButton(Color);
-
-		// 굵은 폰트 적용
-		if (ImGui::Button(_label.c_str(), buttonSize))
-		{
-			_value = _resetValue;
-			isValueChanged = true;
-		}
-		ImGui::PopStyleColor(3);
-
-		// 드래그 슬라이더
-		ImGui::SameLine();
-		std::string dragID = "##" + _label;
-		isValueChanged |= ImGui::DragFloat(dragID.c_str(), &_value, _speed, _minValue, _maxValue, "%.2f");
-
-		return isValueChanged;
+		return DrawMultiAxisControl(Label, Value, false, Speed, MinValue, MaxValue, ResetValue, Color);
 	}
 
-	bool DrawVector3Controller(const FString& _label, float* _values, float _resetValue, float _columnWidth)
+	bool DrawVector3Controller(const FString& Label, float* Values, float ResetValue, float ColumnWidth)
 	{
-		(void)_columnWidth;
-		ImGuiIO& io = ImGui::GetIO();
-		auto boldFont = io.FontDefault ? io.FontDefault : io.Fonts->Fonts[0];
-
-		bool isVectorChanged = false;
-		const bool bUseOwnTable = (GPropertyGridDepth == 0);
-
-		ImGui::PushID(_label.c_str());
-		if (!bUseOwnTable || BeginPropertyGridTable(_label.c_str()))
-		{
-			ImGui::TableNextRow();
-			ImGui::TableSetColumnIndex(0);
-			DrawPropertyGridLabel(_label.c_str());
-
-			ImGui::TableSetColumnIndex(1);
-			// [컨트롤러 UI 코드] // 오른쪽 열: 컨트롤러
-			const float Gap = EditorStyle::Scale(2.0f);
-			const float ButtonWidth = ImGui::GetFrameHeight() + EditorStyle::Scale(2.0f);
-			const float Available = ImGui::GetContentRegionAvail().x;
-			const bool bStackAxes = Available < EditorStyle::Scale(165.0f);
-			const float ValueWidth = bStackAxes
-			                             ? ImMax(1.0f, Available - ButtonWidth - Gap)
-			                             : ImMax(3.0f, Available - 3.0f * ButtonWidth - 5.0f * Gap);
-			ImGui::PushMultiItemsWidths(bStackAxes ? 1 : 3, ValueWidth);
-			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2{Gap, ImGui::GetStyle().ItemSpacing.y});
-			ImGui::PushFont(boldFont);
-
-			isVectorChanged |= DrawAxisControl("X", _values[0], 0.1f, 0.0f, 0.0f, _resetValue, EditorColor::AxisX);
-
-			ImGui::PopItemWidth();
-
-			if (bStackAxes)
-				ImGui::PushItemWidth(ValueWidth);
-			else
-				ImGui::SameLine();
-			isVectorChanged |= DrawAxisControl("Y", _values[1], 0.1f, 0.0f, 0.0f, _resetValue, EditorColor::AxisY);
-
-			ImGui::PopItemWidth();
-
-			if (bStackAxes)
-				ImGui::PushItemWidth(ValueWidth);
-			else
-				ImGui::SameLine();
-			isVectorChanged |= DrawAxisControl("Z", _values[2], 0.1f, 0.0f, 0.0f, _resetValue, EditorColor::AxisZ);
-
-			ImGui::PopItemWidth();
-
-			ImGui::PopFont();
-			ImGui::PopStyleVar();
-			if (bUseOwnTable)
-			{
-				EndPropertyGridTable();
-			}
-		}
-
-		ImGui::PopID();
-
-		return isVectorChanged;
+		const bool Mixed[3] = {};
+		bool AxisChanged[3] = {};
+		return DrawMultiVector3Controller(Label, Values, Mixed, AxisChanged, ResetValue, ColumnWidth);
 	}
 
-	// FRotator의 V는 (Pitch, Yaw, Roll) 순서지만 엔진은 Roll=X, Pitch=Y, Yaw=Z축이므로
-	// X/Y/Z 칸이 실제 회전축과 맞도록 재배열해 편집한다.
 	bool DrawRotatorAsXYZ(const FString& _label, FRotator& _rotator)
 	{
 		float Euler[3] = {_rotator.Roll, _rotator.Pitch, _rotator.Yaw};
@@ -403,9 +325,11 @@ namespace DetailsPrivate
 	    const bool Mixed[3],
 	    bool OutAxisChanged[3],
 	    float ResetValue,
-	    float ColumnWidth)
+	    float ColumnWidth,
+	    const FPropertyMeta* Meta)
 	{
 		(void)ColumnWidth;
+		const FDragSettings Drag = GetDragSettings(Meta ? *Meta : FPropertyMeta{}, 0.1f);
 		OutAxisChanged[0] = OutAxisChanged[1] = OutAxisChanged[2] = false;
 		ImGuiIO& IO = ImGui::GetIO();
 		auto BoldFont = IO.FontDefault ? IO.FontDefault : IO.Fonts->Fonts[0];
@@ -431,21 +355,21 @@ namespace DetailsPrivate
 			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2{Gap, ImGui::GetStyle().ItemSpacing.y});
 			ImGui::PushFont(BoldFont);
 
-			OutAxisChanged[0] = DrawMultiAxisControl("X", Values[0], Mixed[0], 0.1f, 0.0f, 0.0f, ResetValue, EditorColor::AxisX);
+			OutAxisChanged[0] = DrawMultiAxisControl("X", Values[0], Mixed[0], Drag.Speed, Drag.Min, Drag.Max, ResetValue, EditorColor::AxisX);
 			ImGui::PopItemWidth();
 
 			if (bStackAxes)
 				ImGui::PushItemWidth(ValueWidth);
 			else
 				ImGui::SameLine();
-			OutAxisChanged[1] = DrawMultiAxisControl("Y", Values[1], Mixed[1], 0.1f, 0.0f, 0.0f, ResetValue, EditorColor::AxisY);
+			OutAxisChanged[1] = DrawMultiAxisControl("Y", Values[1], Mixed[1], Drag.Speed, Drag.Min, Drag.Max, ResetValue, EditorColor::AxisY);
 			ImGui::PopItemWidth();
 
 			if (bStackAxes)
 				ImGui::PushItemWidth(ValueWidth);
 			else
 				ImGui::SameLine();
-			OutAxisChanged[2] = DrawMultiAxisControl("Z", Values[2], Mixed[2], 0.1f, 0.0f, 0.0f, ResetValue, EditorColor::AxisZ);
+			OutAxisChanged[2] = DrawMultiAxisControl("Z", Values[2], Mixed[2], Drag.Speed, Drag.Min, Drag.Max, ResetValue, EditorColor::AxisZ);
 			ImGui::PopItemWidth();
 
 			bAnyChanged = OutAxisChanged[0] || OutAxisChanged[1] || OutAxisChanged[2];

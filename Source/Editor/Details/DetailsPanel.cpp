@@ -216,67 +216,7 @@ void FDetailsPanel::DrawShadowPreview()
 
 void FDetailsPanel::CommitPendingObjectEdit()
 {
-	if (!bPendingEditCommit)
-	{
-		return;
-	}
-	bPendingEditCommit = false;
-
-	TArray<FPendingObjectEditSnapshot> Snapshots = std::move(PendingEditSnapshots);
-	PendingEditSnapshots.Empty();
-
-	if (!UndoHistory || !UndoHistory->CanRecord() || !World || Snapshots.IsEmpty())
-	{
-		return;
-	}
-
-	TArray<TUniquePtr<IEditorUndoCommand>> Commands;
-	TArray<FName> EditedActorNames;
-	for (FPendingObjectEditSnapshot& Snap : Snapshots)
-	{
-		if (Snap.BeforeBytes.IsEmpty())
-		{
-			continue;
-		}
-		AActor* Actor = EditorUndoUtils::FindActorByName(World, Snap.ActorName);
-		if (!Actor)
-		{
-			continue;
-		}
-		UObject* TargetObj = Snap.ComponentName.IsNone()
-		                         ? static_cast<UObject*>(Actor)
-		                         : static_cast<UObject*>(Actor->FindComponentByName(Snap.ComponentName));
-		if (!TargetObj)
-		{
-			continue;
-		}
-
-		TArray<uint8> AfterBytes;
-		if (EditorUndoUtils::CaptureObjectBytes(TargetObj, AfterBytes) && !(AfterBytes == Snap.BeforeBytes))
-		{
-			if (EditedActorNames.Find(Snap.ActorName) == INDEX_NONE)
-			{
-				EditedActorNames.Add(Snap.ActorName);
-			}
-			const char* Desc = Snap.ComponentName.IsNone() ? "Edit Actor Property" : "Edit Component Property";
-			Commands.Add(EditorUndoUtils::MakeObjectBytesCommand(
-			    Desc,
-			    Snap.ActorName,
-			    Snap.ComponentName,
-			    std::move(Snap.BeforeBytes),
-			    std::move(AfterBytes)));
-		}
-	}
-
-	if (Commands.Num() == 1)
-	{
-		UndoHistory->Push(std::move(Commands[0]));
-	}
-	else if (Commands.Num() > 1)
-	{
-		UndoHistory->Push(EditorUndoUtils::MakeCompositeCommand(
-		    "Edit Multiple Properties", std::move(Commands), EditedActorNames, EditedActorNames));
-	}
+	PropertyEdits.Commit();
 }
 
 void FDetailsPanel::OnRender()
@@ -285,12 +225,14 @@ void FDetailsPanel::OnRender()
 
 	ImGui::Begin("Details", GetOpenFlag());
 	bFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+	PropertyEdits.Configure(World, UndoHistory);
+	PropertyEdits.EndFrame();
+	FScopedPropertyEditSession EditSession(PropertyEdits);
 
 	if (TargetActors.Num() > 1)
 	{
 		TArray<UObject*> ActorObjs;
 		TArray<UObject*> RootCompObjs;
-		TArray<FPendingObjectEditSnapshot> FrameBefore;
 		for (AActor* Actor : TargetActors)
 		{
 			if (!Actor)
@@ -304,76 +246,6 @@ void FDetailsPanel::OnRender()
 			if (Root)
 			{
 				RootCompObjs.Add(Root);
-			}
-		}
-
-		// 다중 선택 대상 집합이 이전 대기 편집과 다르면 먼저 커밋한다.
-		if (bPendingEditCommit)
-		{
-			bool bMatchesTracked = true;
-			for (const FPendingObjectEditSnapshot& Snap : PendingEditSnapshots)
-			{
-				if (Snap.ComponentName.IsNone())
-				{
-					bool bFound = false;
-					for (AActor* A : TargetActors)
-					{
-						if (A && A->GetFName() == Snap.ActorName)
-						{
-							bFound = true;
-							break;
-						}
-					}
-					if (!bFound)
-					{
-						bMatchesTracked = false;
-						break;
-					}
-				}
-			}
-			if (!bMatchesTracked)
-				CommitPendingObjectEdit();
-		}
-
-		const bool bAllInWorld = [&]()
-		{
-			for (AActor* A : TargetActors)
-			{
-				if (!A || A->GetWorld() != World)
-					return false;
-			}
-			return true;
-		}();
-		const bool bCanCaptureBefore = UndoHistory && UndoHistory->CanRecord() && bAllInWorld &&
-		                               !bPendingEditCommit &&
-		                               (bFocused || ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows) ||
-		                                ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId));
-
-		if (bCanCaptureBefore)
-		{
-			for (AActor* A : TargetActors)
-			{
-				if (!A)
-					continue;
-				FPendingObjectEditSnapshot ActorSnap;
-				ActorSnap.ActorName = A->GetFName();
-				if (EditorUndoUtils::CaptureObjectBytes(A, ActorSnap.BeforeBytes))
-				{
-					FrameBefore.Add(std::move(ActorSnap));
-				}
-				USceneComponent* Root = A->GetRootComponent();
-				while (Root && Root->IsHiddenInDetails())
-					Root = Root->GetAttachParent();
-				if (Root)
-				{
-					FPendingObjectEditSnapshot CompSnap;
-					CompSnap.ActorName = A->GetFName();
-					CompSnap.ComponentName = Root->GetFName();
-					if (EditorUndoUtils::CaptureObjectBytes(Root, CompSnap.BeforeBytes))
-					{
-						FrameBefore.Add(std::move(CompSnap));
-					}
-				}
 			}
 		}
 
@@ -409,35 +281,6 @@ void FDetailsPanel::OnRender()
 			FDetailCustomizationRegistry::CustomizeMultiDetails(RootCompObjs, CustomFont);
 			ImGui::PopID();
 		}
-
-		if (bCanCaptureBefore && !FrameBefore.IsEmpty())
-		{
-			bool bAnyChanged = false;
-			for (const FPendingObjectEditSnapshot& Snap : FrameBefore)
-			{
-				AActor* A = EditorUndoUtils::FindActorByName(World, Snap.ActorName);
-				UObject* TargetObj = A ? (Snap.ComponentName.IsNone()
-				                              ? static_cast<UObject*>(A)
-				                              : static_cast<UObject*>(A->FindComponentByName(Snap.ComponentName)))
-				                       : nullptr;
-				TArray<uint8> AfterBytes;
-				if (TargetObj && EditorUndoUtils::CaptureObjectBytes(TargetObj, AfterBytes) && !(AfterBytes == Snap.BeforeBytes))
-				{
-					bAnyChanged = true;
-					break;
-				}
-			}
-			if (bAnyChanged)
-			{
-				PendingEditSnapshots = std::move(FrameBefore);
-				bPendingEditCommit = true;
-			}
-		}
-
-		if (bPendingEditCommit && !ImGui::IsAnyItemActive())
-		{
-			CommitPendingObjectEdit();
-		}
 	}
 	else if (TargetActor)
 	{
@@ -453,34 +296,9 @@ void FDetailsPanel::OnRender()
 
 		DrawActorHeader(TargetActor, TargetComponent, UndoHistory);
 		DrawCompoenetList(TargetActor, TargetComponent);
+		if (SelectCandidateComponent != TargetComponent)
+			PropertyEdits.Commit();
 		ImGui::Separator();
-
-		const FName CurrentActorName = TargetActor->GetFName();
-		const FName CurrentCompName = TargetComponent ? TargetComponent->GetFName() : FName();
-		if (bPendingEditCommit)
-		{
-			const bool bMatchesSingle = PendingEditSnapshots.Num() <= 2 && !PendingEditSnapshots.IsEmpty() && PendingEditSnapshots[0].ActorName == CurrentActorName && (PendingEditSnapshots.Num() == 1 ? (PendingEditSnapshots[0].ComponentName == FName() || PendingEditSnapshots[0].ComponentName == CurrentCompName) : (PendingEditSnapshots[1].ComponentName == CurrentCompName));
-			if (!bMatchesSingle)
-			{
-				CommitPendingObjectEdit();
-			}
-		}
-
-		const bool bCanCaptureBefore = UndoHistory && UndoHistory->CanRecord() && TargetActor->GetWorld() == World &&
-		                               !bPendingEditCommit &&
-		                               (bFocused || ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows) ||
-		                                ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId));
-
-		TArray<uint8> FrameBeforeActorBytes;
-		TArray<uint8> FrameBeforeCompBytes;
-		if (bCanCaptureBefore)
-		{
-			EditorUndoUtils::CaptureObjectBytes(TargetActor, FrameBeforeActorBytes);
-			if (TargetComponent)
-			{
-				EditorUndoUtils::CaptureObjectBytes(TargetComponent, FrameBeforeCompBytes);
-			}
-		}
 
 		// 액터 -> 컴포넌트 순으로, 클래스별 프로퍼티 표시
 		ImGui::PushID(TargetActor);
@@ -503,36 +321,6 @@ void FDetailsPanel::OnRender()
 			ImGui::PopID();
 		}
 
-		if (bCanCaptureBefore)
-		{
-			TArray<uint8> FrameAfterActorBytes;
-			TArray<uint8> FrameAfterCompBytes;
-			EditorUndoUtils::CaptureObjectBytes(TargetActor, FrameAfterActorBytes);
-			if (TargetComponent)
-			{
-				EditorUndoUtils::CaptureObjectBytes(TargetComponent, FrameAfterCompBytes);
-			}
-
-			if (!(FrameAfterActorBytes == FrameBeforeActorBytes) || !(FrameAfterCompBytes == FrameBeforeCompBytes))
-			{
-				PendingEditSnapshots.Empty();
-				if (!(FrameAfterActorBytes == FrameBeforeActorBytes))
-				{
-					PendingEditSnapshots.Add({CurrentActorName, FName(), std::move(FrameBeforeActorBytes)});
-				}
-				if (TargetComponent && !(FrameAfterCompBytes == FrameBeforeCompBytes))
-				{
-					PendingEditSnapshots.Add({CurrentActorName, CurrentCompName, std::move(FrameBeforeCompBytes)});
-				}
-				bPendingEditCommit = true;
-			}
-		}
-
-		if (bPendingEditCommit && !ImGui::IsAnyItemActive())
-		{
-			CommitPendingObjectEdit();
-		}
-
 		if (PendingDeleteComponent)
 		{
 			if (DeleteCallback)
@@ -543,15 +331,14 @@ void FDetailsPanel::OnRender()
 			PendingDeleteComponent = nullptr;
 		}
 	}
-	else if (bPendingEditCommit)
-	{
-		CommitPendingObjectEdit();
-	}
+	PropertyEdits.EndFrame();
 	ImGui::End();
 }
 
 void FDetailsPanel::SelectComponent(UActorComponent* Component)
 {
+	if (TargetComponent != Component)
+		PropertyEdits.Commit();
 	if (!Component)
 	{
 		TargetComponent = nullptr;
@@ -898,6 +685,7 @@ void FDetailsPanel::TryReparent(USceneComponent* DroppedComponent, USceneCompone
 
 void FDetailsPanel::OnActorDestroyed(AActor* Actor)
 {
+	PropertyEdits.DiscardActor(Actor);
 	if (!Actor)
 	{
 		return;
@@ -933,8 +721,6 @@ void FDetailsPanel::OnActorDestroyed(AActor* Actor)
 
 	if (TargetActor == Actor)
 	{
-		bPendingEditCommit = false;
-		PendingEditSnapshots.Empty();
 		TargetActor = TargetActors.IsEmpty() ? nullptr : TargetActors.Last();
 		TargetComponent = TargetActor ? TargetActor->GetRootComponent() : nullptr;
 	}

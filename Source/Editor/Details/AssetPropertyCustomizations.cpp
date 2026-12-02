@@ -1,5 +1,6 @@
 #include "EnginePCH.h"
 #include "Editor/Details/DetailsPrivate.h"
+#include "Editor/Details/PropertyEditSession.h"
 
 // 에셋 참조 프로퍼티의 슬롯과 피커 (UE의 IPropertyTypeCustomization / SObjectPropertyEntryBox에 해당).
 namespace DetailsPrivate
@@ -86,12 +87,14 @@ namespace DetailsPrivate
 		return bChanged;
 	}
 
-	void DrawFontSlot(UObject* Owner, UFont** FontPtr)
+	bool DrawFontPicker(UFont* Current, bool bMixed, const std::function<void(UFont*)>& OnPick)
 	{
-		UFont* Current = *FontPtr;
+		bool bChanged = false;
+		if (bMixed)
+			Current = nullptr;
 
 		FString CurrentPath = Current ? Current->GetPath() : "";
-		FString CurrentFileName = Current ? GetAssetDisplayName(CurrentPath) : "None";
+		FString CurrentFileName = bMixed ? "Multiple Values" : (Current ? GetAssetDisplayName(CurrentPath) : "None");
 
 		ImGui::SetNextItemWidth(-1.0f);
 
@@ -103,6 +106,12 @@ namespace DetailsPrivate
 
 		if (bOpen)
 		{
+			if (ImGui::Selectable("None", !bMixed && !Current) && (bMixed || Current))
+			{
+				OnPick(nullptr);
+				bChanged = true;
+			}
+
 			for (TObjectIterator<UFont> Itr; Itr; ++Itr)
 			{
 				bool bSelected = (*Itr == Current);
@@ -119,11 +128,8 @@ namespace DetailsPrivate
 						ImGui::SetTooltip("%s", ItemPath.c_str());
 					}
 
-					// 메모리를 직접 바꾸지 않고 SetFont를 거친다
-					if (UTextRenderComponent* TextComponent = Cast<UTextRenderComponent>(Owner))
-						TextComponent->SetFont(*Itr);
-					else
-						*FontPtr = *Itr;
+					OnPick(*Itr);
+					bChanged = true;
 				}
 				ImGui::PopID();
 				if (bSelected)
@@ -138,10 +144,8 @@ namespace DetailsPrivate
 				{
 					if (UFont* Font = UAssetManager::GetAssetByPath<UFont>(ItemPath))
 					{
-						if (UTextRenderComponent* TextComponent = Cast<UTextRenderComponent>(Owner))
-							TextComponent->SetFont(Font);
-						else
-							*FontPtr = Font;
+						OnPick(Font);
+						bChanged = true;
 					}
 				}
 				if (ImGui::IsItemHovered())
@@ -152,6 +156,7 @@ namespace DetailsPrivate
 			}
 			ImGui::EndCombo();
 		}
+		return bChanged;
 	}
 
 	FPropertyEditor::FAssetSlotCallbacks& GetAssetSlotCallbacks()
@@ -198,24 +203,23 @@ namespace DetailsPrivate
 	}
 
 	// UE의 에셋 슬롯과 같은 모양: 왼쪽 썸네일(끌어다 놓기, 더블클릭으로 에디터 열기) + 오른쪽 드롭다운.
-	void DrawMeshSlot(UObject* Owner, UStaticMesh** StaticMeshPtr)
+	bool DrawMeshPicker(UStaticMesh* Current, bool bMixed, const std::function<void(UStaticMesh*)>& OnPick)
 	{
-		UStaticMesh* Current = *StaticMeshPtr;
+		bool bChanged = false;
+		if (bMixed)
+			Current = nullptr;
 		const FString CurrentPath = Current ? Current->GetPath() : "";
-		const FString CurrentFileName = Current ? GetAssetDisplayName(CurrentPath) : "None";
+		const FString CurrentFileName = bMixed ? "Multiple Values" : (Current ? GetAssetDisplayName(CurrentPath) : "None");
 		const FPropertyEditor::FAssetSlotCallbacks& Callbacks = GetAssetSlotCallbacks();
 
 		auto Assign = [&](UStaticMesh* Mesh)
 		{
-			if (Mesh == Current)
+			if (!bMixed && Mesh == Current)
 			{
 				return;
 			}
-			// 메모리를 직접 바꾸지 않고 SetStaticMesh를 거친다
-			if (UStaticMeshComponent* MeshComponent = Cast<UStaticMeshComponent>(Owner))
-				MeshComponent->SetStaticMesh(Mesh);
-			else
-				*StaticMeshPtr = Mesh;
+			OnPick(Mesh);
+			bChanged = true;
 		};
 		auto AcceptMeshDrop = [&]()
 		{
@@ -305,7 +309,7 @@ namespace DetailsPrivate
 			{
 				Callbacks.Open(CurrentPath);
 			}
-			if (ImGui::MenuItem("Clear", nullptr, false, Current != nullptr))
+			if (ImGui::MenuItem("Clear", nullptr, false, bMixed || Current != nullptr))
 			{
 				Assign(nullptr);
 			}
@@ -383,6 +387,7 @@ namespace DetailsPrivate
 			ImGui::EndCombo();
 		}
 		ImGui::EndGroup();
+		return bChanged;
 	}
 
 	// 콘텐츠 폴더의 에셋 파일을 고르는 콤보박스 (드래그 앤 드롭 지원).
@@ -566,6 +571,7 @@ namespace DetailsPrivate
 			return false;
 		}
 
+		FScopedPropertyEdit Change;
 		Override = EnsureMaterialOverride(MeshComponent, MaterialSlot, Effective, Override);
 		if (!Override)
 		{
@@ -582,8 +588,10 @@ namespace DetailsPrivate
 	}
 
 	bool DrawTexturePicker(UTexture2D* Current, const char* Label,
-	                       const std::function<void(UTexture2D*)>& OnPick)
+	                       const std::function<void(UTexture2D*)>& OnPick, bool bMixed)
 	{
+		if (bMixed)
+			Current = nullptr;
 		const float ThumbnailSize{EditorStyle::Scale(64.0f)};
 		const float ItemThumbnailSize{EditorStyle::Scale(24.0f)};
 
@@ -607,7 +615,7 @@ namespace DetailsPrivate
 			if (const ImGuiPayload* Payload{ImGui::AcceptDragDropPayload(EditorDragDrop::Texture)})
 			{
 				UTexture2D* DroppedTexture{*static_cast<UTexture2D**>(Payload->Data)};
-				if (DroppedTexture != Current)
+				if (bMixed || DroppedTexture != Current)
 				{
 					OnPick(DroppedTexture);
 					bChanged = true;
@@ -617,7 +625,7 @@ namespace DetailsPrivate
 		}
 
 		const FString CurrentPath{Current ? Current->GetPath() : ""};
-		const FString CurrentFileName{Current ? GetAssetDisplayName(CurrentPath) : "None"};
+		const FString CurrentFileName{bMixed ? "Multiple Values" : (Current ? GetAssetDisplayName(CurrentPath) : "None")};
 
 		ImGui::SetNextItemWidth(-1.0f);
 		const bool bOpen{ImGui::BeginCombo(Label, CurrentFileName.c_str())};
@@ -628,7 +636,7 @@ namespace DetailsPrivate
 
 		if (bOpen)
 		{
-			if (ImGui::Selectable("None", Current == nullptr) && Current != nullptr)
+			if (ImGui::Selectable("None", !bMixed && Current == nullptr) && (bMixed || Current != nullptr))
 			{
 				OnPick(nullptr);
 				bChanged = true;
@@ -643,7 +651,7 @@ namespace DetailsPrivate
 					continue;
 				}
 
-				const bool bSelected{ItemTexture == Current};
+				const bool bSelected{!bMixed && ItemTexture == Current};
 				const FString ItemPath{ItemTexture->GetPath()};
 				const FString ItemFileName{GetAssetDisplayName(ItemPath)};
 
@@ -733,8 +741,10 @@ namespace DetailsPrivate
 	// UE 머티리얼 슬롯과 같은 모양: 왼쪽 3D 썸네일(끌어다 놓기, 더블클릭으로 머티리얼 에디터) + 오른쪽 드롭다운(검색·항목별 썸네일).
 	// 바뀌면 OnPick(nullptr 포함)을 부르고 true. bShowReset이면 메뉴에 Reset(메시 기본값으로)을 둔다.
 	bool DrawMaterialAssetSlot(UMaterial* Current, const char* Id, const std::function<void(UMaterial*)>& OnPick,
-	                           bool bShowReset, const std::function<void()>& OnReset)
+	                           bool bShowReset, const std::function<void()>& OnReset, bool bMixed)
 	{
+		if (bMixed)
+			Current = nullptr;
 		bool bChanged = false;
 		const FPropertyEditor::FAssetSlotCallbacks& Callbacks = GetAssetSlotCallbacks();
 		const FString CurrentPath = Current ? Current->GetPath() : "";
@@ -805,7 +815,10 @@ namespace DetailsPrivate
 			DrawList->AddRectFilled(ImVec2(Min.x, Max.y - Stripe), Max, EditorColor::AssetMaterial, Rounding, ImDrawFlags_RoundCornersBottom);
 			DrawList->AddRect(Min, Max, ImGui::GetColorU32(bHovered ? ImGuiCol_ButtonHovered : ImGuiCol_Border), Rounding);
 		};
-		auto Thumbnail = [&](const FString& Path) { return (!Path.empty() && Callbacks.Thumbnail) ? Callbacks.Thumbnail(Path) : ImTextureID_Invalid; };
+		auto Thumbnail = [&](const FString& Path)
+		{
+			return (!Path.empty() && Callbacks.Thumbnail) ? Callbacks.Thumbnail(Path) : ImTextureID_Invalid;
+		};
 
 		ImDrawList* DrawList = ImGui::GetWindowDrawList();
 		DrawTile(DrawList, TileMin, TileSize, Thumbnail(BasePath), Current, bTileHovered);
@@ -817,7 +830,7 @@ namespace DetailsPrivate
 		if (ComboOffset > 0.0f)
 			ImGui::Dummy(ImVec2(0.0f, ComboOffset));
 		ImGui::SetNextItemWidth(-1.0f);
-		const bool bOpen = ImGui::BeginCombo("##Material", GetMaterialDisplayName(Current).c_str(), ImGuiComboFlags_HeightLarge);
+		const bool bOpen = ImGui::BeginCombo("##Material", (bMixed ? FString("Multiple Values") : GetMaterialDisplayName(Current)).c_str(), ImGuiComboFlags_HeightLarge);
 		if (ImGui::IsItemHovered() && !BasePath.empty() && !ImGui::GetDragDropPayload())
 			ImGui::SetTooltip("%s", BasePath.c_str());
 		AcceptDrop();
@@ -825,6 +838,8 @@ namespace DetailsPrivate
 		if (bOpen)
 		{
 			ImGui::SeparatorText("Current Asset");
+			if (ImGui::MenuItem("Clear", nullptr, false, bMixed || Current != nullptr))
+				Pick(nullptr);
 			if (ImGui::MenuItem("Edit", nullptr, false, bCanEdit))
 				Callbacks.Open(BasePath);
 			if (bShowReset && ImGui::MenuItem("Reset to Mesh Default") && OnReset)
@@ -895,67 +910,4 @@ namespace DetailsPrivate
 		return "Custom";
 	}
 
-	// 머티리얼 렌더 상태(Blend Mode, Shading Model, Two Sided, Mask Clip) 줄. 표 안에서 부른다.
-	// Edit은 바꿀 머티리얼(필요하면 덮어쓰기 인스턴스를 만든다)을 돌려준다.
-	void DrawMaterialRenderStateRows(UMaterial*& Effective, const std::function<UMaterial*()>& Edit)
-	{
-		auto Row = [](const char* Label)
-		{
-			ImGui::TableNextRow();
-			ImGui::TableSetColumnIndex(0);
-			DrawPropertyGridLabel(Label);
-			ImGui::TableSetColumnIndex(1);
-			ImGui::SetNextItemWidth(-1.0f);
-		};
-
-		Row("Blend Mode");
-		const char* BlendItems[] = {"Opaque", "Masked", "Translucent", "Additive"};
-		int BlendIndex = Effective ? static_cast<int>(Effective->BlendMode) : 0;
-		if (ImGui::Combo("##BlendMode", &BlendIndex, BlendItems, IM_ARRAYSIZE(BlendItems)))
-		{
-			if (UMaterial* Target = Edit())
-			{
-				Target->BlendMode = static_cast<EMaterialBlendMode>(BlendIndex);
-				Target->SyncLegacyStates();
-				Effective = Target;
-			}
-		}
-
-		if (Effective && Effective->IsMasked())
-		{
-			Row("Mask Clip");
-			float Clip = Effective->OpacityMaskClipValue;
-			if (ImGui::DragFloat("##MaskClip", &Clip, 0.01f, 0.0f, 1.0f, "%.3f"))
-			{
-				if (UMaterial* Target = Edit())
-				{
-					Target->OpacityMaskClipValue = std::clamp(Clip, 0.0f, 1.0f);
-					Effective = Target;
-				}
-			}
-		}
-
-		Row("Shading Model");
-		const char* ShadingItems[] = {"Default Lit", "Unlit"};
-		int ShadingIndex = Effective ? static_cast<int>(Effective->ShadingModel) : 0;
-		if (ImGui::Combo("##ShadingModel", &ShadingIndex, ShadingItems, IM_ARRAYSIZE(ShadingItems)))
-		{
-			if (UMaterial* Target = Edit())
-			{
-				Target->ShadingModel = static_cast<EMaterialShadingModel>(ShadingIndex);
-				Effective = Target;
-			}
-		}
-
-		Row("Two Sided");
-		bool bTwoSided = Effective && Effective->bTwoSided;
-		if (ImGui::Checkbox("##TwoSided", &bTwoSided))
-		{
-			if (UMaterial* Target = Edit())
-			{
-				Target->bTwoSided = bTwoSided;
-				Effective = Target;
-			}
-		}
-	}
 }

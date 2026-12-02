@@ -1,5 +1,6 @@
 #include "EnginePCH.h"
 #include "Editor/Details/DetailCustomization.h"
+#include "Editor/Details/PropertyEditSession.h"
 #include "UObject/Object.h"
 #include "UObject/Class.h"
 
@@ -33,22 +34,23 @@ namespace FDetailCustomizationRegistry
 	{
 		if (!Object)
 			return;
-		for (FClassLayout& Layout : GetLayouts())
-			if (Object->IsA(Layout.Class))
-				Layout.Customization->CustomizeDetails(*Object, CustomFont);
+		TArray<UObject*> Objects;
+		Objects.Add(Object);
+		CustomizeMultiDetails(Objects, CustomFont);
 	}
 
 	void CustomizeMultiDetails(const TArray<UObject*>& Objects, ImFont* CustomFont)
 	{
 		if (Objects.IsEmpty())
 			return;
+		FScopedPropertyTargets Targets(Objects);
 		for (FClassLayout& Layout : GetLayouts())
 		{
 			bool bAll = true;
 			for (UObject* Object : Objects)
 				bAll = bAll && Object && Object->IsA(Layout.Class);
 			if (bAll)
-				Layout.Customization->CustomizeMultiDetails(Objects, CustomFont);
+				Layout.Customization->CustomizeDetails(Objects, CustomFont);
 		}
 	}
 }
