@@ -17,6 +17,7 @@
 #include "UObject/UObjectIterator.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Engine/GameplayStatics.h"
 #include <format>
 #include <memory>
 #include <utility>
@@ -859,6 +860,27 @@ void FOutputLogPanel::RegisterCommands()
 			return true;
 	    });
 
+	// 레벨 전환. 에디터는 PIE 월드의 TravelURL만 처리하므로 Play 중에만 동작한다.
+	Add("OPEN", "OPEN <MapName> [PlayerStartTag]", [](const TArray<FString>& Args, const FString&)
+	    {
+			if (Args.Num() < 2 || Args.Num() > 3)
+				return false;
+
+			const FWorldContext* Context = GEditor && GEditor->GetPIEState() == EPIEState::Playing
+				? GEditor->GetWorldContextFromType(EWorldType::PIE) : nullptr;
+			UWorld* World = Context ? Context->World() : nullptr;
+			if (!World)
+			{
+				FLog::Log(ELogVerbosity::Warning, "[OpenLevel] Play 중에만 사용할 수 있습니다.");
+				return true;
+			}
+
+			const FString Tag = Args.Num() == 3 ? Args[2] : FString();
+			UGameplayStatics::OpenLevel(World, Args[1], FName(Tag));
+			FLog::Log(ELogVerbosity::Info, "[OpenLevel] {} (Tag: {})", Args[1], Tag.empty() ? FString("None") : Tag);
+			return true;
+	    });
+
 	Add("HISTORY", "HISTORY", [this](const TArray<FString>&, const FString&)
 	    {
 			const int32 First = std::max(History.Num() - 10, 0);
@@ -930,6 +952,7 @@ void FOutputLogPanel::RegisterCommands()
 	RegisterSuggestion("Cmd", "HELP", "HELP", "Show command list");
 	RegisterSuggestion("Cmd", "CLEAR", "CLEAR", "Clear output log");
 	RegisterSuggestion("Cmd", "HISTORY", "HISTORY", "Show recent commands");
+	RegisterSuggestion("Cmd", "OPEN", "OPEN ", "<MapName> [PlayerStartTag] Open level (PIE)");
 
 	RegisterSuggestion("Stat", "FPS", "STAT FPS", "Frame rate overlay");
 	RegisterSuggestion("Stat", "MEMORY", "STAT MEMORY", "Memory usage overlay");
