@@ -21,6 +21,13 @@ struct FRenderStats
 	uint32 DrawCalls = 0;
 	uint64 Triangles = 0;
 
+	// Main-view Landscape only: hidden/unready proxies are excluded from Total.
+	uint32 LandscapeTotalChunks = 0;
+	uint32 LandscapeVisibleChunks = 0;
+	uint32 LandscapeMainDrawCalls = 0;
+	bool bLandscapeFrustumCulling = true;
+	TArray<const FPrimitiveSceneProxy*> LandscapeDrawnProxies;
+
 	uint32 DirectionalCount = 0;
 	uint32 PointCount = 0;
 	uint32 SpotCount = 0;

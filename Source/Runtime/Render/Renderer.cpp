@@ -1,5 +1,6 @@
 #include "EnginePCH.h"
 #include "Render/Renderer.h"
+#include "Render/SceneRenderData.h"
 #include "Render/RenderCommand.h"
 #include <algorithm>
 #include <chrono>
@@ -92,7 +93,7 @@ void FRenderer::BindObject(const FMeshDrawBatch& Batch, const FMeshDrawBatch::FI
 	}
 }
 
-void FRenderer::DrawMeshes(std::span<const FMeshDrawBatch> Batches)
+void FRenderer::DrawMeshes(std::span<const FMeshDrawBatch> Batches, FRenderStats* MainViewStats)
 {
 	uint32 PreviousTextureCount = 0;
 	for (const FMeshDrawBatch& Batch : Batches)
@@ -112,6 +113,13 @@ void FRenderer::DrawMeshes(std::span<const FMeshDrawBatch> Batches)
 				RenderCommand::DrawIndexedInstanced(Item.IndexCount, Item.InstanceCount, Item.StartIndex);
 			else
 				RenderCommand::DrawIndexed(Item.IndexCount, Item.StartIndex);
+			if (MainViewStats && Item.IndexCount > 0 &&
+			    Batch.VertexFactory->GetType() == EVertexFactoryType::Landscape)
+			{
+				++MainViewStats->LandscapeMainDrawCalls;
+				if (Item.Proxy)
+					MainViewStats->LandscapeDrawnProxies.AddUnique(Item.Proxy);
+			}
 		}
 	}
 }
