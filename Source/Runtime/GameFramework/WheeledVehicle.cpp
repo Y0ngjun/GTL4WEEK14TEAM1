@@ -127,6 +127,27 @@ void AWheeledVehicle::UpdateWheelVisuals()
 	}
 }
 
+void AWheeledVehicle::AddCameraOrbitInput(float YawDelta, float PitchDelta)
+{
+	if (!SpringArm || (YawDelta == 0.0f && PitchDelta == 0.0f))
+		return;
+	// 스프링 암은 차의 Yaw만 물려받으므로(bInheritYaw) 상대 Yaw는 차 기준 오프셋, 상대 Pitch는 그대로 시선 Pitch다.
+	FRotator Rotation = SpringArm->GetRelativeRotation();
+	Rotation.Yaw += YawDelta;
+	Rotation.Pitch = FMath::Clamp(Rotation.Pitch + PitchDelta, CameraMinPitch, CameraMaxPitch);
+	Rotation.Roll = 0.0f;
+	SpringArm->SetRelativeRotation(Rotation);
+}
+
+void AWheeledVehicle::AddCameraZoomInput(float Notches)
+{
+	if (!SpringArm || Notches == 0.0f)
+		return;
+	// 한 칸에 15%씩. 곱으로 바꿔서 가까울 때는 조금, 멀 때는 많이 움직인다.
+	SpringArm->TargetArmLength = FMath::Clamp(SpringArm->TargetArmLength * std::pow(0.85f, Notches),
+	                                          CameraMinArmLength, CameraMaxArmLength);
+}
+
 FVector AWheeledVehicle::GetVelocity() const
 {
 	return Chassis ? Chassis->GetPhysicsLinearVelocity() : FVector::ZeroVector;

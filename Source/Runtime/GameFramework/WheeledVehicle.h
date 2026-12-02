@@ -43,6 +43,21 @@ public:
 	// 차체 도색 색을 바꾼다. 도색할 부위는 자식 클래스가 정한다 (기본은 아무 일도 하지 않는다).
 	virtual void SetBodyColor(const FLinearColor& Color) {}
 
+	// 추적 카메라를 차 주위로 돌린다 (도). Yaw는 차 진행 방향 기준 오프셋, Pitch는 +가 내려다본다.
+	// 컨트롤러가 마우스 입력으로 부른다. ControlRotation은 쓰지 않는다 (차가 돌면 카메라도 같이 돈다).
+	void AddCameraOrbitInput(float YawDelta, float PitchDelta);
+	// 휠 칸 수만큼 카메라를 당기거나(+) 민다(-).
+	void AddCameraZoomInput(float Notches);
+
+	UPROPERTY(EditAnywhere)
+	float CameraMinPitch = -20.0f;
+	UPROPERTY(EditAnywhere)
+	float CameraMaxPitch = 75.0f;
+	UPROPERTY(EditAnywhere)
+	float CameraMinArmLength = 250.0f;
+	UPROPERTY(EditAnywhere)
+	float CameraMaxArmLength = 3000.0f;
+
 	static constexpr int32 NumWheels = 4;
 	// 바퀴 메시 규격. ApplyWheelRestPose가 이 크기를 기준으로 ShapeRadius/ShapeWidth에 맞춰 늘린다.
 	static constexpr float WheelMeshRadius = 100.0f;

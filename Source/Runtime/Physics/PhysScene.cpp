@@ -322,6 +322,12 @@ physx::PxScene* FPhysScene::GetPhysXScene() const
 	return IsInitialized() ? Impl->Scene : nullptr;
 }
 
+void FPhysScene::SetGravityZ(float GravityZ)
+{
+	if (IsInitialized())
+		Impl->Scene->setGravity(physx::PxVec3(0.0f, 0.0f, GravityZ));
+}
+
 physx::PxPhysics* FPhysScene::GetPhysics() const
 {
 	return IsInitialized() ? Impl->Physics : nullptr;

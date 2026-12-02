@@ -1,6 +1,8 @@
 #include "EnginePCH.h"
 #include "MovementComponent.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/WorldSettings.h"
+#include "Engine/World.h"
 
 void UMovementComponent::InitializeComponent()
 {
@@ -20,6 +22,10 @@ void UMovementComponent::InitializeComponent()
 void UMovementComponent::BeginPlay()
 {
 	Super::BeginPlay();
+	// 레벨이 중력을 정했으면(WorldSettings bGlobalGravitySet) 그 크기를 쓴다. 아니면 컴포넌트 값(기본 WorldGravity)을 그대로 둔다.
+	if (const UWorld* World = GetWorld())
+		if (const AWorldSettings* Settings = World->GetWorldSettings(); Settings && Settings->bGlobalGravitySet)
+			Gravity = -Settings->GlobalGravityZ;
 }
 
 void UMovementComponent::TickComponent(float DeltaTime)

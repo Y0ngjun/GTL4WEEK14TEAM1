@@ -1017,9 +1017,10 @@ void UEditorEngine::Tick(const float DeltaTime)
 			WheelDelta = 0;
 		}
 		// 게임 화면(또는 PIE 창) 위에서 굴린 휠은 에디터 카메라가 아니라 게임에 넘긴다.
+		// 게임이 마우스를 캡처한 동안에는 ImGui가 NoMouse라 hover 판정(HoveredViewIndex)이 항상 -1이므로 캡처 여부로도 넘긴다.
 		const bool bWheelForPIE =
 		    GameOwnedViewIndex != InvalidViewIndex &&
-		    (HoveredViewIndex == GameOwnedViewIndex ||
+		    (bGameMouseCaptured || HoveredViewIndex == GameOwnedViewIndex ||
 		     (IsPIEInWindow() && ::GetForegroundWindow() == PIEWindow->GetHandle()));
 		if (bWheelForPIE && WheelDelta != 0)
 		{

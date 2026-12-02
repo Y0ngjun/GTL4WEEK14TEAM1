@@ -844,6 +844,12 @@ AWorldSettings* UWorld::EnsureWorldSettings()
 	return SpawnActor<AWorldSettings>();
 }
 
+float UWorld::GetGravityZ() const
+{
+	const AWorldSettings* Settings = GetWorldSettings();
+	return Settings && Settings->bGlobalGravitySet ? Settings->GlobalGravityZ : -WorldGravity;
+}
+
 void UWorld::SetOnActorDestroyedCallback(FOnWorldActorDestroyed InCallback)
 {
 	GWorldActorDestroyedCallback = std::move(InCallback);
@@ -1308,7 +1314,10 @@ void UWorld::SetPreviewPhysicsEnabled(bool bEnabled)
 		return;
 	bPreviewPhysicsEnabled = bEnabled;
 	if (bEnabled && PhysicsScene)
+	{
 		PhysicsScene->ResetTime();
+		PhysicsScene->SetGravityZ(GetGravityZ());
+	}
 }
 
 void UWorld::BeginPlay()
@@ -1316,7 +1325,11 @@ void UWorld::BeginPlay()
 	if (!IsGameWorld() || bBegunPlay)
 		return;
 	if (PhysicsScene)
+	{
 		PhysicsScene->ResetTime();
+		// 레벨의 중력 설정(WorldSettings)을 물리 씬에 넣는다. 차량도 씬 중력으로 갱신한다.
+		PhysicsScene->SetGravityZ(GetGravityZ());
+	}
 
 	AWorldSettings* WorldSettings = GetWorldSettings();
 	UClass* GameModeClass = WorldSettings ? WorldSettings->DefaultGameMode.Get() : nullptr;

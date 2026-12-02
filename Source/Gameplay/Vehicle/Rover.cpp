@@ -82,6 +82,27 @@ ARover::ARover()
 	VehicleMovement->DifferentialSetup.FrontBias = 1.1f;
 	VehicleMovement->DifferentialSetup.RearBias = 1.1f;
 
+	// 엔진/변속기: 기본값(500 N·m, 4500 RPM, 5단, 최종비 4)은 이론 최고속도가 180 km/h를 넘고
+	// 700kg 차에는 토크가 너무 커서 바퀴가 헛돌며 미끄러진다. 토크와 회전수를 낮추고 3단으로 줄인다.
+	// 최고속도 ≈ (MaxRPM·2π/60) / (마지막 기어비·최종비) × 바퀴 반지름 = 377 / (1.4·5) × 0.388 m ≈ 21 m/s ≈ 75 km/h
+	FVehicleEngineData& Engine = VehicleMovement->EngineSetup;
+	Engine.MaxRPM = 3600.0f;
+	Engine.TorqueCurve.Keys.Empty();
+	Engine.TorqueCurve.AddKey(0.0f, 250.0f);
+	Engine.TorqueCurve.AddKey(1800.0f, 300.0f);
+	Engine.TorqueCurve.AddKey(3600.0f, 250.0f);
+	FVehicleTransmissionData& Transmission = VehicleMovement->TransmissionSetup;
+	Transmission.FinalRatio = 5.0f;
+	Transmission.ForwardGears.Empty();
+	for (const float Ratio : {3.0f, 2.0f, 1.4f})
+	{
+		FVehicleGearData Gear;
+		Gear.Ratio = Ratio;
+		Transmission.ForwardGears.Add(Gear);
+	}
+	// 입력이 없을 때 살짝 브레이크를 걸어 비탈에서 저절로 굴러 내려가지 않게 한다.
+	VehicleMovement->IdleBrakeInput = 0.3f;
+
 	TArray<FWheelSetup>& Setups = VehicleMovement->WheelSetups;
 	for (int32 Index = 0; Index < NumWheels && Index < Setups.Num(); ++Index)
 	{
@@ -97,6 +118,10 @@ ARover::ARover()
 		Wheel.SuspensionMaxDrop = 20.0f;
 		Wheel.SuspensionNaturalFrequency = 5.0f;
 		Wheel.SuspensionDampingRatio = 0.9f;
+		// 접지력: 마찰 곡선을 2.5배로 올리고 횡방향 강성을 높여 코너에서 옆으로 덜 미끄러지게 한다.
+		// 중력이 낮으면 바퀴를 누르는 힘이 줄어 접지력도 줄어드므로 그만큼 여유를 둔다.
+		Wheel.FrictionScale = 2.5f;
+		Wheel.LatStiffValue = 25.0f;
 	}
 
 	// 차가 승용차보다 작으니 카메라를 조금 당긴다.

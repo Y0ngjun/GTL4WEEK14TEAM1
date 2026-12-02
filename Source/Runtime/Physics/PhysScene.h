@@ -35,6 +35,8 @@ public:
 	bool IsInitialized() const;
 	physx::PxScene* GetPhysXScene() const;
 	physx::PxPhysics* GetPhysics() const;
+	// 씬 중력(cm/s², Z만). 기본은 -WorldGravity. 차량도 씬 중력으로 갱신하므로 같이 바뀐다.
+	void SetGravityZ(float GravityZ);
 	// UPhysicalMaterial마다 하나인 공유 PxMaterial을 돌려준다. 처음이면 만들고, 이미 있으면 현재 값(마찰, 반발)으로 맞춘다.
 	// nullptr이면 물리 재질을 지정하지 않은 기본 재질이다. 소유권은 씬이 가지므로 호출자는 release하지 않는다.
 	// 차량 마찰 표(8장)가 재질로 바닥 종류를 구분하려면 같은 재질이 같은 PxMaterial이어야 해서 공유한다.
