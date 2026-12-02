@@ -1,13 +1,14 @@
 -- 아군 챔피언/미니언/구조물의 합집합 시야. 미니맵과 대상 선택, 봇이 같은 판정을 쓴다.
 -- LineTrace로 벽 뒤를 가린다. 수풀 은신은 이 맵에 별도 수풀 판정 데이터가 없어 포함하지 않는다.
 local V = {}
+local Wards=Require("Content/Scripts/GarenDemoWards.lua")
 local Names={Blue="GarenPlayer",Red="GarenBot"}
 local function Distance(A,B) return FVector(A.x-B.x,A.y-B.y,0):Length() end
 function V.Init(Engine, Minions, Turrets) V.E,V.M,V.T=Engine,Minions,Turrets; V.Cache={}; V.Stamp=nil end
 function V.Clear() V.E,V.M,V.T=nil,nil,nil; V.Cache={} end
 function V.Visible(Team, At)
 	if not V.E then return true end
-	local Stamp=math.floor((V.M.Clock or 0)*10)
+	local Stamp=math.floor((V.M.Clock or 0)*10)..":"..Wards.Revision
 	if V.Stamp~=Stamp then V.Stamp=Stamp; V.Cache={} end
 	local Key=Team..":"..math.floor(At.x/80)..":"..math.floor(At.y/80)
 	if V.Cache[Key]~=nil then return V.Cache[Key] end
@@ -23,6 +24,7 @@ function V.Visible(Team, At)
 	if Actor and Actor:IsValid() and V.E.GetGameValue("GarenDemo."..Team..".Alive",0)>0.5 and Sees(Actor.Location,1350*1.8) then V.Cache[Key]=true; return true end
 	for _, M in ipairs(V.M.List) do if M.Team==Team and V.M.Alive(M) and Sees(M.Actor.Location,850*1.8) then V.Cache[Key]=true; return true end end
 	for _, T in ipairs(V.T.List) do if T.Team==Team and V.T.Alive(T) and Sees(T.Location+FVector(0,0,1200),1100*1.8) then V.Cache[Key]=true; return true end end
+	for _,Ward in ipairs(Wards.List) do if Ward.Team==Team and Sees(Ward.Location,Wards.Sight) then V.Cache[Key]=true;return true end end
 	V.Cache[Key]=false
 	return false
 end

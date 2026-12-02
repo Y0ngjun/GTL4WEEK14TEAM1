@@ -1,6 +1,10 @@
 -- 상점의 레이아웃/검색/선택/입력. HUD 생성기와 같은 디자인 좌표(높이 1080)를 사용한다.
 local Balance=Require("Content/Scripts/GarenDemoBalance.lua")
 local Shop={Width=1080,Height=690,Top=165}
+function Shop.HitGold(X,Y,Width)
+	local Left=Width/2-500+738
+	return X>=Left and X<=Left+216 and Y>=1033 and Y<=1067
+end
 Shop.Categories={"All","Attack","Defense","Consumable","Utility"}
 Shop.Tabs={"Recommended","All","Consumable"}
 function Shop.Init(S)
@@ -19,8 +23,21 @@ function Shop.Stats(Item)
 	if Item.Armor then Lines[#Lines+1]="+"..Item.Armor.." 방어력" end
 	if Item.Health then Lines[#Lines+1]="+"..Item.Health.." 최대 체력" end
 	if Item.Move then Lines[#Lines+1]="+"..Item.Move.." 이동 속도" end
+	if Item.Regen then Lines[#Lines+1]="5초당 체력 +"..Item.Regen*5 end
 	if Item.Heal then Lines[#Lines+1]="체력 +"..Item.Heal; Lines[#Lines+1]=Item.Duration.."초에 걸쳐 회복" end
 	return table.concat(Lines,"\n")
+end
+function Shop.Wrap(Text,Width)
+	local Out,Column={},0
+	-- 엔진은 utf8 표준 라이브러리를 열지 않는다. UTF-8 문자 바이트를 그대로 보존한다.
+	for Char in Text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+		local Size=#Char>=3 and 2 or 1
+		if Char=="\n" then Column=0
+		elseif Column+Size>(Width or 36) then Out[#Out+1]="\n";Column=0 end
+		Out[#Out+1]=Char
+		if Char~="\n" then Column=Column+Size end
+	end
+	return table.concat(Out)
 end
 function Shop.List(S)
 	local List={}
@@ -81,7 +98,7 @@ function Shop.Click(S,C,DX,DY,Width,Right)
 			return
 		end
 	end
-	for I=1,5 do
+	for I=1,6 do
 		if In(X,Y,98+(I-1)*64,575,54,54) then S.ShopInventorySlot=I; S.HUDNextUpdate=nil; return end
 	end
 	if In(X,Y,744,610,300,46) then Shop.Buy(S,C)
@@ -101,9 +118,11 @@ function Shop.Keys(S,C,E)
 	end
 	for I=1,#Balance.Items do
 		if E.IsKeyPressed(tostring(I)) then
-			if E.IsKeyDown("shift") then S.ShopInventorySlot=I; Shop.Sell(S,C)
-			else Shop.Buy(S,C,I) end
+			if not E.IsKeyDown("shift") then Shop.Buy(S,C,I) end
 		end
+	end
+	if E.IsKeyDown("shift") then
+		for Slot,Key in ipairs({"1","2","3","5","6","7"}) do if E.IsKeyPressed(Key) then S.ShopInventorySlot=Slot;Shop.Sell(S,C) end end
 	end
 	if E.IsKeyPressed("enter") then Shop.Buy(S,C) end
 end

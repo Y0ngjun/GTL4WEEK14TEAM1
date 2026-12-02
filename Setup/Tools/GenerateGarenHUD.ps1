@@ -24,7 +24,7 @@ function Image($name,$x,$y,$w,$h,$hex,$alpha=1.0) {
 }
 function Text($name,$value,$x,$y,$w,$h,$size=16,$hex='#d9d4c4',$align=0) {
     return (Widget 'UTextBlock' $name $x $y $w $h @{Text=$value;FontSize=$size
-        ColorAndOpacity=(Color $hex); Justification=$align;FontPath='Engine/Fonts/Pretendard.json'})
+        ColorAndOpacity=(Color $hex); Justification=$align;FontPath='Engine/Fonts/CookieRun.json'})
 }
 function Bar($name,$x,$y,$w,$h,$fill,$back='#080f14',$percent=1) {
     return (Widget 'UProgressBar' $name $x $y $w $h @{Percent=$percent
@@ -125,64 +125,91 @@ foreach ($kind in $(if ($SkipIcons) { @() } else { @('Portrait','Q','W','E','R',
 
 $root = Widget 'UCanvasPanel' 'GarenHUDRoot' 0 0 0 0 @{Anchors=(Vec4 0 0 1 1)}
 $root.Children = [Collections.Generic.List[object]]::new()
-$hud = Panel 'ChampionHUD' -480 -188 960 174 0.5 1
-$c = $hud.Children
-$c.Add((Image 'PortraitFrame' 18 36 100 100 '#b29359'))
-$c.Add((Widget 'UImage' 'Portrait' 21 39 94 94 @{TexturePath='UI/GarenDemo/Portrait.png'}))
-$c.Add((Text 'AttackStat' '공격력    66' 136 31 105 24 15))
-$c.Add((Text 'KDAStat' '처치 0 / 사망 0' 136 60 110 24 15))
-$c.Add((Text 'MoveStat' '이동 속도  340' 136 89 110 24 15))
-$c.Add((Image 'StatsDivider' 250 24 1 126 '#3c433d'))
-
-function Skill($key,$title,$x,$size,$enabled=$true,$y=21) {
+& (Join-Path $PSScriptRoot 'GenerateGarenFrame.ps1')
+$hud = Widget 'UCanvasPanel' 'ChampionHUD' -500 -180 1000 176 @{Anchors=(Vec4 0.5 1 0.5 1)}
+$hud.Children=[Collections.Generic.List[object]]::new()
+$c=$hud.Children
+$c.Add((Widget 'UImage' 'HUDFrame' 0 0 1000 176 @{TexturePath='UI/GarenDemo/HUDFrame.png'}))
+$c.Add((Widget 'UImage' 'Portrait' 139 25 124 124 @{TexturePath='UI/GarenDemo/PortraitCircle.png'}))
+$c.Add((Text 'AttackStat' 'AD 66' 12 33 90 24 16 '#e4b278'))
+$c.Add((Text 'ArmorStat' 'AR 38' 12 61 90 24 16 '#d6c684'))
+$c.Add((Text 'AttackSpeedStat' 'AS 0.63' 12 89 110 24 15 '#d6c684'))
+$c.Add((Text 'MoveStat' 'MS 340' 12 117 110 24 15 '#bdcfbe'))
+$c.Add((Text 'KDAStat' '0 / 0' 12 145 110 20 12 '#8aa6a3'))
+$c.Add((Text 'LevelText' '1' 231 130 36 36 19 '#e9d59b' 1))
+$c.Add((Image 'PassiveFrame' 278 32 38 38 '#a69054'))
+$c.Add((Widget 'UImage' 'PassiveIcon' 280 34 34 34 @{TexturePath='UI/GarenDemo/Riot/Garen_Passive.png'}))
+function Skill($key,$x,$size,$y=33) {
+    $texture=@{Q='GarenQ.png';W='GarenW.png';E='GarenE.png';R='GarenR.png';D='SummonerDot.png';F='SummonerFlash.png'}[$key]
     $c.Add((Image ($key+'Frame') $x $y ($size+4) ($size+4) '#8b744b'))
-    $c.Add((Widget 'UImage' ($key+'Icon') ($x+2) ($y+2) $size $size @{TexturePath=('UI/GarenDemo/'+$key+'.png')}))
-    $cover = Bar ($key+'Cooldown') ($x+2) ($y+2) $size $size '#050a10' '#000000' 0
-    $cover.Properties.FillColorAndOpacity = Color '#030810' 0.82
-    $cover.Properties.BackgroundColor = Color '#000000' 0
-    $cover.Properties.BorderPadding = @{X=0;Y=0;Z=0}
-    $cover.Properties.BarFillType = 'TopToBottom'
+    $c.Add((Widget 'UImage' ($key+'Icon') ($x+2) ($y+2) $size $size @{TexturePath=('UI/GarenDemo/Riot/'+$texture)}))
+    $cover=Bar ($key+'Cooldown') ($x+2) ($y+2) $size $size '#030810' '#000000' 0
+    $cover.Properties.FillColorAndOpacity=Color '#030810' 0.82
+    $cover.Properties.BackgroundColor=Color '#000000' 0
+    $cover.Properties.BarFillType='TopToBottom'
+    $cover.Properties.BorderPadding=@{X=0;Y=0;Z=0}
     $c.Add($cover)
-    $c.Add((Text ($key+'Timer') '' ($x+2) ($y+7) $size ($size-12) 27 '#f4eee0' 1))
-    $c.Add((Image ($key+'KeyPlate') ($x+$size-18) ($y+$size-16) 22 22 '#071016'))
-    $c.Add((Text ($key+'Key') $key ($x+$size-18) ($y+$size-17) 22 22 15 '#ead7ac' 1))
-    $c.Add((Text ($key+'Name') $title ($x-5) ($y+$size+8) ($size+14) 21 13 '#b4bbb6' 1))
-    $active = Bar ($key+'Active') ($x+2) ($y+2) $size 3 '#f5cc71' '#000000' 0
-    $active.Properties.BackgroundColor = Color '#000000' 0
-    $active.Properties.BorderPadding = @{X=0;Y=0;Z=0}
+    $c.Add((Text ($key+'Timer') '' ($x+2) ($y+7) $size ($size-8) 24 '#ffffff' 1))
+    $c.Add((Text ($key+'Key') $key ($x-2) ($y+$size-4) 20 20 12 '#e3d8ad'))
+    $active=Bar ($key+'Active') ($x+2) ($y+2) $size 3 '#f5cc71' '#000000' 0
+    $active.Properties.BackgroundColor=Color '#000000' 0
     $c.Add($active)
-    if (-not $enabled) {
-        $cover.Properties.Percent = 1
-        $cover.Properties.FillColorAndOpacity = Color '#081019' 0.8
-        $c.Add((Text ($key+'Unavailable') '-' ($x+2) ($y+4) $size ($size-10) 26 '#69716f' 1))
-    }
 }
-Skill 'Q' '결정타' 270 60
-Skill 'W' '용기' 344 60
-Skill 'E' '심판' 418 60
-Skill 'R' '정의' 492 60
-Skill 'D' '점화' 578 48
-Skill 'F' '점멸' 640 48
-foreach ($key in @('Q','W','E','R')) {
-    $x = @{Q=270;W=344;E=418;R=492}[$key]
-    $c.Add((Text ($key+'Learn') '' $x 1 64 19 15 '#ffdb78' 1))
-    $c.Add((Text ($key+'Rank') '0' $x 102 64 15 12 '#e8d39a' 1))
+Skill 'Q' 320 60
+Skill 'W' 389 60
+Skill 'E' 458 60
+Skill 'R' 527 60
+Skill 'D' 610 44
+Skill 'F' 662 44
+foreach($key in @('Q','W','E','R')){
+    $x=@{Q=320;W=389;E=458;R=527}[$key]
+    $c.Add((Bar ($key+'LearnFrame') $x -21 64 45 '#b78a32' '#0d2027' 0))
+    $c.Add((Text ($key+'Learn') '' $x -22 64 46 31 '#fff2b0' 1))
+    $arrow=Widget 'UImage' ($key+'LearnArrow') $x -21 64 46 @{TexturePath='UI/GarenDemo/SkillUpgrade.png'}
+    if($key -eq 'R'){$arrow.Properties.Visibility=1}
+    $c.Add($arrow)
+    $c.Add((Text ($key+'Rank') '' ($x+15) 100 48 13 11 '#e8d39a' 1))
 }
-$c.Add((Bar 'PlayerHealth' 270 119 422 22 '#329a68'))
-$c.Add((Text 'PlayerHealthText' '1000 / 1000' 270 119 422 22 14 '#f1f6eb' 1))
-$c.Add((Bar 'Experience' 270 145 422 11 '#805ed7' '#132c3c' 0))
-$c.Add((Text 'LevelText' 'Lv.1' 22 138 100 22 14 '#e8d39a' 1))
-$c.Add((Text 'XPText' '' 270 155 422 16 11 '#bdacd4' 1))
-$c.Add((Text 'GoldText' '500 G' 730 140 180 22 15 '#e7c262' 1))
-$c.Add((Image 'InventoryDivider' 711 24 1 126 '#3c433d'))
-# 아이템 칸 5개 + 마지막 칸은 귀환(B)
-for ($i=0; $i -lt 5; $i++) {
-    $x=730+($i%3)*65; $y=23+[math]::Floor($i/3)*55
+$c.Add((Text 'SkillPointsText' '레벨 업! +1' 320 -51 271 25 20 '#f3d27e' 1))
+$c.Add((Bar 'PlayerHealth' 320 116 390 18 '#27b53e' '#132818' 1))
+$c.Add((Text 'PlayerHealthText' '690 / 690' 320 115 390 20 16 '#ffffff' 1))
+$oldXP=Bar 'Experience' 320 140 390 14 '#257aca' '#102b42' 0
+$oldXP.Properties.Visibility=1;$c.Add($oldXP)
+$c.Add((Text 'XPText' '' 320 137 390 20 12 '#daeafb' 1))
+$c.Add((Image 'GoldButtonShadow' 738 136 216 34 '#000000' 0.7))
+$c.Add((Bar 'GoldButtonFrame' 738 133 216 34 '#ad8e50' '#071416' 1))
+$c.Add((Image 'GoldButtonBody' 740 135 212 30 '#18332f'))
+$c.Add((Image 'GoldButtonTop' 741 135 210 1 '#73613c'))
+$c.Add((Text 'GoldText' '500 G' 748 137 112 26 20 '#f4d47d' 1))
+$c.Add((Text 'GoldShopLabel' '상점' 864 141 82 20 13 '#dac799' 1))
+for($i=0;$i -lt 6;$i++){
+    $x=740+($i%3)*55;$y=23+[math]::Floor($i/3)*55
     $c.Add((Image ('ItemFrame'+$i) $x $y 47 47 '#455044'))
-    $c.Add((Image ('ItemEmpty'+$i) ($x+1) ($y+1) 45 45 '#101f26'))
-    $c.Add((Text ('ItemDash'+$i) '-' $x $y 47 47 18 '#374c53' 1))
+    $c.Add((Image ('ItemEmpty'+$i) ($x+1) ($y+1) 45 45 '#07171d'))
+    $c.Add((Text ('ItemDash'+$i) '' $x $y 47 47 18 '#374c53' 1))
 }
-Skill 'B' '귀환' 860 43 $true 78
+$c.Add((Image 'WardFrame' 905 23 47 47 '#b69b58'))
+$c.Add((Widget 'UImage' 'WardIcon' 907 25 43 43 @{TexturePath='UI/GarenDemo/Riot/3340.png'}))
+$wardCover=Bar 'WardCooldown' 907 25 43 43 '#030810' '#000000' 0
+$wardCover.Properties.BackgroundColor=Color '#000000' 0
+$wardCover.Properties.FillColorAndOpacity=Color '#030810' 0.8
+$wardCover.Properties.BarFillType='TopToBottom'
+$c.Add($wardCover)
+$wardActive=Bar 'WardActive' 907 25 43 3 '#e6cc79' '#000000' 0
+$wardActive.Properties.BackgroundColor=Color '#000000' 0
+$c.Add($wardActive)
+$c.Add((Text 'WardKey' '4' 905 52 18 18 12 '#f3e4bc'))
+$c.Add((Text 'WardCount' '2' 932 23 18 18 12 '#ffffff' 1))
+$c.Add((Text 'WardTimer' '' 909 37 37 22 15 '#ffffff' 1))
+$c.Add((Image 'BFrame' 905 78 47 47 '#455044'))
+$c.Add((Widget 'UImage' 'BIcon' 907 80 43 43 @{TexturePath='UI/GarenDemo/B.png'}))
+$bcover=Bar 'BCooldown' 907 80 43 43 '#07121c' '#000000' 0
+$bcover.Properties.BackgroundColor=Color '#000000' 0
+$c.Add($bcover)
+$c.Add((Bar 'BActive' 907 80 43 2 '#82bced' '#000000' 0))
+$c.Add((Text 'BKey' 'B' 905 108 18 18 12 '#d1dce4'))
+$c.Add((Text 'BName' '' 905 128 47 12 10 '#d1dce4' 1))
+$c.Add((Text 'BTimer' '' 909 91 37 22 15 '#d1dce4' 1))
 $root.Children.Add($hud)
 
 $target = Panel 'TargetHUD' 24 24 310 100 0 0
@@ -195,9 +222,12 @@ $clock = Panel 'ClockPanel' -210 24 186 54 1 0
 $clock.Children.Add((Text 'GameClock' '대결  00:00' 10 8 166 36 19 '#d8cda9' 1))
 $root.Children.Add($clock)
 # 사망 시 화면 가운데에 부활까지 남은 시간
-$respawn = Text 'RespawnText' '' -300 -40 600 60 40 '#e8d6a8' 1
-$respawn.Properties.Anchors = Vec4 0.5 0.5 0.5 0.5
+$respawn = Text 'RespawnText' '' -350 245 700 50 32 '#e8d6a8' 1
+$respawn.Properties.Anchors = Vec4 0.5 0 0.5 0
 $root.Children.Add($respawn)
+$announcement = Text 'Announcement' '' -430 174 860 55 32 '#f1dfaa' 1
+$announcement.Properties.Anchors=Vec4 0.5 0 0.5 0
+$root.Children.Add($announcement)
 # 귀환 중: HUD 바로 위에 작은 글씨와 진행 막대
 $recallText = Text 'RecallText' '' -150 -238 300 24 16 '#bfe0ff' 1
 $recallText.Properties.Anchors = Vec4 0.5 1 0.5 1
@@ -250,6 +280,8 @@ $map = PlainPanel 'Minimap' -296 -296 280 280 1 1
 $map.Children.Add((Image 'MinimapShadow' -5 -5 290 290 '#000000' 0.4))
 $map.Children.Add((Image 'MinimapFrame' 0 0 280 280 '#665333'))
 $map.Children.Add((Widget 'UImage' 'MinimapImage' 4 4 272 272 @{TexturePath='UI/GarenDemo/Minimap.png'}))
+for($i=0;$i -lt 100;$i++){$map.Children.Add((ThinBar ('MapRoute'+$i) -1000 -1000 3 3 '#76f4b0'))}
+for($i=0;$i -lt 2;$i++){$map.Children.Add((ThinBar ('MapWard'+$i) -1000 -1000 7 7 '#e7c45d'))}
 for ($i=0; $i -lt 32; $i++) { $map.Children.Add((ThinBar ('MapMinion'+$i) -1000 -1000 6 6 '#4a8ce0')) }
 $map.Children.Add((Image 'MapEnemyRing' -1000 -1000 20 20 '#c8372d'))
 $map.Children.Add((Widget 'UImage' 'MapEnemy' -1000 -1000 16 16 @{TexturePath='UI/GarenDemo/Portrait.png'}))
@@ -257,12 +289,7 @@ $map.Children.Add((Image 'MapPlayerRing' -1000 -1000 20 20 '#47b5ff'))
 $map.Children.Add((Widget 'UImage' 'MapPlayer' -1000 -1000 16 16 @{TexturePath='UI/GarenDemo/Portrait.png'}))
 $root.Children.Add($map)
 
-$help = Text 'ControlHelp' 'ESC 설정 · P 상점 · Ctrl+Q/W/E/R 스킬 강화 · A 공격 이동 · S 정지' -470 -273 940 25 14 '#d6c79d' 1
-$help.Properties.Anchors = Vec4 0.5 1 0.5 1
-$root.Children.Add($help)
-$aim = Text 'AimHelp' '' -350 -306 700 25 17 '#f1d48e' 1
-$aim.Properties.Anchors = Vec4 0.5 1 0.5 1
-$root.Children.Add($aim)
+for($i=0;$i -lt 64;$i++){$root.Children.Add((Text ('WorldFloat'+$i) '' -1000 -1000 440 36 20 '#f5dca0' 1))}
 
 # 클릭은 Lua의 화면 좌표 판정이 처리한다. 메뉴를 닫으면 화면 밖으로 옮긴다.
 $shop = Panel 'ShopPanel' -2000 -2000 1080 690 0 0
@@ -272,7 +299,7 @@ $sc.Add((Image 'ShopSidebar' 5 64 72 620 '#041219'))
 $sc.Add((Image 'ShopDetailBody' 710 64 365 620 '#06171f'))
 $sc.Add((Image 'ShopVerticalRule' 709 64 1 620 '#5c624b'))
 $sc.Add((Image 'ShopTopRule' 78 63 990 1 '#59634e'))
-$sc.Add((Text 'ShopClose' '×' 1033 7 35 40 28 '#b9bdab' 1))
+$sc.Add((Text 'ShopClose' 'X' 1033 7 35 40 28 '#b9bdab' 1))
 $tabs=@('추천','모든 아이템','소모품')
 for($i=0;$i -lt 3;$i++) {
     $sc.Add((Text ('ShopTab'+$i) $tabs[$i] (84+$i*198) 12 186 38 21 '#bbb9a2' 1))
@@ -292,10 +319,12 @@ for($i=0;$i -lt 5;$i++) {
     $sc.Add($bar)
 }
 $sc.Add((Text 'ShopCatalogTitle' '기본 아이템' 96 142 570 32 22 '#d7c490'))
-$sc.Add((Text 'ShopCatalogHint' '클릭: 상세 정보  ·  더블클릭 / 우클릭: 구매' 96 175 580 23 14 '#78918f'))
+$sc.Add((Text 'ShopCatalogHint' '클릭: 상세 정보   |   더블클릭 / 우클릭: 구매' 96 175 580 23 14 '#78918f'))
 $itemIds=@('Sword','Crystal','Boots','Shield','Potion')
-$itemNames=@('롱소드','루비 수정','장화','강철 방패','체력 물약')
-$itemPrices=@(350,400,300,350,50)
+$riotItems=(Get-Content (Join-Path $output 'Riot/items.ko_KR.json') -Raw|ConvertFrom-Json -AsHashtable).Items
+$riotIds=@('1036','1028','1001','1054','2003')
+$itemNames=@($riotIds|ForEach-Object{$riotItems[$_].name})
+$itemPrices=@($riotIds|ForEach-Object{$riotItems[$_].gold.total})
 for($slot=0;$slot -lt 5;$slot++) {
     $x=96+$slot*116
     $sc.Add((Image ('ShopCatalogFrame'+$slot) $x 201 92 92 '#6a7257'))
@@ -313,10 +342,10 @@ for($slot=0;$slot -lt 5;$slot++) {
 }
 $sc.Add((Text 'ShopEmpty' '' 100 390 570 40 18 '#9baead' 1))
 $sc.Add((Text 'ShopMessage' '필요한 아이템을 선택하세요.' 96 451 582 55 17 '#9bb4ae'))
-$sc.Add((Text 'ShopHint' '우물에서 구매 · 숫자 1~5 빠른 구매 · Shift+숫자 판매' 96 515 580 24 14 '#78918f'))
+$sc.Add((Text 'ShopHint' '' 96 515 580 24 14 '#78918f'))
 $sc.Add((Image 'ShopInventoryRule' 94 565 580 1 '#425649'))
 $sc.Add((Text 'ShopInventoryTitle' '소지품' 96 531 120 26 16 '#cbbd96'))
-for($slot=0;$slot -lt 5;$slot++) {
+for($slot=0;$slot -lt 6;$slot++) {
     $x=98+$slot*64
     $sc.Add((Image ('ShopInvFrame'+$slot) $x 575 54 54 '#6b6b50'))
     $sc.Add((Image ('ShopInvBack'+$slot) ($x+2) 577 50 50 '#0b2028'))
@@ -324,18 +353,22 @@ for($slot=0;$slot -lt 5;$slot++) {
         $icon=Widget 'UImage' ('ShopInv'+$slot+$id) ($x+3) 578 48 48 @{TexturePath=('UI/GarenDemo/Item'+$id+'.png');Visibility=1}
         $sc.Add($icon)
         # HUD 소지품도 같은 아이콘을 사용한다.
-        $hx=730+($slot%3)*65; $hy=23+[math]::Floor($slot/3)*55
+        $hx=740+($slot%3)*55; $hy=23+[math]::Floor($slot/3)*55
         $icon=Widget 'UImage' ('Inventory'+$slot+$id) ($hx+2) ($hy+2) 43 43 @{TexturePath=('UI/GarenDemo/Item'+$id+'.png');Visibility=1}
         $c.Add($icon)
     }
-    $sc.Add((Text ('ShopInvKey'+$slot) ($slot+1).ToString() ($x+36) 612 15 16 11 '#e6d29a' 1))
+    $sc.Add((Text ('ShopInvKey'+$slot) @('1','2','3','5','6','7')[$slot] ($x+36) 612 15 16 11 '#e6d29a' 1))
     $bar=ThinBar ('ShopInvSelected'+$slot) $x 632 54 2 '#e0c078'
     $bar.Properties.Percent=0
     $sc.Add($bar)
 }
+for($slot=0;$slot -lt 6;$slot++) {
+    $x=740+($slot%3)*55;$y=23+[math]::Floor($slot/3)*55
+    $c.Add((Text ('ItemKey'+$slot) @('1','2','3','5','6','7')[$slot] $x ($y+30) 18 18 12 '#d7ddcf'))
+}
 $sc.Add((Text 'ShopGold' '500 G' 100 643 260 34 23 '#dfc16c'))
 $sc.Add((Image 'ShopSellBack' 444 638 220 34 '#2a3a37'))
-$sc.Add((Text 'ShopSellText' '판매 (70%)' 444 640 220 30 16 '#909b8b' 1))
+$sc.Add((Text 'ShopSellText' '판매' 444 640 220 30 16 '#909b8b' 1))
 $sc.Add((Text 'ShopDetailTitle' '아이템 정보' 744 80 280 28 17 '#a6b5a5'))
 foreach($id in $itemIds) {
     $icon=Widget 'UImage' ('ShopDetail'+$id) 744 130 80 80 @{TexturePath=('UI/GarenDemo/Item'+$id+'.png')}
@@ -346,15 +379,15 @@ $sc.Add((Text 'ShopDetailName' '롱소드' 840 136 202 34 24 '#dfd5ac'))
 $sc.Add((Text 'ShopDetailCost' '350 G' 840 177 202 30 20 '#d8bb68'))
 $sc.Add((Image 'ShopDetailRule' 744 242 300 1 '#425649'))
 $sc.Add((Text 'ShopDetailStats' '+10 공격력' 744 263 300 70 20 '#d7e1c9'))
-$sc.Add((Text 'ShopDetailDescription' "날카롭게 벼린 기본 무기.`n기본 공격과 스킬을 강화합니다." 744 353 300 155 16 '#9eb1ae'))
+$sc.Add((Text 'ShopDetailDescription' '공격력이 약간 증가합니다.' 744 325 300 205 14 '#9eb1ae'))
 $sc.Add((Text 'ShopStatus' '구매 가능' 744 541 300 55 15 '#9bbb9b' 1))
 $sc.Add((Image 'ShopBuyBack' 744 610 300 46 '#514c2e'))
 $sc.Add((Text 'ShopBuyText' '구매  350 G' 744 615 300 36 20 '#e6d095' 1))
 $root.Children.Add($shop)
 
 $settings = Panel 'SettingsPanel' -1000 -1000 700 480 0 0
-$settings.Children.Add((Text 'SettingsTitle' '조작 설정 · ESC / O 닫기' 24 15 650 35 24 '#e7c262'))
-$settings.Children.Add((Text 'SettingsHint' '행 클릭 후 A~Z 입력 (O 제외) · 중복 키 교환' 24 52 650 25 15 '#c3d0cf'))
+$settings.Children.Add((Text 'SettingsTitle' '조작 설정  |  ESC / O 닫기' 24 15 650 35 24 '#e7c262'))
+$settings.Children.Add((Text 'SettingsHint' '행 클릭 후 A~Z 입력 (O 제외)  |  중복 키 교환' 24 52 650 25 15 '#c3d0cf'))
 for ($i=0; $i -lt 10; $i++) {
     $settings.Children.Add((Image ('SettingBack'+$i) 24 (85+$i*28) 652 26 '#1b303a'))
     $settings.Children.Add((Text ('SettingKey'+$i) '' 40 (85+$i*28) 610 26 16 '#e1d7bf'))
@@ -374,6 +407,37 @@ function Stable($value) {
     }
     return $value
 }
-Stable @{Version=2;ParentClass='UUserWidget';DesignSize=@(1920,1080);Root=$root} |
-    ConvertTo-Json -Depth 32 | Set-Content (Join-Path $output 'GarenDemoHUD.widget') -Encoding utf8
-Write-Output 'Generated GarenDemoHUD.widget and 8 spell/portrait icons.'
+$serializedHUD=Stable @{Version=2;ParentClass='UUserWidget';DesignSize=@(1920,1080);Root=$root} | ConvertTo-Json -Depth 32
+for($attempt=0;$attempt -lt 8;$attempt++){
+    try {
+        [IO.File]::WriteAllText((Join-Path $output 'GarenDemoHUD.widget'),$serializedHUD,[Text.UTF8Encoding]::new($false))
+        break
+    } catch [IO.IOException] {
+        if($attempt -eq 7){throw}
+        Start-Sleep -Milliseconds 150
+    }
+}
+$structureRoot=Widget 'UCanvasPanel' 'StructureRoot' 0 0 0 0 @{Anchors=(Vec4 0 0 1 1)}
+$structureRoot.Children=[Collections.Generic.List[object]]::new()
+for($i=0;$i -lt 20;$i++){
+    $bar=PlainPanel ('SBar'+$i) -1000 -1000 160 16
+    $bar.Children.Add((Image ('SBar'+$i+'Frame') 0 0 160 16 '#b39b66'))
+    $bar.Children.Add((Image ('SBar'+$i+'Back') 1 1 158 14 '#0b1216'))
+    $bar.Children.Add((ThinBar ('SBar'+$i+'Fill') 2 2 156 12 '#4a8ce0'))
+    $bar.Children.Add((Image ('SBar'+$i+'Shine') 2 2 156 3 '#ffffff' 0.16))
+    for($tick=1;$tick -lt 10;$tick++){$bar.Children.Add((Image ('SBar'+$i+'Tick'+$tick) (2+$tick*15.6) 2 1 7 '#091118' 0.65))}
+    $structureRoot.Children.Add($bar)
+}
+$structureJson=Stable @{Version=2;ParentClass='UUserWidget';DesignSize=@(1920,1080);Root=$structureRoot} | ConvertTo-Json -Depth 32
+[IO.File]::WriteAllText((Join-Path $output 'GarenDemoStructures.widget'),$structureJson,[Text.UTF8Encoding]::new($false))
+$xpRoot=Widget 'UCanvasPanel' 'ExperienceRoot' 0 0 0 0 @{Anchors=(Vec4 0 0 1 1)}
+$xpRoot.Children=[Collections.Generic.List[object]]::new()
+$xpPanel=PlainPanel 'ExperiencePanel' -500 -180 1000 176 0.5 1
+$xpPanel.Children.Add((Widget 'UImage' 'ExperienceTrack' 129 15 144 144 @{TexturePath='UI/GarenDemo/ExperienceRing/Track.png'}))
+foreach($segment in (Get-Content (Join-Path $output 'ExperienceRing/Segments.json') -Raw | ConvertFrom-Json)){
+    $xpPanel.Children.Add((Widget 'UImage' ('ExperienceArc'+$segment.Index) (129+$segment.X) (15+$segment.Y) $segment.Width $segment.Height @{TexturePath=('UI/GarenDemo/ExperienceRing/Arc'+$segment.Index+'.png');Visibility=1}))
+}
+$xpRoot.Children.Add($xpPanel)
+$xpJson=Stable @{Version=2;ParentClass='UUserWidget';DesignSize=@(1920,1080);Root=$xpRoot} | ConvertTo-Json -Depth 32
+[IO.File]::WriteAllText((Join-Path $output 'GarenDemoExperience.widget'),$xpJson,[Text.UTF8Encoding]::new($false))
+Write-Output 'Generated HUD, structure health bars and circular experience gauge.'

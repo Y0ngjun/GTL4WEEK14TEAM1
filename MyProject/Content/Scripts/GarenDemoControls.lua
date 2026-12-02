@@ -1,9 +1,11 @@
 -- 키 설정과 화면 좌표 변환. 설정 UI는 게임 중 편집 가능하며 세션 동안 유지한다.
 local C={}
-C.Defaults={Q="Q",W="W",E="E",R="R",D="D",F="F",Stop="S",Attack="A",Recall="B",Shop="P"}
-C.Order={"Q","W","E","R","D","F","Stop","Attack","Recall","Shop"}
+C.Defaults={Q="Q",W="W",E="E",R="R",D="D",F="F",Stop="S",Attack="A",Recall="B"}
+C.Order={"Q","W","E","R","D","F","Stop","Attack","Recall"}
 function C.Init(S)
 	S.Keys=S.Keys or {}
+	S.Keys.Shop=nil
+	if S.Rebinding=="Shop" then S.Rebinding=nil end
 	for K,V in pairs(C.Defaults) do if not S.Keys[K] then S.Keys[K]=V end end
 	if S.QuickCast==nil then S.QuickCast=true end
 	if S.AttackOnCursor==nil then S.AttackOnCursor=true end

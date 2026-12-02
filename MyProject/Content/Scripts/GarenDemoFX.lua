@@ -7,6 +7,7 @@
 
 return function(Ctx)
 local FX = {}
+local Floating=Require("Content/Scripts/GarenDemoFloatingText.lua")
 
 -- 맵(왕자영요 협곡) 대비 롤과 비슷한 비율이 되도록 가렌과 게임 수치를 키우는 배율.
 -- 맵 안 포탑(약 900cm 이상)과 정글 몬스터 크기, 맵 폭(롤 대비 약 2.1배)을 기준으로 잡았다.
@@ -141,23 +142,8 @@ function FX.Slash(Location, Yaw, Diameter, Color, Duration, Flip)
 end
 
 -- 피해 숫자 등 떠오르는 글자
-function FX.FloatText(Text, Location, Size, Rise, Duration)
-	local Label = Ctx.SpawnText(Text, Location, Size)
-	local Elapsed = 0.0
-	Ctx.StartCoroutine(function()
-		while Elapsed < Duration do
-			wait(Step)
-			Elapsed = Elapsed + Step
-			if not Label:IsValid() then
-				return
-			end
-			Label.Location = Location + FVector(0, 0, Rise * EaseOut(Elapsed / Duration))
-		end
-		if Label:IsValid() then
-			Label:Destroy()
-		end
-	end)
-	return Label
+function FX.FloatText(Text, Location, Size, Rise, Duration, Color)
+	return Floating.Add(Text,Location,Size,Duration,Rise,Color)
 end
 
 -- R: 하늘에서 거대한 검이 내려꽂힌다. FallTime 뒤 땅에 닿고 OnImpact를 부른다

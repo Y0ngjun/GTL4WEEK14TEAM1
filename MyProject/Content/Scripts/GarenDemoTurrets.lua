@@ -25,9 +25,17 @@ end
 function T.Attackable(Structure)
 	if not T.Alive(Structure) then return false end
 	if Structure.Kind == "Nexus" then
+		local Lanes,AliveLanes={},{}
 		for _, Turret in ipairs(T.List) do
-			if Turret.Kind == "Turret" and Turret.Team == Structure.Team and T.Alive(Turret) then return false end
+			if Turret.Kind == "Turret" and Turret.Team == Structure.Team then
+				local Lane=Turret.Lane or "Mid"
+				Lanes[Lane]=true
+				if T.Alive(Turret) then AliveLanes[Lane]=true end
+			end
 		end
+		-- 한 라인의 세 포탑을 모두 밀면 넥서스 보호가 해제된다.
+		for Lane in pairs(Lanes) do if not AliveLanes[Lane] then return true end end
+		return next(Lanes)==nil
 	end
 	return true
 end
@@ -43,40 +51,38 @@ function T.Clear()
 	T.Winner = nil
 end
 
-local function UpdateLabel(Turret)
-	local Name = (Turret.Team == "Blue" and "아군 " or "적 ") .. (Turret.Kind == "Nexus" and "넥서스" or "포탑")
-	Turret.Label:SetText(Turret.Dead and (Name .. " · 파괴됨")
-		or string.format("%s  %d / %d%s", Name, math.ceil(Turret.HP), Turret.MaxHP,
-			T.Attackable(Turret) and "" or " · 포탑 보호"))
-end
-
 function T.Init(Engine, Minions)
 	T.Clear()
 	T.E, T.Minions, T.Clock = Engine, Minions, 0
+	T.MaxRadius=T.Radius
 	T.FX = Require("Content/Scripts/GarenDemoFX.lua")(Engine)
 	Engine.SetGameValue("GarenDemo.Winner", 0)
+	Engine.SetGameValue("GarenDemo.FirstBlood",0)
 	local Definitions = {}
 	for _, Definition in ipairs(Layout.Turrets) do
-		Definitions[#Definitions + 1] = { Team = Definition.Team, Location = Definition.Location, Kind = "Turret" }
+		Definitions[#Definitions + 1] = { Team = Definition.Team, Location = Definition.Location, Kind = "Turret",
+			Lane=Definition.Lane,Tier=Definition.Tier,Radius=Definition.Radius,BoundsMin=Definition.BoundsMin,BoundsMax=Definition.BoundsMax }
 	end
 	for _, Team in ipairs({ "Blue", "Red" }) do
-		Definitions[#Definitions + 1] = { Team = Team, Location = Layout.Bases[Team], Kind = "Nexus" }
+		local Nexus=Layout.Nexuses[Team]
+		Definitions[#Definitions + 1] = { Team = Team, Location = Nexus.Location, Kind = "Nexus",Radius=Nexus.Radius,BoundsMin=Nexus.BoundsMin,BoundsMax=Nexus.BoundsMax }
 	end
 	for _, Definition in ipairs(Definitions) do
 		local Color = Definition.Team == "Blue" and T.FX.Blue or T.FX.Red
 		local At = Definition.Location
+		local Radius=Definition.Radius or T.Radius
+		T.MaxRadius=math.max(T.MaxRadius,Radius)
+		local Height=Definition.BoundsMax and Definition.BoundsMax.z or 1150
 		local Turret = {
 			Team = Definition.Team, Location = At, HP = T.MaxHP, MaxHP = T.MaxHP,
-			Kind = Definition.Kind, NextAttack = 0,
+			Kind = Definition.Kind, NextAttack = 0,Lane=Definition.Lane,Tier=Definition.Tier,
+			Radius=Radius,BoundsMin=Definition.BoundsMin,BoundsMax=Definition.BoundsMax,Height=Height,
 			-- 클릭 충돌 없는 바닥 링. 기존 맵 포탑에 논리적 공격 대상을 부여한다.
 			Actor = T.FX.Spawn("Plane", At + FVector(0, 0, 12), nil,
-				T.Radius * 2 / 100, Color, 0.7, T.FX.Tex.Ring),
-			Label = Engine.SpawnText("", At + FVector(0, 0, 1150), 60),
+				Radius * 2 / 100, Color, 0.7, T.FX.Tex.Ring),
 		}
 		T.List[#T.List + 1] = Turret
-		UpdateLabel(Turret)
 	end
-	for _, Structure in ipairs(T.List) do UpdateLabel(Structure) end
 end
 
 function T.Nearest(Team, At, Range)
@@ -88,8 +94,47 @@ function T.Nearest(Team, At, Range)
 	return Best, Gap
 end
 
+-- 모서리에서는 반지름보다 실제 건물 외곽이 더 멀다. 접근 방향의 사각 경계를 사용한다.
+function T.SurfaceRadius(Tower,At)
+	if not Tower.BoundsMin then return Tower.Radius or T.Radius end
+	local D=FVector(At.x-Tower.Location.x,At.y-Tower.Location.y,0)
+	local Length=D:Length()
+	if Length<1 then return Tower.Radius or T.Radius end
+	local X=math.max(math.abs(Tower.BoundsMin.x-Tower.Location.x),math.abs(Tower.BoundsMax.x-Tower.Location.x))
+	local Y=math.max(math.abs(Tower.BoundsMin.y-Tower.Location.y),math.abs(Tower.BoundsMax.y-Tower.Location.y))
+	return math.min(math.abs(D.x)>0.001 and X*Length/math.abs(D.x) or math.huge,
+		math.abs(D.y)>0.001 and Y*Length/math.abs(D.y) or math.huge)
+end
+
 function T.Pick(Team, At)
-	return T.Nearest(Team, At, T.Radius + 160)
+	local Best,Gap=nil,math.huge
+	for _,Tower in ipairs(T.List) do
+		local D=Distance(At,Tower.Location)
+		if Tower.Team~=Team and T.Attackable(Tower) and D<=(Tower.Radius or T.Radius)+160 and D<Gap then Best,Gap=Tower,D end
+	end
+	return Best
+end
+
+function T.PickRay(Team,Origin,Direction,Hit)
+	local Best,BestT=nil,math.huge
+	local HitT=Hit and (Hit.ImpactPoint-Origin):Length() or math.huge
+	for _,Tower in ipairs(T.List) do
+		if Tower.Team~=Team and T.Attackable(Tower) and Tower.BoundsMin then
+			local Near,Far=0,math.huge
+			for _,Axis in ipairs({"x","y","z"}) do
+				local D=Direction[Axis]
+				if math.abs(D)<0.00001 then
+					if Origin[Axis]<Tower.BoundsMin[Axis] or Origin[Axis]>Tower.BoundsMax[Axis] then Far=-1 end
+				else
+					local A=(Tower.BoundsMin[Axis]-Origin[Axis])/D
+					local B=(Tower.BoundsMax[Axis]-Origin[Axis])/D
+					Near=math.max(Near,math.min(A,B));Far=math.min(Far,math.max(A,B))
+				end
+			end
+			if Near<=Far and Far>0 and Near<=HitT+30 and Near<BestT then Best,BestT=Tower,Near end
+		end
+	end
+	return Best
 end
 
 function T.Damage(Turret, Amount)
@@ -104,9 +149,7 @@ function T.Damage(Turret, Amount)
 			T.Winner = Other[Turret.Team]
 			T.E.SetGameValue("GarenDemo.Winner", T.Winner == "Blue" and 1 or 2)
 		end
-		for _, Structure in ipairs(T.List) do UpdateLabel(Structure) end
 	end
-	UpdateLabel(Turret)
 	return Turret.Dead == true
 end
 
@@ -197,7 +240,7 @@ function T.Tick(dt)
 			Turret.Target = SelectTarget(Turret)
 			if Turret.Target and T.Clock >= Turret.NextAttack then
 				Turret.NextAttack = T.Clock + AttackInterval
-				local From = Turret.Location + FVector(0, 0, 900)
+				local From = FVector(Turret.Location.x,Turret.Location.y,Turret.Height*0.8)
 				local Color = Turret.Team == "Blue" and T.FX.Blue or T.FX.Red
 				T.Shots[#T.Shots + 1] = {
 					Turret = Turret, Target = Turret.Target, From = From, Elapsed = 0,

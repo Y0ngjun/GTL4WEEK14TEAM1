@@ -1,5 +1,7 @@
 -- 저장소 루트에서 lua Setup/Tests/GarenDemoGameplay.lua
 -- 실제 게임 모듈 + 엔진 API 대역. 에디터에서 좌표/외형/길찾기 확인은 별도로 필요하다.
+-- 실제 엔진과 같이 utf8 표준 라이브러리가 없는 환경에서 상점을 검증한다.
+utf8=nil
 local Vec = {}
 Vec.__index = Vec
 function FVector(x, y, z) return setmetatable({ x = x, y = y, z = z }, Vec) end
@@ -42,14 +44,19 @@ local Engine = {}
 function Engine.GetGameValue(k, default) if Values[k] == nil then return default end; return Values[k] end
 function Engine.SetGameValue(k, v) assert(type(v) == "number", "GameValue only accepts numbers"); Values[k]=v end
 function Engine.GetActorByName(name) return Actors[name] end
-function Engine.SpawnMesh(_, at) return Actor(at) end
+local cameraArm=Actor(FVector(0,0,0))
+function Engine.GetComponentByName() return cameraArm end
+function Engine.SpawnMesh(_, at, rotation, scale)
+	local Mesh=Actor(at);if rotation then Mesh.Rotation=rotation end;if scale then Mesh.Scale=scale end;return Mesh
+end
 function Engine.SpawnSkeletalMesh(_, at) return Actor(at) end
 function Engine.SpawnText(text, at) local a=Actor(at); a.Text=text; return a end
 function Engine.FindNavPath(goal) return "Success", {goal} end
 function Engine.MoveToLocation() return "Success" end
-function Engine.StartCameraShake() end
+function Engine.StartCameraShake() error("camera shake must remain disabled") end
 function Engine.StartHitStop() end
 function Engine.GetViewportSize() return 1920,1080 end
+function Engine.GetMousePosition() return 0,0 end
 function Engine.WorldToHUD() return 960,540 end
 function Engine.LineTrace() return nil end
 function wait(seconds) return coroutine.yield(seconds) end
@@ -82,10 +89,16 @@ local function Reset()
 	V.Clear()
 	T.Clear(); M.Clear()
 	Values, Actors, Tasks = {}, {}, {}
+	Require("Content/Scripts/GarenDemoMinionNavigation.lua").Register(function(from,goal)return "Success",{from,goal}end)
 	M.Init(Engine); T.Init(Engine,M)
 end
 local function Structure(team, kind)
 	for _, s in ipairs(T.List) do if s.Team==team and s.Kind==kind then return s end end
+end
+local function DestroyLane(team, lane)
+	for _, s in ipairs(T.List) do
+		if s.Team==team and s.Kind=="Turret" and s.Lane==(lane or "Mid") then T.Damage(s,9999) end
+	end
 end
 local function NewChampion(team)
 	local a=Actor(FVector(0,0,219))
@@ -121,6 +134,36 @@ end
 print("PASS fountain spawn, nexus no-heal, recall and respawn for both teams")
 
 Reset()
+Equal(#Layout.Turrets,18,"all baked map turrets registered")
+local counts={Blue=0,Red=0}
+for _, tower in ipairs(T.List) do
+	if tower.Kind=="Turret" then
+		counts[tower.Team]=counts[tower.Team]+1
+		local attacker=tower.Team=="Blue" and "Red" or "Blue"
+		Equal(T.Pick(attacker,tower.Location),tower,"actual tower footprint selectable")
+		Equal(T.Pick(tower.Team,tower.Location),nil,"friendly tower excluded")
+		local origin=FVector(tower.Location.x,tower.Location.y,tower.Height+1000)
+		local direction=FVector(0,0,-1)
+		Equal(T.PickRay(attacker,origin,direction,{ImpactPoint=FVector(origin.x,origin.y,tower.Height)}),tower,"tower top selectable")
+		Equal(T.PickRay(attacker,origin,direction,{ImpactPoint=origin+direction*100}),nil,"occluder blocks selection")
+		local before=tower.HP;T.Damage(tower,50);Equal(tower.HP,before-50)
+	end
+end
+Equal(counts.Blue,9);Equal(counts.Red,9)
+Near(Structure("Red","Turret").Location,FVector(2033.09,2060.35,-8))
+for index=1,18 do
+	Reset()
+	local tower=T.List[index]
+	local attacker=tower.Team=="Blue" and "Red" or "Blue"
+	local name=attacker=="Blue" and "GarenPlayer" or "GarenBot"
+	Actors[name]=Actor(tower.Location+FVector(700,0,225))
+	Engine.SetGameValue("GarenDemo."..attacker..".Alive",1)
+	T.Tick(0.01);Equal(tower.Target.Team,attacker)
+	T.Tick(0.4);Equal(Values["GarenDemo."..attacker..".PendingDamage"],150,"both teams' towers fire")
+end
+print("PASS all 18 actual tower positions, top clicks, occlusion, health and symmetric tower fire")
+
+Reset()
 local blue=Structure("Blue","Turret")
 local nexus=Structure("Blue","Nexus")
 assert(not T.Attackable(nexus)); Equal(T.Damage(nexus,9999),false); Equal(nexus.HP,nexus.MaxHP)
@@ -134,7 +177,8 @@ Equal(blue.Target.Team,"Red","champion aggro overrides minion")
 T.Tick(0.4); Equal(Values["GarenDemo.Red.PendingDamage"],150)
 red.Location=blue.Location+FVector(T.Range+500,0,0)
 T.Tick(0.01); Equal(blue.Target.Minion,minion,"out of range champion dropped")
-T.Damage(blue,9999); assert(not T.Alive(blue)); assert(T.Attackable(nexus))
+T.Damage(blue,9999); assert(not T.Alive(blue)); assert(not T.Attackable(nexus))
+DestroyLane("Blue"); assert(T.Attackable(nexus))
 T.Tick(2); Equal(blue.Target,nil,"destroyed turret stops attacking")
 Equal(T.Pick("Red",blue.Location),nil,"dead turret cannot be picked")
 T.Damage(nexus,9999); Equal(T.Winner,"Red"); Equal(Values["GarenDemo.Winner"],2)
@@ -153,7 +197,7 @@ Equal(turret.HP,turret.MaxHP-66,"champion basic attack turret")
 assert(c.CastQ()); c.Tick(0.01); Advance(0.36)
 Equal(turret.HP,turret.MaxHP-66-129,"Q empowered tower attack")
 c.StopAttack(); Equal(s.TargetTurret,nil)
-T.Damage(turret,9999)
+DestroyLane("Red")
 T.Damage(Structure("Red","Nexus"),9999)
 Equal(T.Winner,"Blue"); Equal(Values["GarenDemo.Winner"],1)
 local time=c.Now(); c.Tick(10); Equal(c.Now(),time,"game time frozen")
@@ -167,14 +211,14 @@ M.Clear(); M.Tick(30); M.Clear(); M.Tick(30); Equal(#M.List,14)
 local siege=M.List[7]
 Equal(siege.Kind,"Siege")
 M.List={siege}
-assert(#siege.Route==4 and siege.RouteIndex==1)
+assert(#siege.Route==#Layout.MidLane+1 and siege.RouteIndex==1)
 local target=Structure(siege.Team=="Blue" and "Red" or "Blue","Turret")
 siege.Actor.Location=target.Location+FVector(600,0,0)
 M.Tick(0.6); Equal(siege.Target.Kind,"Turret")
 Advance(0.5)
 for _=1,35 do Advance(1/60) end
 Equal(target.HP,target.MaxHP-40,"minion attacks turret")
-T.Damage(target,9999); T.Damage(Structure(target.Team,"Nexus"),9999)
+DestroyLane(target.Team); T.Damage(Structure(target.Team,"Nexus"),9999)
 local position=siege.Actor.Location
 M.Tick(20); Near(siege.Actor.Location,position)
 T.Clear(); Equal(#T.List,0); Equal(#T.Shots,0); Equal(T.Winner,nil)
@@ -190,6 +234,8 @@ env.Tick(1.1)
 Equal(env.script_state.AttackTarget,false,"bot waits for minion escort")
 local objective=Structure("Blue","Turret")
 NewMinion("Red",objective.Location+FVector(700,0,0))
+NewMinion("Red",objective.Location+FVector(750,0,0))
+T.Tick(0.01)
 env.Tick(0.4)
 Equal(env.script_state.TargetTurret,objective,"bot pushes with escort")
 env.obj.Location=objective.Location+FVector(700,0,225)
@@ -220,19 +266,22 @@ enemy.Tick(0.01); Equal(Values["GarenDemo.Blue.Kills"],1,"recent champion hit re
 -- HUD 갱신 간격 사이에 승패가 결정되어 게임 시간이 멈추는 경계 사례.
 local widgets={}
 local allowed={}
-local asset=assert(io.open("MyProject/Content/UI/GarenDemo/GarenDemoHUD.widget","rb"))
-for name in asset:read("*a"):gmatch('"WidgetName":%s*"([^"]+)"') do allowed[name]=true end
-asset:close()
+local widgetTypes={}
+for _,file in ipairs({"GarenDemoHUD.widget","GarenDemoStructures.widget","GarenDemoExperience.widget"}) do
+	local asset=assert(io.open("MyProject/Content/UI/GarenDemo/"..file,"rb"))
+	local source=asset:read("*a");asset:close()
+	for kind,name in source:gmatch('"Class":%s*"([^"]+)".-"WidgetName":%s*"([^"]+)"') do allowed[name]=true;widgetTypes[name]=kind end
+end
 local widget={}
 function widget:IsValid() return true end
 function widget:Find(name)
 	assert(allowed[name],"Missing HUD asset widget: "..name)
 	if not widgets[name] then
 		local item={}
-		function item:SetText(v) self.Text=v end
-		function item:SetPercent(v) self.Percent=v end
+		function item:SetText(v) assert(widgetTypes[name]=="UTextBlock","SetText requires TextBlock: "..name);self.Text=v end
+		function item:SetPercent(v) assert(widgetTypes[name]=="UProgressBar","SetPercent requires ProgressBar: "..name);self.Percent=v end
 		function item:SetPosition(x,y) self.X,self.Y=x,y end
-		function item:SetColor() end
+		function item:SetColor() assert(widgetTypes[name]=="UTextBlock" or widgetTypes[name]=="UProgressBar","SetColor unsupported for "..name) end
 		widgets[name]=item
 	end
 	return widgets[name]
@@ -261,10 +310,10 @@ assert(c.Sell(1)); Equal(c.Gold(),395); Equal(c.Stats.AttackDamage,66)
 assert(c.Buy(3)); Equal(c.Stats.MoveSpeed,365*1.8)
 s.Gold=500; assert(not c.Buy(3),"boots are unique")
 a.Location=FVector(0,0,219); assert(not c.Buy(1),"shop requires fountain")
-Engine.SetGameValue("GarenDemo.Blue.PendingXP",280)
+Engine.SetGameValue("GarenDemo.Blue.PendingXP",267)
 c.Tick(0.01); Equal(c.Level(),2); Equal(c.SkillPoints(),1)
 assert(not c.Learn("Q"),"rank two requires level three"); assert(c.Learn("E"))
-Engine.SetGameValue("GarenDemo.Blue.PendingXP",380+480+580+680)
+Engine.SetGameValue("GarenDemo.Blue.PendingXP",267*4)
 c.Tick(0.01); Equal(c.Level(),6); assert(c.Learn("R")); assert(not c.Learn("R"))
 Engine.SetGameValue("GarenDemo.Blue.PendingXP",100000)
 c.Tick(0.01); Equal(c.Level(),18); Equal(c.XP(),0)
@@ -373,7 +422,7 @@ local function Input(keys,down,left,x,y,right)
 	Pressed,Down,Left={},{},false
 end
 Input({Q=true},{ctrl=true}); Equal(playerEnv.script_state.Ranks.Q,1)
-Input({P=true}); assert(playerEnv.script_state.ShopOpen)
+Input(nil,nil,true,1300,1050); assert(playerEnv.script_state.ShopOpen,"gold button opens shop without utf8 library")
 Input({["1"]=true}); Equal(playerEnv.script_state.Inventory[1],"Sword")
 Input({escape=true}); assert(not playerEnv.script_state.ShopOpen)
 Input({escape=true}); assert(playerEnv.script_state.SettingsOpen)
@@ -398,20 +447,20 @@ print("PASS player skill allocation, shop, settings, rebind, normal cast, minima
 local Shop=Require("Content/Scripts/GarenDemoShop.lua")
 local ps=playerEnv.script_state
 ps.Gold=1000
-Input({P=true}); assert(ps.ShopOpen)
+Input(nil,nil,true,1300,1050); assert(ps.ShopOpen)
 Input(nil,nil,true,910,405)
 Equal(ps.ShopSelected,4); Equal(ps.Gold,1000,"single click only selects")
-Equal(widgets.ShopDetailName.Text,"강철 방패")
-assert(widgets.ShopDetailStats.Text:find("방어력"))
+Equal(widgets.ShopDetailName.Text,"도란의 방패")
+assert(widgets.ShopDetailStats.Text:find("체력"))
 Input(nil,nil,true,1314,795)
-Equal(ps.Inventory[2],"Shield"); Equal(ps.Gold,650)
+Equal(ps.Inventory[2],"Shield"); Equal(ps.Gold,550)
 Input(nil,nil,true,1026,405)
 Input(nil,nil,true,1026,405)
-Equal(ps.Inventory[3],"Potion"); Equal(ps.Gold,600,"double click buys potion")
+Equal(ps.Inventory[3],"Potion"); Equal(ps.Gold,500,"double click buys potion")
 Input(nil,nil,true,672,766)
 Equal(ps.ShopInventorySlot,3)
 Input(nil,nil,true,964,815)
-Equal(#ps.Inventory,2); Equal(ps.Gold,635,"selected inventory item sells for 70 percent")
+Equal(#ps.Inventory,2); Equal(ps.Gold,520,"selected inventory item uses official sell price")
 Input({["5"]=true}); Equal(ps.Inventory[3],"Potion")
 Input(nil,nil,true,600,260); assert(ps.ShopSearching)
 Input({S=true}); Input({W=true}); Input({O=true}); Input({R=true}); Input({D=true})
@@ -421,19 +470,19 @@ assert(not ps.SettingsOpen,"O types into search instead of opening settings")
 Input({enter=true}); assert(not ps.ShopSearching)
 ps.ShopSearch=""; ps.ShopTab="Consumable"; Equal(Shop.List(ps)[1],5)
 ps.ShopTab="All"; ps.ShopCategory="Defense"; Equal(#Shop.List(ps),2)
-Input({P=true}); assert(not ps.ShopOpen)
+Input({escape=true}); assert(not ps.ShopOpen)
 playerEnv.obj.Location=FVector(0,0,219)
 ps.HP=500; ps.LastDamagedAt=ps.Clock
 Input({["3"]=true})
 Equal(#ps.Inventory,2); assert(ps.PotionUntil>ps.Clock)
 local healed=ps.HP
 playerEnv.Tick(1)
-assert(math.abs(ps.HP-healed-10)<0.001,"potion restores ten health per second")
+assert(math.abs(ps.HP-healed-8.8)<0.001,"official potion and Doran regen apply")
 print("PASS shop selection/details, shield purchase, double-click potion purchase, selling, search/filter and potion use")
 
 Reset()
 c,a,s=NewChampion("Blue")
-assert(c.Buy(4)); Equal(c.Stats.Armor,53); Equal(c.Stats.MaxHP,740)
+assert(c.Buy(4)); Equal(c.Stats.Armor,38); Equal(c.Stats.MaxHP,800)
 assert(c.Sell(1)); Equal(c.Stats.Armor,38); Equal(c.Stats.MaxHP,690)
 s.Gold=500; assert(c.Buy(5)); assert(not c.UseItem(1),"full health does not consume potion")
 Equal(#s.Inventory,1)
@@ -443,5 +492,448 @@ s.Inventory={"Potion"}; assert(not c.UseItem(1),"active potion cannot be stacked
 Engine.SetGameValue("GarenDemo.Blue.PendingDamage",10000)
 c.Tick(0.1); assert(c.IsDead()); Equal(c.PotionIn(),0,"death clears potion regeneration")
 print("PASS shield stat removal, full-health/active potion guards and potion cancellation on death")
+
+-- 컨트롤러가 움직이지 않아도 Lua가 투영 시작점을 건너뛰고 경로를 완료해야 한다.
+Reset()
+c,a,s=NewChampion("Blue")
+a.Location=FVector(0,0,229)
+local originalFind=Engine.FindNavPath
+Engine.FindNavPath=function(goal) return "Success",{FVector(-120,0,0),FVector(600,0,0),goal} end
+assert(c.MoveToPoint(FVector(1000,600,0)))
+assert(s.PathIndex==2,"skip unreachable projected start point")
+for _=1,220 do c.Tick(0.016) end
+assert((a.Location-FVector(1000,600,229)):Length()<50,"Lua route reaches target without native controller")
+assert(#c.Route()==1,"finished route clears minimap path")
+c.Stop();Equal(s.Path,nil)
+Engine.FindNavPath=originalFind
+print("PASS movement resumes without native path follower and route clears at destination")
+
+local Camera=Require("Content/Scripts/GarenDemoCamera.lua")
+Camera.Init(Engine,s,a)
+Camera.Focus(s,FVector(8000,9000,0),a)
+local focus=s.CameraFocus
+Camera.Tick(Engine,s,a,0)
+Equal(s.CameraLocked,false)
+Near(s.CameraFocus,focus)
+a.Rotation=FRotator(0,90,0);Camera.Tick(Engine,s,a,0)
+local offset=focus-a.Location
+assert(math.abs(cameraArm.Location.x-offset.y)<0.01)
+Camera.Toggle(s,a);Camera.Tick(Engine,s,a,0)
+assert(s.CameraLocked);Near(cameraArm.Location,s.CameraBase)
+print("PASS minimap camera anchor, rotation compensation and space lock toggle")
+
+local Wards=Require("Content/Scripts/GarenDemoWards.lua")
+Wards.Init(Engine)
+assert(not Wards.Place(a,a.Location+FVector(2000,0,0)),"ward range enforced")
+assert(Wards.Place(a,a.Location+FVector(100,0,-200)));Equal(Wards.Charges,1)
+assert(Wards.Place(a,a.Location+FVector(200,0,-200)));Equal(Wards.Charges,0)
+assert(not Wards.Place(a,a.Location));Wards.Tick(90.1)
+Equal(Wards.Charges,1);Equal(#Wards.List,0)
+Wards.Clear()
+print("PASS separate ward charges, placement range, lifetime and recharge")
+
+local Floating=Require("Content/Scripts/GarenDemoFloatingText.lua")
+Floating.Clear();Floating.Add("+21 G",a.Location,70,1,90,{1,0.82,0.25})
+HUD.UpdateWorld(ps,{
+	Now=function()return 1 end,IsDead=function()return false end,HP=function()return 690 end,
+	Stats={MaxHP=690},LastDamagedAt=function()return 0 end,Enemy=function()return nil end,
+	EnemyHP=function()return 690 end,EnemyMaxHP=function()return 690 end,VisibleEnemy=function()return false end,
+	Route=function()return {FVector(0,0,0),FVector(1000,1000,0)} end,
+},a,M,0.016)
+Equal(widgets.WorldFloat0.Text,"+21 G");assert(widgets.WorldFloat0.X~=-1000)
+assert(widgets.MapRoute0.X~=-1000)
+Floating.Tick(1.1);Equal(#Floating.List,0)
+assert(not allowed.ControlHelp and not allowed.AimHelp,"persistent guidance removed from widget asset")
+print("PASS gold billboard HUD, minimap route dots, popup expiry and removed guides")
+
+Reset()
+playerEnv=setmetatable({script_state={},obj=Actor(FVector(0,0,219))},{__index=function(_,k)return Engine[k] or _G[k]end})
+Actors.GarenPlayer=playerEnv.obj
+assert(loadfile("MyProject/Content/Scripts/GarenDemoPlayer.lua","t",playerEnv))()
+playerEnv.BeginPlay()
+Input(nil,nil,true,810,960)
+Equal(playerEnv.script_state.Ranks.Q,1,"new HUD skill icon click allocates point")
+Input(nil,nil,true,1385,943)
+Equal(playerEnv.script_state.AimAction,"Ward","ward has its own upper right slot")
+Input(nil,nil,true,1385,998)
+Equal(playerEnv.script_state.AimAction,nil,"recall has a separate lower right slot")
+playerEnv.script_state.Inventory={"Sword","Sword","Sword","Sword","Sword"}
+playerEnv.script_state.Gold=1000
+Input(nil,nil,true,1300,1050);Input({["5"]=true})
+Equal(#playerEnv.script_state.Inventory,6,"six item inventory slots")
+Input({["5"]=true});Equal(#playerEnv.script_state.Inventory,6,"inventory capacity enforced")
+print("PASS reference HUD icon hit regions, ward/recall separation and six item slots")
+
+Input({escape=true})
+local ground=playerEnv.obj.Location-FVector(0,0,227)+FVector(100,0,0)
+local savedTrace=Engine.LineTrace
+Engine.LineTrace=function()return{ImpactPoint=ground,ImpactNormal=FVector(0,0,1)}end
+Input({["4"]=true})
+assert(Wards.PreviewRange and Wards.PreviewEye,"ward aiming draws range and ghost")
+Input(nil,nil,true,600,600)
+Equal(#Wards.List,1);Equal(Wards.Charges,1)
+Equal(playerEnv.script_state.AimAction,nil)
+Equal(#Wards.List[1].Parts,2,"ward has stem and base ring")
+Equal(Wards.PreviewEye,nil,"successful placement clears preview")
+assert(widgets.MapWard0.X~=-1000,"ward appears on minimap")
+ground=playerEnv.obj.Location+FVector(4000,0,-227)
+Input({["4"]=true});Input(nil,nil,true,600,600)
+Equal(Wards.Charges,1,"invalid placement preserves charge")
+Equal(playerEnv.script_state.AimAction,"Ward","invalid placement keeps aiming")
+Input(nil,nil,false,0,0,{600,600})
+Equal(playerEnv.script_state.AimAction,nil);Equal(Wards.PreviewRange,nil)
+Engine.LineTrace=savedTrace
+Engine.SetGameValue("GarenDemo.Blue.Alive",0)
+local revealed=Wards.List[1].Location+FVector(500,0,0)
+assert(V.Visible("Blue",revealed),"ward grants vision while champion is dead")
+Wards.Tick(90.1)
+assert(not V.Visible("Blue",revealed),"expired ward invalidates vision cache immediately")
+print("PASS actual ward input, aiming preview, invalid placement, cancellation, minimap and shared vision")
+
+Engine.SetGameValue("GarenDemo.Blue.Alive",1)
+Wards.Init(Engine)
+ground=playerEnv.obj.Location-FVector(0,0,227)+FVector(100,0,0)
+assert(Wards.Place(playerEnv.obj,ground));assert(Wards.Place(playerEnv.obj,ground))
+Wards.Tick(180)
+Equal(Wards.Charges,2,"long frames replenish all elapsed charges")
+Wards.Tick(40)
+assert(Wards.Place(playerEnv.obj,ground))
+Equal(Wards.ReadyAt,Wards.Clock+90,"spending a full stock starts a fresh recharge")
+Wards.Tick(89);Equal(Wards.Charges,1)
+Wards.Tick(1.1);Equal(Wards.Charges,2)
+local navBackup=Engine.FindNavPath
+Engine.FindNavPath=function(at)return "PartialPath",{at+FVector(1000,0,0)}end
+assert(not Wards.Place(playerEnv.obj,ground),"unwalkable target is rejected")
+Equal(Wards.Charges,2)
+Engine.FindNavPath=navBackup
+Engine.SetGameValue("GarenDemo.Blue.Alive",0)
+assert(not Wards.Place(playerEnv.obj,ground),"dead champion cannot place wards")
+Wards.Clear()
+print("PASS ward recharge catch-up, full-stock timer reset, nav validation and dead-state rejection")
+
+local MinionNavigation=Require("Content/Scripts/GarenDemoMinionNavigation.lua")
+local probe=Actor(FVector(0,0,-10000))
+local queries={}
+local navEnv=setmetatable({obj=probe,FindNavPath=function(goal)
+	local from=probe.Location-FVector(0,0,225)
+	queries[#queries+1]={From=from,Goal=goal}
+	return "Success",{from,FVector(300,250,15),FVector(700,250,15),goal}
+end},{__index=_G})
+assert(loadfile("MyProject/Content/Scripts/GarenDemoNavQuery.lua","t",navEnv))()
+navEnv.BeginPlay()
+local laneUnit={Actor=Actor(FVector(0,0,15))}
+local laneGoal=FVector(1000,0,15)
+for frame=1,200 do
+	MinionNavigation.Move(laneUnit,laneGoal,0.05,frame*0.05,160)
+	local p=laneUnit.Actor.Location
+	assert(not (p.x>400 and p.x<600 and math.abs(p.y)<100),"minion must go around building rectangle")
+	if (p-laneGoal):Length()<1 then break end
+end
+Near(laneUnit.Actor.Location,laneGoal)
+Near(queries[1].From,FVector(0,0,15))
+Near(probe.Location,FVector(0,0,-10000))
+local savedPosition=laneUnit.Actor.Location
+navEnv.EndPlay()
+MinionNavigation.Stop(laneUnit)
+MinionNavigation.Move(laneUnit,laneGoal+FVector(500,0,0),1,20,500)
+Near(laneUnit.Actor.Location,savedPosition)
+MinionNavigation.Register(function()return "NoPath",nil end)
+MinionNavigation.Stop(laneUnit)
+MinionNavigation.Move(laneUnit,laneGoal+FVector(500,0,0),1,21,500)
+Near(laneUnit.Actor.Location,savedPosition)
+MinionNavigation.Register(function()return "NoNavigationData",nil end)
+MinionNavigation.Stop(laneUnit)
+MinionNavigation.Move(laneUnit,laneGoal+FVector(500,0,0),1,22,500)
+Near(laneUnit.Actor.Location,savedPosition)
+MinionNavigation.Register(function(from,goal)return "PartialPath",{from,from+FVector(0,200,0)}end)
+MinionNavigation.Stop(laneUnit)
+MinionNavigation.Move(laneUnit,laneGoal+FVector(500,0,0),1,23,500)
+Near(laneUnit.Actor.Location,savedPosition+FVector(0,200,0))
+MinionNavigation.Register(function()error("query failure")end)
+-- Probe errors restore the query actor too.
+navEnv.FindNavPath=function()error("test nav error")end
+navEnv.BeginPlay()
+local result=MinionNavigation.Find(FVector(50,60,0),FVector(100,100,0))
+Equal(result,"Error");Near(probe.Location,FVector(0,0,-10000))
+navEnv.EndPlay()
+print("PASS minion nav detour, per-minion query origin, probe restoration, partial path and no-path stop")
+Reset()
+M.Disabled=true
+local walking=NewMinion("Blue",FVector(0,0,0))
+walking.Kind="Melee";walking.Goal=FVector(1000,0,0)
+walking.Route={walking.Goal,FVector(3000,0,0)};walking.RouteIndex=1
+walking.NextAttack=1000;walking.Forward=FVector(1,0,0)
+walking.Graph.AttackAt=-100
+MinionNavigation.Register(function(from,goal)return "Success",{from,FVector(300,250,0),FVector(700,250,0),goal}end)
+for _=1,80 do
+	M.Tick(0.05)
+	local p=walking.Actor.Location
+	assert(not (p.x>400 and p.x<600 and math.abs(p.y)<100),"actual minion tick follows nav detour")
+	if p.x>650 then break end
+end
+assert(walking.Actor.Location.x>650 and walking.Actor.Location.y>100)
+MinionNavigation.Register(function()return "NoPath",nil end)
+MinionNavigation.Stop(walking)
+local held=walking.Actor.Location
+M.Tick(0.5)
+assert(math.abs(walking.Actor.Location.x-held.x)<0.01 and math.abs(walking.Actor.Location.y-held.y)<0.01)
+MinionNavigation.Query=nil
+print("PASS actual minion update uses nav route and stops when its path disappears")
+Reset()
+local Spawned={}
+local originalMesh,originalSkeletal=Engine.SpawnMesh,Engine.SpawnSkeletalMesh
+Engine.SpawnMesh=function(path,at,...)
+	if path:find("LaneMinions") then Spawned[#Spawned+1]=at end
+	return originalMesh(path,at,...)
+end
+Engine.SpawnSkeletalMesh=function(path,at,...)
+	if path:find("SiegeMinion") then Spawned[#Spawned+1]=at end
+	return originalSkeletal(path,at,...)
+end
+MinionNavigation.Register(function()return "Error",nil end)
+M.Tick(5.1);Equal(#M.List,0,"no minion spawned without a validated exit path")
+Equal(#M.PendingSpawns,12)
+MinionNavigation.Register(function(from,goal)return "Success",{from,goal}end)
+M.Tick(0.7);Equal(#M.List,12);Equal(#M.PendingSpawns,0,"wave retries when nav query recovers")
+M.Clear();M.Tick(30);M.Clear();M.Tick(30)
+Equal(#M.List,14,"siege wave also leaves nexus")
+for _,at in ipairs(Spawned) do
+	for _,nexus in pairs(Layout.Nexuses) do
+		assert(FVector(at.x-nexus.Location.x,at.y-nexus.Location.y,0):Length()>nexus.Radius+300,"spawn outside nexus footprint")
+	end
+end
+Engine.SpawnMesh,Engine.SpawnSkeletalMesh=originalMesh,originalSkeletal
+print("PASS minion exit validation, deferred wave retry and all spawn slots outside both nexuses")
+
+Reset()
+local botEnv=setmetatable({script_state={},obj=Actor(FVector(0,0,219))},{__index=function(_,k)return Engine[k] or _G[k]end})
+Actors.GarenBot=botEnv.obj
+assert(loadfile("MyProject/Content/Scripts/GarenDemoBot.lua","t",botEnv))()
+botEnv.BeginPlay()
+local guarded=Structure("Blue","Turret")
+local hero,heroActor=NewChampion("Blue")
+heroActor.Location=guarded.Location+FVector(200,0,225)
+botEnv.obj.Location=guarded.Location+FVector(T.Range+500,0,225)
+botEnv.Tick(1.1)
+Equal(botEnv.script_state.Mode,"HoldTurret");Equal(botEnv.script_state.AttackTarget,false,"no champion dive")
+botEnv.obj.Location=guarded.Location+FVector(T.Range+100,0,225)
+botEnv.script_state.NextThink=1000
+botEnv.script_state.EmoteAt=0
+botEnv.Tick(0.01)
+Equal(botEnv.script_state.Mode,"EvadeTurret","proactive retreat before turret aggro even during emote")
+assert(botEnv.script_state.AvoidTowerUntil>0)
+print("PASS bot avoids protected champion, reserves turret margin and interrupts idle/emote to retreat")
+
+Reset()
+local killer=NewChampion("Blue")
+local victim,victimActor,victimState=NewChampion("Red")
+for streak=1,5 do
+	Engine.SetGameValue("GarenDemo.Red.PendingChampionHit",1)
+	Engine.SetGameValue("GarenDemo.Red.PendingTrueDamage",99999)
+	victim.Tick(0.01)
+	Equal(Values["GarenDemo.Blue.KillStreak"],streak)
+	local message=Floating.Message
+	if streak==1 then assert(message:find("선취점")) end
+	if streak==3 then assert(message:find("학살")) end
+	if streak==5 then assert(message:find("미쳐 날뛰고 있습니다")) end
+	Floating.Announce("아직 준비되지 않았습니다.",1)
+	Equal(Floating.Message,message,"cooldown notice cannot replace kill announcement")
+	victim.Tick(6.1)
+end
+Engine.SetGameValue("GarenDemo.Blue.PendingChampionHit",1)
+Engine.SetGameValue("GarenDemo.Blue.PendingTrueDamage",99999)
+killer.Tick(0.01)
+Equal(Values["GarenDemo.Blue.KillStreak"],0)
+assert(Floating.Message:find("연속 킬 차단"))
+print("PASS first blood, kill streak escalation, shutdown, streak reset and announcement priority without camera shake")
+MinionNavigation.Query=nil
+local function CombatBot(EnemyHP,Distance)
+	Reset()
+	local Hero,ActorHero,StateHero=NewChampion("Blue")
+	StateHero.HP=EnemyHP;Hero.Tick(0.01)
+	ActorHero.Location=FVector(0,0,225)
+	local Env=setmetatable({script_state={},obj=Actor(FVector(Distance,0,225))},{__index=function(_,k)return Engine[k] or _G[k]end})
+	Actors.GarenBot=Env.obj
+	assert(loadfile("MyProject/Content/Scripts/GarenDemoBot.lua","t",Env))()
+	Env.BeginPlay()
+	Env.obj.Location=FVector(Distance,0,225)
+	local State=Env.script_state
+	State.Level=6;State.Ranks={Q=2,W=1,E=2,R=1};State.SkillPoints=0
+	Env.OnReload()
+	return Env,Hero,StateHero
+end
+local smart,player,playerState=CombatBot(200,500)
+smart.Tick(0.15)
+Equal(smart.script_state.Mode,"Execute");assert(smart.script_state.RReadyAt>0,"immediate lethal R")
+smart,player,playerState=CombatBot(250,500)
+assert(player.Learn("W"));assert(player.CastW());player.Tick(0.01)
+smart.Tick(0.15)
+assert(not smart.script_state.RReadyAt or smart.script_state.RReadyAt<=0,"do not waste R into visible shield")
+smart,player,playerState=CombatBot(200,1100)
+local traceSaved=Engine.LineTrace
+Engine.LineTrace=function(from,to)return{ImpactPoint=FVector(from.x,from.y,-8),ImpactNormal=FVector(0,0,1)}end
+smart.Tick(0.15)
+assert(smart.script_state.FlashReadyAt>0 and smart.script_state.RReadyAt>0,"flash R execute")
+Engine.LineTrace=traceSaved
+smart,player,playerState=CombatBot(690,700)
+smart.script_state.HP=80;smart.Tick(0.15)
+Equal(smart.script_state.Mode,"Retreat");assert(not smart.script_state.RReadyAt,"losing fight disengages")
+smart,player,playerState=CombatBot(690,5000)
+local healthy=NewMinion("Blue",FVector(4700,0,0));healthy.HP=400
+local dying=NewMinion("Blue",FVector(4500,0,0));dying.HP=30
+smart.Tick(0.15)
+Equal(smart.script_state.TargetMinion,dying,"last hit beats closer healthy minion")
+local brainChampion=Champion(Engine,smart.obj,smart.script_state,{Team="Red",Enemy="GarenPlayer",Controlled=false})
+local brain=Require("Content/Scripts/GarenDemoBotBrain.lua")(Engine,smart.obj,smart.script_state,brainChampion)
+local tower=Structure("Blue","Turret")
+smart.obj.Location=tower.Location+FVector(T.Range+500,0,225)
+assert(not brain.ValidatePath({smart.obj.Location,tower.Location,tower.Location-FVector(T.Range+500,0,0)}),"detour through turret danger rejected")
+assert(brain.ValidatePath({smart.obj.Location,smart.obj.Location+FVector(500,0,0)}),"safe withdrawal accepted")
+print("PASS actual bot lethal R, shield respect, flash execute, losing-fight retreat, last-hit priority and path risk")
+
+smart,player,playerState=CombatBot(690,5000)
+Actors.GarenPlayer.Location=FVector(4000,0,225)
+V.Init(Engine,M,T);smart.Tick(0.15)
+local remembered=smart.script_state.EnemyMemory.At
+Actors.GarenPlayer.Location=FVector(-10000,10000,225);V.Cache={};V.Stamp=nil
+smart.Tick(0.15)
+Near(smart.script_state.EnemyMemory.At,remembered)
+assert(not smart.script_state.AttackTarget,"lost vision clears champion pursuit")
+smart.script_state.Level=18;smart.script_state.SkillPoints=12;smart.OnReload();smart.Tick(0.15)
+Equal(smart.script_state.Ranks.Q,5);Equal(smart.script_state.Ranks.E,5)
+Equal(smart.script_state.Ranks.W,5);Equal(smart.script_state.Ranks.R,3)
+print("PASS bot cannot track hidden movement and allocates all 18 skill points legally")
+
+smart,player,playerState=CombatBot(690,300)
+smart.Tick(0.15)
+assert(not smart.script_state.EReadyAt,"do not spin before available AA Q reset")
+smart.Tick(0.12)
+assert(smart.script_state.AttackWindupUntil>smart.script_state.Clock)
+Advance(0.36);player.Tick(0.01);smart.Tick(0.36)
+assert(smart.script_state.QReadyAt>0,"Q resets attack after first hit")
+assert(not smart.script_state.EReadyAt,"Q attack precedes E")
+smart.Tick(0.13);Advance(0.36);player.Tick(0.01);smart.Tick(0.36)
+assert(smart.script_state.Spinning,"E follows empowered Q hit")
+smart,player,playerState=CombatBot(690,700)
+playerState.Ranks.R=1;playerState.Level=6
+-- 플레이어의 레벨/랭크를 전투 모듈에 반영한다.
+player.Reload();assert(player.CastR());player.Tick(0.01)
+smart.Tick(0.15)
+assert(smart.script_state.WUntil>smart.script_state.Clock,"visible enemy R telegraph triggers W shield")
+print("PASS actual AA Q E sequence and proactive W against visible R windup")
+
+Reset()
+local view=Require("Content/Scripts/GarenDemoStructureHUD.lua")(Engine)
+local viewState={}
+view.Create(viewState)
+local enemyTower=Structure("Red","Turret")
+local blueActor=Actor(enemyTower.Location+FVector(800,0,225));Actors.GarenPlayer=blueActor
+Engine.SetGameValue("GarenDemo.Blue.Alive",1)
+view.Update(viewState);Equal(viewState.TurretDangerRing,nil,"no range ring before tower targets player")
+T.Tick(0.01);view.Update(viewState)
+assert(viewState.TurretDangerRing,"player targeted: danger ring appears")
+Near(viewState.TurretDangerRing.Location,enemyTower.Location+FVector(0,0,72))
+assert(math.abs(viewState.TurretDangerRing.Scale.x-T.Range*2/100)<0.01,"range matches combat radius")
+local ring=viewState.TurretDangerRing
+blueActor.Location=enemyTower.Location+FVector(T.Range+600,0,225)
+view.Update(viewState);Equal(viewState.TurretDangerRing,nil);assert(ring.Destroyed)
+T.Damage(enemyTower,750);view.Update(viewState)
+Equal(widgets.SBar1Fill.Percent,0.75,"structure health uses actual HP")
+assert(not enemyTower.Label,"no numeric structure health labels")
+T.Damage(enemyTower,99999);view.Update(viewState)
+Equal(widgets.SBar1.X,-1000,"destroyed structure bar hidden")
+print("PASS numeric-free structure HP bars, destruction hide and player-aggro-only turret range ring")
+MinionNavigation.Query=nil
+smart,player,playerState=CombatBot(690,1000)
+smart.script_state.Level=1;smart.script_state.Ranks={Q=1,W=0,E=0,R=0};smart.script_state.SkillPoints=0
+smart.OnReload()
+smart.script_state.QReadyAt=8;smart.script_state.DReadyAt=180
+for _=1,12 do
+	smart.Tick(0.13)
+	assert(smart.script_state.Mode~="Retreat" and smart.script_state.Mode~="Regen","healthy equal fight must not repeatedly flee during cooldowns")
+end
+assert(smart.script_state.AttackTarget,"healthy bot maintains pressure")
+print("PASS healthy equal-level bot maintains aggression with Q on cooldown")
+
+Reset();M.Disabled=true
+local projected=NewMinion("Blue",FVector(0,0,0))
+projected.Kind="Melee";projected.Goal=FVector(1000,0,0);projected.Route={projected.Goal,FVector(2000,0,0)}
+projected.RouteIndex=1;projected.NextAttack=100;projected.Forward=FVector(1,0,0);projected.Graph.AttackAt=-100
+MinionNavigation.Register(function(from,goal)return "Success",{from,FVector(goal.x-300,goal.y,goal.z)}end)
+M.Tick(1.3);assert(projected.NavReached);Equal(projected.RouteIndex,1)
+M.Tick(0.05);Equal(projected.RouteIndex,2,"advance after reaching projected waypoint instead of retrying original forever")
+
+Reset();M.Disabled=true
+local cornerTower=Structure("Red","Turret")
+local diagonal=FVector(-1,-1,0)/math.sqrt(2)
+local surface=T.SurfaceRadius(cornerTower,cornerTower.Location+diagonal*1000)
+assert(surface>cornerTower.Radius+150)
+local melee=NewMinion("Blue",cornerTower.Location+diagonal*(surface+150))
+melee.Kind="Melee";melee.AttackRange=198;melee.AttackDamage=12;melee.NextAttack=0;melee.Graph.AttackAt=-100
+local towerHP=cornerTower.HP
+M.Tick(0.1);Advance(0.5)
+Equal(cornerTower.HP,towerHP-12,"melee attacks building corner from outside its footprint")
+print("PASS projected waypoint completion and melee structure corner attack without walking into building")
+MinionNavigation.Query=nil
+local function CrowdUnit(x,y)
+	return {Actor=Actor(FVector(x,y,0)),Kind="Melee"}
+end
+local follower,leader=CrowdUnit(0,0),CrowdUnit(250,0)
+local peers={leader,follower}
+MinionNavigation.Register(function(from,goal)return "Success",{from,goal}end)
+for frame=1,160 do
+	MinionNavigation.Move(follower,FVector(1000,0,0),0.05,100+frame*0.05,300,peers)
+	assert(FVector(follower.Actor.Location.x-leader.Actor.Location.x,follower.Actor.Location.y-leader.Actor.Location.y,0):Length()>=142-0.01,"crowd overlap prevented")
+end
+assert(follower.Actor.Location.x>800,"validated bypass passes stationary front minion")
+follower,leader=CrowdUnit(0,0),CrowdUnit(250,0);peers={leader,follower}
+MinionNavigation.Register(function(from,goal)
+	if math.abs(goal.y)>30 then return "NoPath",nil end
+	return "Success",{from,goal}
+end)
+for frame=1,80 do MinionNavigation.Move(follower,FVector(1000,0,0),0.05,200+frame*0.05,300,peers) end
+assert(follower.Actor.Location.x<=108.01 and math.abs(follower.Actor.Location.y)<0.01,"narrow corridor queues without leaving navmesh")
+print("PASS minion spacing, validated stationary-unit bypass and narrow-corridor queue")
+
+local xpView=Require("Content/Scripts/GarenDemoExperienceHUD.lua")(Engine)
+local xpState={};xpView.Create(xpState)
+local ratio=0.5;local xpLevel=3.0
+local xpChampion={Level=function()return xpLevel end,XP=function()return ratio*280 end,XPRequired=function()return 280 end}
+xpView.Update(xpState,xpChampion)
+assert(widgets.ExperienceArc0.Visible and widgets.ExperienceArc31.Visible and not widgets.ExperienceArc32.Visible)
+ratio=0;xpView.Update(xpState,xpChampion);assert(not widgets.ExperienceArc0.Visible)
+xpLevel=18;xpView.Update(xpState,xpChampion);assert(widgets.ExperienceArc63.Visible)
+smart,player,playerState=CombatBot(690,5000)
+playerState.HUDWidget=widget;playerState.HUDRefs={};playerState.HUDText={}
+HUD.Update(playerState,player)
+Equal(widgets.LevelText.Text,"1");Equal(widgets.GoldShopLabel.Text,"상점")
+Controls.Init(playerState);Equal(playerState.Keys.Shop,nil);assert(not Controls.Rebind(playerState,"Shop","P"))
+Input({P=true});assert(not playerEnv.script_state.ShopOpen,"P no longer opens shop")
+print("PASS circular experience fill/reset/max level, integer level text and removal of P shop binding")
+MinionNavigation.Query=nil
+Reset()
+playerEnv=setmetatable({script_state={},obj=Actor(FVector(0,0,225))},{__index=function(_,k)return Engine[k] or _G[k]end})
+Actors.GarenPlayer=playerEnv.obj
+assert(loadfile("MyProject/Content/Scripts/GarenDemoPlayer.lua","t",playerEnv))()
+playerEnv.BeginPlay();playerEnv.obj.Location=FVector(0,0,225)
+local runtimeBot=setmetatable({script_state={},obj=Actor(FVector(0,0,225))},{__index=function(_,k)return Engine[k] or _G[k]end})
+Actors.GarenBot=runtimeBot.obj
+assert(loadfile("MyProject/Content/Scripts/GarenDemoBot.lua","t",runtimeBot))()
+runtimeBot.BeginPlay()
+for wave=1,17 do
+	local before=playerEnv.script_state.Level
+	for index=1,6 do
+		local unit=NewMinion("Red",FVector(0,0,0))
+		unit.Kind=index<=3 and "Melee" or "Ranged"
+		M.Damage(unit,99999) -- 막타를 치지 않아도 근처에서 경험치를 얻는다.
+		playerEnv.Tick(0.01);runtimeBot.Tick(0.01)
+	end
+	Equal(playerEnv.script_state.Level,before+1,"one normal wave levels up at every level")
+end
+Equal(playerEnv.script_state.Level,18)
+playerEnv.Tick(1.1);runtimeBot.Tick(1.1)
+assert(playerEnv.script_state.Clock>1 and runtimeBot.script_state.Clock>1)
+assert(widgets.GameClock.Text:find("00:02"),"timer keeps updating after XP gain")
+print("PASS actual player and bot updates survive fractional XP fill, 17 waves reach level 18 and timer continues")
 V.Clear(); T.Clear(); M.Clear()
 print("All GarenDemo gameplay tests passed.")

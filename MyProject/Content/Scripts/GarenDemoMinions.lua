@@ -1,5 +1,5 @@
--- 가렌 데모: 대포 미니언.
--- 양쪽 진영에서 주기적으로 대포 미니언이 나와 미드 라인(두 진영을 잇는 대각선)을 따라 상대 진영으로 밀고 간다.
+-- 가렌 데모: 근접/원거리/대포 미니언.
+-- 양 진영에서 주기적으로 생성되어 미드 경유점을 내비메시 경로로 따라간다.
 -- 사거리 안에 적 미니언이 있으면 먼저 쏘고, 없으면 적 가렌을 쏜다. 포탄이 날아가 맞으면 피해를 준다.
 --
 -- 모든 스크립트가 같은 표를 쓴다 (Require 결과는 공유된다).
@@ -16,10 +16,11 @@ local TeamTextures = { Blue = "FBX/SiegeMinion/TeamColors/SiegeMinion_Blue_D.png
 local AnimRoot = "Content/FBX/SiegeMinion/SiegeMinion_SiegeMinion_"
 local K = 1.8 -- GarenDemoFX.Scale과 같은 배율
 
--- 진영 위치 (GarenDemoChampion.lua의 Bases와 같게). 미드 라인은 두 진영을 잇는 직선이다
+-- 미니언 진영 위치와 미드 경유점. 챔피언 우물 좌표와 별도로 관리한다.
 local Layout = Require("Content/Scripts/GarenDemoLayout.lua")
 local Bases = Layout.Bases
 local Turrets = Require("Content/Scripts/GarenDemoTurrets.lua")
+local Navigation=Require("Content/Scripts/GarenDemoMinionNavigation.lua")
 local Champions = { Blue = "GarenPlayer", Red = "GarenBot" }
 local Other = { Blue = "Red", Red = "Blue" }
 
@@ -40,8 +41,6 @@ local AttackInterval = 2.0
 local AttackDamage = 40
 local ShotDelay, ShotFlightTime = 0.45, 0.5
 local MeshScale = 2.2                -- 블렌더 기준 높이 1.17m → 약 2.6m (가렌 약 3.6m)
-local SpawnSpread = 250.0            -- 진영 앞에서 나란히 서지 않게 좌우로 흩는다
-local Separation = 220.0             -- 미니언끼리 겹치지 않게 미는 거리
 local NumberLift = 260.0             -- 피해 숫자 높이 (발에서 위로)
 local GroundZ = -8.0
 local atan2 = math.atan
@@ -77,6 +76,7 @@ function M.Clear()
 		DestroyMinion(Minion)
 	end
 	M.List = {}
+	M.PendingSpawns={}
 end
 
 -- Engine: 플레이어 스크립트 환경에 묶인 엔진 함수 표 (GarenDemoPlayer.lua의 Engine)
@@ -89,6 +89,8 @@ function M.Init(Engine)
 	M.Wave=0
 	M.Disabled = false
 	M.TintWarned = false
+	M.NavigationWarned=false
+	M.SpawnRetryAt=0
 end
 
 ---------------------------------------------------------------------------
@@ -227,8 +229,22 @@ local function SpawnMinion(Team, Kind, Index)
 	local Forward = Flat(Target - Home)
 	Forward = Forward / Forward:Length()
 	local Side = FVector(-Forward.y, Forward.x, 0.0)
-	local Spread = (math.random() * 2.0 - 1.0) * SpawnSpread
-	local Location = FVector(Home.x, Home.y, GroundZ) + Forward * (600.0 * K-(Index or 0)*160) + Side * Spread
+	local Slot=(Index or 1)-1
+	-- 뒤쪽 미니언이 넥서스 안으로 들어가지 않도록 건물 반경 밖에서부터 배치한다.
+	local Location=FVector(Home.x,Home.y,GroundZ)+Forward*(Layout.Nexuses[Team].Radius+650+math.floor(Slot/3)*220)
+		+FVector(-800,800,0)+Side*((Slot%3-1)*180)
+	local FirstGoal=Layout.MidLane[Team=="Blue" and 1 or #Layout.MidLane]
+	local NavStatus,SpawnPath=Navigation.Find(Location,FirstGoal)
+	if NavStatus=="Success" and SpawnPath and #SpawnPath>1
+		and FlatDistance(SpawnPath[1],Location)<=220 and FlatDistance(SpawnPath[#SpawnPath],FirstGoal)<=220 then
+		Location=SpawnPath[1]
+	else
+		if not M.NavigationWarned then
+			M.NavigationWarned=true
+			print("[GarenDemo] 미니언 출발 경로를 확인할 수 없습니다: "..NavStatus..". 유효한 경로가 생길 때까지 생성을 보류합니다.")
+		end
+		return false
+	end
 	local Yaw = math.deg(atan2(Forward.y, Forward.x))
 
 	local Ok, Actor
@@ -270,18 +286,21 @@ local function SpawnMinion(Team, Kind, Index)
 	for Index = 1, #Layout.MidLane do
 		Route[#Route + 1] = Layout.MidLane[Team == "Blue" and Index or (#Layout.MidLane + 1 - Index)]
 	end
-	Route[#Route + 1] = FVector(Target.x, Target.y, GroundZ)
+	Route[#Route + 1] = Layout.LaneEnds[Other[Team]]
 	M.List[#M.List + 1] = {
 		Team = Team,
 		Kind=Kind, MaxHP=Definition.HP, AttackDamage=Definition.Damage, AttackRange=Definition.Range, AttackInterval=Definition.Interval,
+		CrowdRadius=Kind=="Siege" and 90 or 65,
 		Actor = Actor,
 		Graph = Graph,
 		HP = Definition.HP,
 		Goal = Route[1], Route = Route, RouteIndex = 1,
+		NavGroundZ=Location.z,
 		Forward = Forward,
 		NextAttack = M.Clock + 0.5,
 	}
 	M.FX.GroundRing(Location, Team == "Blue" and M.FX.Blue or M.FX.Red, 100 * K, 300 * K, 0.4, 1.0)
+	return true
 end
 
 ---------------------------------------------------------------------------
@@ -310,7 +329,7 @@ local function FindTarget(Minion)
 	if Champion then
 		return { Kind = "Champion", Actor = Champion }
 	end
-	local Turret = Turrets.Nearest(Minion.Team, Location, AggroRange + Turrets.Radius)
+	local Turret = Turrets.Nearest(Minion.Team, Location, AggroRange + Turrets.MaxRadius)
 	if Turret then return { Kind = "Turret", Turret = Turret } end
 	return nil
 end
@@ -352,7 +371,7 @@ end
 local function FireShot(Minion, Target)
 	if Minion.Kind=="Melee" then
 		local At=TargetLocation(Target)
-		if At and FlatDistance(At,Minion.Actor.Location)<=(Minion.AttackRange or AttackRange)+(Target.Kind=="Turret" and Turrets.Radius or 0)+100 then
+		if At and FlatDistance(At,Minion.Actor.Location)<=(Minion.AttackRange or AttackRange)+(Target.Kind=="Turret" and Turrets.SurfaceRadius(Target.Turret,Minion.Actor.Location) or 0)+100 then
 			HitTarget(Minion,Target)
 			M.FX.Slash(Minion.Actor.Location+FVector(0,0,120),Minion.Actor.Rotation.yaw,220,M.FX.White,0.2,false)
 		end
@@ -404,8 +423,15 @@ local function UpdateMinion(Minion, DeltaTime)
 
 	local Speed = 0.0
 	local TargetAt = Minion.Target and TargetLocation(Minion.Target)
-	local Range = (Minion.AttackRange or AttackRange) + (Minion.Target and Minion.Target.Kind == "Turret" and Turrets.Radius or 0)
-	if TargetAt and FlatDistance(TargetAt, Location) <= Range then
+	local Range = (Minion.AttackRange or AttackRange) + (Minion.Target and Minion.Target.Kind == "Turret" and Turrets.SurfaceRadius(Minion.Target.Turret,Location) or 0)
+	local CanAttack=TargetAt~=nil and FlatDistance(TargetAt, Location)<=Range
+	if CanAttack then
+		local Hit=M.E.LineTrace(Location+FVector(0,0,130),TargetAt+FVector(0,0,130),"Visibility",Actor)
+		local TargetRadius=Minion.Target.Kind=="Turret" and (Hit and Turrets.SurfaceRadius(Minion.Target.Turret,Hit.ImpactPoint) or Minion.Target.Turret.Radius)+80 or 100
+		CanAttack=Hit==nil or FlatDistance(Hit.ImpactPoint,TargetAt)<=TargetRadius
+	end
+	if CanAttack then
+		Navigation.Stop(Minion)
 		-- 사거리 안: 멈춰서 쏜다
 		Actor.Rotation = FRotator(0, YawTo(Location, TargetAt), 0)
 		if M.Clock >= Minion.NextAttack then
@@ -423,9 +449,17 @@ local function UpdateMinion(Minion, DeltaTime)
 	else
 		-- 대상 쪽(없으면 라인을 따라 적 진영)으로 걷는다
 		local Goal = TargetAt or Minion.Goal
+		if TargetAt and Minion.Target.Kind=="Turret" then
+			local Away=Flat(Location-TargetAt)
+			if Away:Length()>1 then
+				Goal=TargetAt+Away/Away:Length()*(Turrets.SurfaceRadius(Minion.Target.Turret,Location)+(Minion.AttackRange or AttackRange)*0.65)
+			end
+		end
 		local ToGoal = Flat(Goal - Location)
 		local Distance = ToGoal:Length()
-		if TargetAt == nil and Minion.Route and Minion.RouteIndex < #Minion.Route and Distance < 200 then
+		local AtNavGoal=Minion.NavReached and Minion.NavGoal and FlatDistance(Minion.NavGoal,Goal)<160
+		if TargetAt == nil and Minion.Route and Minion.RouteIndex < #Minion.Route and (Distance < 200 or AtNavGoal) then
+			Navigation.Stop(Minion)
 			Minion.RouteIndex = Minion.RouteIndex + 1
 			Minion.Goal = Minion.Route[Minion.RouteIndex]
 			Minion.Graph:SetFloat("Speed", 0)
@@ -437,34 +471,13 @@ local function UpdateMinion(Minion, DeltaTime)
 			Die(Minion)
 			return
 		end
-		if Distance > 1.0 then
-			local Direction = ToGoal / Distance
-			-- 다른 미니언과 겹치지 않게 밀어낸다
-			local Push = FVector(0, 0, 0)
-			for _, Other in ipairs(M.List) do
-				if Other ~= Minion and Alive(Other) then
-					local Away = Flat(Location - Other.Actor.Location)
-					local Gap = Away:Length()
-					if Gap > 0.1 and Gap < Separation then
-						Push = Push + Away / Gap * ((Separation - Gap) / Separation)
-					end
-				end
-			end
-			local Move = Direction + Push * 0.8
-			local Length = Move:Length()
-			if Length > 0.001 then
-				Move = Move / Length
-				local Step = math.min(MoveSpeed * DeltaTime, Distance)
-				Actor.Location = FVector(Location.x + Move.x * Step, Location.y + Move.y * Step, GroundZ)
-				Actor.Rotation = FRotator(0, math.deg(atan2(Direction.y, Direction.x)), 0)
-				Speed = Step / math.max(DeltaTime, 0.0001)
-			end
-		end
+		-- 앞 개체와 간격을 유지하고, 우회할 때도 검증된 내비 경로로만 이동한다.
+		if Distance>1 then Speed=Navigation.Move(Minion,Goal,DeltaTime,M.Clock,MoveSpeed,M.List) end
 	end
 	Minion.Graph:SetFloat("Speed", Speed)
 	if Minion.Kind and Minion.Kind~="Siege" then
 		local Bob=Speed>0 and math.abs(math.sin(M.Clock*9))*12 or math.sin(M.Clock*2)*2
-		Actor.Location=FVector(Actor.Location.x,Actor.Location.y,GroundZ+Bob)
+		Actor.Location=FVector(Actor.Location.x,Actor.Location.y,(Minion.NavGroundZ or GroundZ)+Bob)
 		local AttackAt=Minion.Graph.AttackAt or -10
 		if M.Clock-AttackAt<0.5 then Actor.Rotation=FRotator(0,Actor.Rotation.yaw,math.sin((M.Clock-AttackAt)*math.pi*2)*20) end
 	end
@@ -482,16 +495,27 @@ function M.Tick(DeltaTime)
 	end
 	M.Clock = (M.Clock or 0.0) + DeltaTime
 
-	if not M.Disabled and M.Clock >= M.NextWave then
+	if not M.Disabled and M.Clock >= M.NextWave and #M.PendingSpawns==0 then
 		M.NextWave = M.Clock + WaveInterval
 		M.Wave=M.Wave+1
 		for _, Team in ipairs({ "Blue", "Red" }) do
 			local Wave={"Melee","Melee","Melee","Ranged","Ranged","Ranged"}
 			if M.Wave%3==0 then Wave[#Wave+1]="Siege" end
 			for Index,Kind in ipairs(Wave) do
-				if not M.Disabled and M.Count(Team)<MaxPerTeam then SpawnMinion(Team,Kind,Index) end
+				M.PendingSpawns[#M.PendingSpawns+1]={Team=Team,Kind=Kind,Index=Index}
 			end
 		end
+	end
+
+	if not M.Disabled and #M.PendingSpawns>0 and M.Clock>=M.SpawnRetryAt then
+		M.SpawnRetryAt=M.Clock+0.6
+		local Pending={}
+		for _,Spawn in ipairs(M.PendingSpawns) do
+			if not M.Disabled and M.Count(Spawn.Team)<MaxPerTeam and not SpawnMinion(Spawn.Team,Spawn.Kind,Spawn.Index) and not M.Disabled then
+				Pending[#Pending+1]=Spawn
+			end
+		end
+		M.PendingSpawns=Pending
 	end
 
 	local Keep = {}

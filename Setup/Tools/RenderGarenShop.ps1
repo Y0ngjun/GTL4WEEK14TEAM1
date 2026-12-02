@@ -1,10 +1,12 @@
 # Render the actual generated shop widget to a local layout preview without controlling the editor.
+param([string]$WidgetName='ShopPanel')
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Drawing
 $renderRepo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $asset=Get-Content (Join-Path $renderRepo 'MyProject/Content/UI/GarenDemo/GarenDemoHUD.widget') -Raw | ConvertFrom-Json -AsHashtable
-$shopNode=$asset.Root.Children | Where-Object {$_.Properties.WidgetName -eq 'ShopPanel'}
-$bitmap=[Drawing.Bitmap]::new(1092,702)
+$shopNode=$asset.Root.Children | Where-Object {$_.Properties.WidgetName -eq $WidgetName}
+$paddingTop=if($WidgetName -eq 'ChampionHUD'){60}else{6}
+$bitmap=[Drawing.Bitmap]::new([int]$shopNode.Properties.Offsets.Z+12,[int]$shopNode.Properties.Offsets.W+$paddingTop+6)
 $graphics=[Drawing.Graphics]::FromImage($bitmap)
 $graphics.Clear([Drawing.Color]::FromArgb(4,12,17))
 $graphics.SmoothingMode=[Drawing.Drawing2D.SmoothingMode]::AntiAlias
@@ -44,11 +46,20 @@ function DrawWidget($node,[single]$parentX,[single]$parentY) {
     }
     foreach($child in $node.Children){DrawWidget $child $x $y}
 }
-$shopNode.Properties.Offsets.X=6; $shopNode.Properties.Offsets.Y=6
+$shopNode.Properties.Offsets.X=6; $shopNode.Properties.Offsets.Y=$paddingTop
 DrawWidget $shopNode 0 0
+if($WidgetName -eq 'ChampionHUD'){
+    $xpPreview=Get-Content (Join-Path $renderRepo 'MyProject/Content/UI/GarenDemo/GarenDemoExperience.widget') -Raw | ConvertFrom-Json -AsHashtable
+    $xpPanel=$xpPreview.Root.Children[0]
+    $xpPanel.Properties.Offsets.X=6;$xpPanel.Properties.Offsets.Y=$paddingTop
+    foreach($arc in $xpPanel.Children){
+        if($arc.Properties.WidgetName -match '^ExperienceArc(\d+)$' -and [int]$Matches[1] -lt 42){$arc.Properties.Visibility=3}
+    }
+    DrawWidget $xpPanel 0 0
+}
 $previewDir=Join-Path $renderRepo 'out'
 New-Item -ItemType Directory -Force -Path $previewDir | Out-Null
-$previewPath=Join-Path $previewDir 'GarenShopPreview.png'
+$previewPath=Join-Path $previewDir $(if($WidgetName -eq 'ChampionHUD'){'GarenHUDPreview.png'}else{'GarenShopPreview.png'})
 $bitmap.Save($previewPath,[Drawing.Imaging.ImageFormat]::Png)
 $graphics.Dispose(); $bitmap.Dispose()
 Write-Output $previewPath

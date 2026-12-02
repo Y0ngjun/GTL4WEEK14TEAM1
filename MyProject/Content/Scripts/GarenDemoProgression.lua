@@ -6,7 +6,8 @@ return function(S)
 		S.Level, S.XP, S.Gold, S.SkillPoints, S.CS = 1, 0, 500, 1, 0
 		S.Ranks, S.Inventory = {Q=0,W=0,E=0,R=0}, {}
 	end
-	function P.RequiredXP() return 280 + (S.Level-1)*100 end
+	-- 일반 웨이브(근접 3×60 + 원거리 3×29)를 전부 받으면 모든 레벨에서 1회 성장한다.
+	function P.RequiredXP() return 267 end
 	function P.AddXP(Amount)
 		S.XP = S.XP + math.max(0, Amount)
 		local Levels = 0
@@ -29,7 +30,7 @@ return function(S)
 		return true
 	end
 	function P.Bonus()
-		local Out={ Attack=0, Health=0, Move=0, Armor=0 }
+		local Out={ Attack=0, Health=0, Move=0, Armor=0, Regen=0, MinionDamage=0, HitRegenMax=0, HitRegenDuration=0 }
 		for _, Id in ipairs(S.Inventory) do
 			for _, Item in ipairs(Balance.Items) do
 				if Item.Id==Id then
@@ -43,7 +44,7 @@ return function(S)
 		local Item=Balance.Items[Index]
 		if not Item then return false,"없는 아이템" end
 		if not InFountain or not Alive then return false,"살아 있는 동안 우물에서 구매" end
-		if #S.Inventory >= 5 then return false,"소지품이 가득 찼습니다" end
+		if #S.Inventory >= 6 then return false,"소지품이 가득 찼습니다" end
 		if S.Gold < Item.Cost then return false,"골드 부족" end
 		if Item.Unique then
 			for _, Id in ipairs(S.Inventory) do if Id==Item.Id then return false,"이미 보유 중" end end
@@ -63,7 +64,7 @@ return function(S)
 		local Id=S.Inventory[Slot]
 		for _, Item in ipairs(Balance.Items) do
 			if Id==Item.Id then
-				S.Gold=S.Gold+math.floor(Item.Cost*7/10)
+				S.Gold=S.Gold+(Item.Sell or math.floor(Item.Cost*7/10))
 				table.remove(S.Inventory,Slot)
 				return true,Item.Name
 			end

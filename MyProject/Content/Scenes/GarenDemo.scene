@@ -17,6 +17,134 @@
     "World": {
         "PersistentLevel": {
             "Actors": [
+{
+    "Class": "ACharacter",
+    "Name": "GarenNavQuery",
+    "RootComponentName": "CapsuleComponent",
+    "ParentActor": "",
+    "ParentComponent": "",
+    "Properties": {
+        "ScriptPath": "",
+        "bActorEnableCollision": false,
+        "AutoPossessPlayer": "Disabled"
+    },
+    "Components": [
+        {
+            "Class": "UCapsuleComponent",
+            "DefaultSubobjectName": "CapsuleComponent",
+            "Name": "CapsuleComponent",
+            "Parent": "",
+            "Properties": {
+                "BodyInstance": {
+                    "AngularDamping": 0,
+                    "COMNudge": {
+                        "X": 0,
+                        "Y": 0,
+                        "Z": 0
+                    },
+                    "CollisionEnabled": "NoCollision",
+                    "CollisionProfileName": "NoCollision",
+                    "CollisionResponses": {
+                        "Camera": "ECR_Ignore",
+                        "Destructible": "ECR_Block",
+                        "GameTraceChannel1": "ECR_Block",
+                        "GameTraceChannel2": "ECR_Block",
+                        "GameTraceChannel3": "ECR_Block",
+                        "GameTraceChannel4": "ECR_Block",
+                        "Pawn": "ECR_Block",
+                        "PhysicsBody": "ECR_Block",
+                        "Vehicle": "ECR_Block",
+                        "Visibility": "ECR_Ignore",
+                        "WorldDynamic": "ECR_Block",
+                        "WorldStatic": "ECR_Block"
+                    },
+                    "InertiaTensorScale": {
+                        "X": 1,
+                        "Y": 1,
+                        "Z": 1
+                    },
+                    "LinearDamping": 0.009999999776482582,
+                    "MassInKgOverride": 1,
+                    "ObjectType": "ECC_Pawn",
+                    "PhysMaterialOverride": {},
+                    "PositionSolverIterationCount": 8,
+                    "VelocitySolverIterationCount": 1,
+                    "bEnableGravity": false,
+                    "bNotifyRigidBodyCollision": false,
+                    "bOverrideMass": true,
+                    "bSimulatePhysics": false
+                },
+                "CapsuleHalfHeight": 225,
+                "CapsuleRadius": 81,
+                "Mobility": "Movable",
+                "ShapeColor": 4286105710,
+                "Transform": {
+                    "Location": {
+                        "X": 0,
+                        "Y": 0,
+                        "Z": -10000
+                    },
+                    "Rotation": {
+                        "Pitch": 0,
+                        "Roll": 0,
+                        "Yaw": -135.0000762939453
+                    },
+                    "Scale": {
+                        "X": 1,
+                        "Y": 1,
+                        "Z": 1
+                    }
+                },
+                "bAutoActivate": true,
+                "bBlockComponent": false,
+                "bCastShadow": false,
+                "bDrawOnlyIfSelected": false,
+                "bGenerateOverlapEvents": true,
+                "bHiddenInGame": true,
+                "bReceiveShadow": false,
+                "bReceivesDecals": true,
+                "bUseDefaultCollision": false,
+                "bVisible": false
+            }
+        },
+        {
+            "Class": "USkeletalMeshComponent",
+            "Name": "SkeletalMeshComponent",
+            "DefaultSubobjectName": "SkeletalMeshComponent",
+            "Parent": "CapsuleComponent",
+            "Properties": {
+                "SkeletalMesh": "",
+                "bVisible": false,
+                "bHiddenInGame": true,
+                "BodyInstance": {
+                    "CollisionEnabled": "NoCollision",
+                    "CollisionProfileName": "NoCollision",
+                    "bSimulatePhysics": false
+                }
+            }
+        },
+        {
+            "Class": "UCharacterMovementComponent",
+            "Name": "CharacterMovementComponent",
+            "DefaultSubobjectName": "CharacterMovementComponent",
+            "Parent": "",
+            "Properties": {
+                "GravityScale": 0,
+                "bAutoActivate": false
+            }
+        },
+        {
+            "Class": "UScriptComponent",
+            "Name": "MinionNavQuery",
+            "DefaultSubobjectName": "",
+            "Parent": "",
+            "Properties": {
+                "ScriptPath": "Content/Scripts/GarenDemoNavQuery.lua",
+                "bAutoActivate": true
+            }
+        }
+    ]
+},
                 {
                     "Class": "AWorldSettings",
                     "Components": [
