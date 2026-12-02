@@ -2,6 +2,7 @@
 #include "Ray.h"
 
 #include <algorithm>
+#include <cmath>
 #include "Math/EngineMath.h"
 #include "Render/StaticMeshData.h"
 
@@ -53,6 +54,41 @@ bool RayIntersectsAABB(const FPreparedRay& PreparedRay, const FVector& BoxMin, c
 
 	// 광선이 내부라면 tEnter는 음수.
 	OutT = fmax(0.0f, tEnter);
+	return true;
+}
+
+bool RayIntersectsAABBInterval(const FRay& Ray, const FVector& BoxMin, const FVector& BoxMax,
+                              double MaxT, double& OutEnterT, double& OutExitT)
+{
+	if (std::isnan(MaxT) || MaxT <= 0.0)
+		return false;
+	double Enter = 0.0, Exit = MaxT;
+	bool bHasDirection = false;
+	for (int32 Axis = 0; Axis < 3; ++Axis)
+	{
+		const double Origin = Ray.Origin[Axis], Direction = Ray.Direction[Axis];
+		const double Min = BoxMin[Axis], Max = BoxMax[Axis];
+		if (!std::isfinite(Origin) || !std::isfinite(Direction) ||
+		    !std::isfinite(Min) || !std::isfinite(Max) || Min > Max)
+			return false;
+		if (Direction == 0.0)
+		{
+			if (Origin < Min || Origin > Max)
+				return false;
+			continue;
+		}
+		bHasDirection = true;
+		double Near = (Min - Origin) / Direction, Far = (Max - Origin) / Direction;
+		if (Near > Far) std::swap(Near, Far);
+		Enter = std::max(Enter, Near);
+		Exit = std::min(Exit, Far);
+		if (Enter > Exit)
+			return false;
+	}
+	if (!bHasDirection)
+		return false;
+	OutEnterT = Enter;
+	OutExitT = Exit;
 	return true;
 }
 

@@ -134,7 +134,9 @@ public:
 	// View별 Billboard 행렬 공급자는 이 동기 호출 동안만 사용하며 저장하지 않는다.
 	using FBillboardTraceTransform = FMatrix (*)(const UBillboardComponent&, const void*);
 	// 현재 World의 Component에 Ray를 전달하고 가장 가까운 유효 교차를 반환한다.
-	// 렌더 메시·빌보드 대상 CPU 피킹이다 (에디터 선택용). 물리 바디 쿼리는 LineTraceSingleByChannel을 쓴다.
+	// 렌더 메시·빌보드·Landscape LOD 0 대상 CPU 피킹이다 (에디터 선택, Lua Raycast).
+	// 변환/BVH를 갱신하고 부모 숨김(게임 월드는 HiddenInGame 포함)을 반영한다.
+	// 물리 바디 쿼리는 LineTraceSingleByChannel을 쓴다.
 	bool LineTraceSingle(const FRay& WorldRay, FHitResult& OutHit,
 	                     FBillboardTraceTransform ResolveBillboard = nullptr, const void* ViewContext = nullptr);
 	// bBlockingOnly: bBlockComponent인 도형/메시만 검사한다. 기본값은 기존 투사체 동작을 유지한다.

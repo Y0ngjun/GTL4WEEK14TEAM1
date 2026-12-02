@@ -38,6 +38,7 @@ public:
 
 	FPrimitiveSceneProxy* CreateSceneProxy() override;
 	FBox CalcLocalBounds() const override { return LocalBounds; }
+	bool LineTraceComponentForPickingLocal(const FRay& LocalRay, float& InOutT) override;
 
 	int32 GetNumMaterials() const override { return 1; }
 	UMaterial* GetMaterial(int32 SlotIndex) const override;
