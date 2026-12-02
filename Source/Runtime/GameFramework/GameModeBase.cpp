@@ -4,7 +4,7 @@
 #include "Engine/World.h"
 #include "Engine/Level.h"
 #include "GameFramework/DefaultPawn.h"
-#include "GameFramework/MyPlayerController.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 
 AGameModeBase::AGameModeBase()
@@ -12,7 +12,8 @@ AGameModeBase::AGameModeBase()
 	SetActorEnableCollision(false);
 
 	DefaultPawnClass = ADefaultPawn::StaticClass();
-	PlayerControllerClass = AMyPlayerController::StaticClass();
+	// UE와 같이 엔진 기본값은 APlayerController. 게임 전용 컨트롤러는 게임의 GameMode가 정한다.
+	PlayerControllerClass = APlayerController::StaticClass();
 }
 
 APlayerController* AGameModeBase::SpawnPlayerController()

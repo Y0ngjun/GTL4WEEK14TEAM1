@@ -177,12 +177,42 @@ void APlayerController::GetAudioListenerPosition(FVector& OutLocation, FVector& 
 	OutRightDir = Rotation.GetRightVector();
 }
 
-void APlayerController::InputKey(int32 Key, bool bDown, const FVector2* /*ViewportPosition*/)
+void APlayerController::ResetFrameInput()
+{
+	// 지난 프레임의 미소비 클릭이 나중에 실행되지 않도록 정리
+	PendingCursorClick.Reset();
+}
+
+void APlayerController::SetWorldClickEnabled(bool bEnabled)
+{
+	bWorldClickEnabled = bEnabled;
+	if (!bEnabled)
+		PendingCursorClick.Reset();
+}
+
+TOptional<FVector2> APlayerController::ConsumeCursorClick()
+{
+	// 같은 클릭으로 레이를 반복해서 쏘지 않도록 반환 전에 슬롯 정리
+	const TOptional<FVector2> Click = PendingCursorClick;
+	PendingCursorClick.Reset();
+	return Click;
+}
+
+void APlayerController::InputKey(int32 Key, bool bDown, const FVector2* ViewportPosition)
 {
 	if (Key < 0 || Key >= 256)
 		return;
 	const bool bJustPressed = bDown && !bKeyDown[Key];
 	bKeyDown[Key] = bDown;
+
+	if (bJustPressed && Key == static_cast<int32>(EKeyCode::RButton) && bWorldClickEnabled && CanAcceptWorldClick())
+	{
+		// 화면 안에서 누른 우클릭 좌표를 이번 스크립트 틱까지 보관
+		const UWorld* World = GetWorld();
+		if (ViewportPosition && World && !World->IsPaused())
+			PendingCursorClick.Emplace(*ViewportPosition);
+		return;
+	}
 	if (!bJustPressed || !PlayerCameraManager)
 		return;
 

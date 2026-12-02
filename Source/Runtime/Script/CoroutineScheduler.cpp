@@ -227,7 +227,7 @@ void FCoroutineScheduler::StopAll(AActor* Owner)
 	}
 	for (int32 i = Moves.Num() - 1; i >= 0; --i)
 	{
-		if (Moves[i].Owner.Ptr == Owner)
+		if (Owner && Moves[i].Owner.UUID == Owner->GetUUID())
 		{
 			Moves.RemoveAt(i, 1);
 		}
@@ -241,7 +241,7 @@ void FCoroutineScheduler::MoveTo(AActor* Owner, const FVector& Target, float Spe
 
 	for (FMoveTask& M : Moves)
 	{
-		if (M.Owner.Ptr == Owner)
+		if (Owner && M.Owner.UUID == Owner->GetUUID())
 		{
 			M.Target = Target;
 			M.Speed = Speed;
@@ -255,7 +255,7 @@ bool FCoroutineScheduler::IsMoving(const AActor* Owner) const
 {
 	for (const FMoveTask& M : Moves)
 	{
-		if (M.Owner.Ptr == Owner)
+		if (Owner && M.Owner.UUID == Owner->GetUUID())
 		{
 			return true;
 		}

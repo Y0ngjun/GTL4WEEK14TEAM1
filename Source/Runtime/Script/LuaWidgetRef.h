@@ -1,23 +1,21 @@
 #pragma once
 
 #include "UI/Widget.h"
+#include "UObject/WeakObjectPtr.h"
 
+// Lua가 들고 있는 위젯 핸들. 위젯이 지워지면 Get()이 nullptr이 된다.
 struct FLuaWidgetRef
 {
-	UWidget* Ptr = nullptr;
-	UClass* Class = nullptr;
-	uint32 UUID = 0;
+	TWeakObjectPtr<UWidget> Widget;
 
 	static FLuaWidgetRef Make(UWidget* W)
 	{
-		return W ? FLuaWidgetRef{W, W->GetClass(), W->GetUUID()} : FLuaWidgetRef{};
+		FLuaWidgetRef Ref;
+		Ref.Widget = W;
+		return Ref;
 	}
 
-	UWidget* Get() const
-	{
-		uint32 Live = 0;
-		return TryGetLiveObjectUUID(Ptr, Class, Live) && Live == UUID ? Ptr : nullptr;
-	}
+	UWidget* Get() const { return Widget.Get(); }
 };
 
 template <typename T>

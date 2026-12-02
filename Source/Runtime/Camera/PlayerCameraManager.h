@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "CameraModifier_CameraShake.h"
 #include "Render/PostProcess/PostProcessSettings.h"
+#include "UObject/WeakObjectPtr.h"
 #include "PlayerCameraManager.generated.h"
 
 struct FMinimalViewInfo
@@ -26,15 +27,13 @@ struct FMinimalViewInfo
 
 struct FViewTarget
 {
-	AActor* Target = nullptr;
-	uint32 TargetUUID = 0; // 파괴감지용
+	// 대상 액터는 언제든 파괴될 수 있으므로 약하게 가리킨다 (UE도 FTViewTarget::Target을 약하게 확인한다).
+	TWeakObjectPtr<AActor> Target;
 	FMinimalViewInfo POV;
 
-	void SetTarget(AActor* InTarget)
-	{
-		Target = InTarget;
-		TargetUUID = InTarget ? InTarget->GetUUID() : 0;
-	}
+	void SetTarget(AActor* InTarget) { Target = InTarget; }
+	// 대상을 정한 적이 있는지 (파괴됐어도 true). 파괴된 대상은 CheckViewTarget이 대체한다.
+	bool HasTarget() const { return !Target.IsExplicitlyNull(); }
 };
 
 enum class EViewTargetBlendFunction : uint8
@@ -74,8 +73,7 @@ public:
 	const FMinimalViewInfo& GetCameraCachePOV() const { return CameraCachePOV; }
 
 	bool HasCameraCache() const { return bCameraCacheValid; }
-	bool IsActorAlive(AActor* Actor, uint32 UUID) const;
-	bool IsBlending() const { return PendingViewTarget.Target != nullptr; }
+	bool IsBlending() const { return PendingViewTarget.HasTarget(); }
 	// 이 액터의 눈으로 카메라를 보겠다.
 	void SetViewTarget(AActor* NewTarget, const FViewTargetTransitionParams& Params = {});
 	void UpdateViewTarget(FViewTarget& OutVT, float DeltaTime);

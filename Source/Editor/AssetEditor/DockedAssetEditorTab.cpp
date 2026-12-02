@@ -36,8 +36,10 @@ void FDockedAssetEditorTab::DrawMenuBar()
 	}
 
 	DrawEditMenu();
+	DrawExtraMenus();
 
 	EditorDock::DrawWindowMenu(Panels);
+	DrawMenuBarTail();
 }
 
 void FDockedAssetEditorTab::SetBottomDrawerPanels(FContentDrawerPanel* InContentDrawer, FOutputLogPanel* InOutputLog)
@@ -91,11 +93,14 @@ void FDockedAssetEditorTab::OnRender(bool bActive)
 		}
 	}
 
+	bool bAnyPanelRendered = false;
 	for (auto& Panel : Panels)
 	{
+		// 분리된 패널은 부모 탭이 가려져도 독립적으로 표시한다.
 		if (Panel->IsOpen() && (bActive || Panel->IsDetached(DockSpaceId)))
 		{
 			Panel->OnRender();
+			bAnyPanelRendered = true;
 		}
 	}
 
@@ -103,4 +108,6 @@ void FDockedAssetEditorTab::OnRender(bool bActive)
 	{
 		BottomBar.Draw(TabWinPos);
 	}
+
+	AfterRender(bActive, bAnyPanelRendered);
 }

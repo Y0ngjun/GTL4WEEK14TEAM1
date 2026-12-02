@@ -10,6 +10,9 @@
 struct FGameSettings
 {
 	FString StartupMap = "Content/Scenes/Main.scene"; // [Game] GameDefaultMap
+	// WorldSettings에 GameMode가 없는 맵이 쓸 GameMode 클래스 이름 (UE GameMapsSettings::GlobalDefaultGameMode).
+	// 예: AKurisuGameMode. 비어 있으면 GameMode 없이 맵에 배치된 Pawn을 조종한다.
+	FString GlobalDefaultGameMode; // [Game] GlobalDefaultGameMode
 
 	std::wstring WindowTitle = L"Kurisu Engine";
 	uint32 Width = 1600;

@@ -1,9 +1,9 @@
 #include "EnginePCH.h"
-#include "GameFramework/MyPlayerController.h"
+#include "Gameplay/MyPlayerController.h"
 #include "Camera/CameraModifier_Photo.h"
 #include "Camera/PlayerCameraManager.h"
 #include "UI/ViewfinderWidget.h"
-#include "GameFramework/Actor/MyCharacter.h"
+#include "Gameplay/MyCharacter.h"
 #include "GameFramework/WheeledVehicle.h"
 #include "Components/WheeledVehicleMovementComponent.h"
 #include "Engine/World.h"
@@ -117,28 +117,9 @@ bool AMyPlayerController::HandlePhotoKey(int32 Key)
 	return false;
 }
 
-void AMyPlayerController::ResetFrameInput()
+bool AMyPlayerController::CanAcceptWorldClick() const
 {
-	// 지난 프레임의 미소비 클릭이 나중에 실행되지 않도록 정리
-	PendingCursorClick.Reset();
-}
-
-void AMyPlayerController::SetWorldClickEnabled(bool bEnabled)
-{
-	bWorldClickEnabled = bEnabled;
-	if (!bEnabled)
-	{
-		// 공격 동작으로 돌아갈 때 남은 피킹 클릭 정리
-		ResetFrameInput();
-	}
-}
-
-TOptional<FVector2> AMyPlayerController::ConsumeCursorClick()
-{
-	// 같은 클릭으로 레이를 반복해서 쏘지 않도록 반환 전에 슬롯 정리
-	const TOptional<FVector2> Click = PendingCursorClick;
-	PendingCursorClick.Reset();
-	return Click;
+	return !const_cast<AMyPlayerController*>(this)->IsPhotoModeActive();
 }
 
 void AMyPlayerController::InputKey(int32 Key, bool bDown, const FVector2* ViewportPosition)
@@ -165,16 +146,9 @@ void AMyPlayerController::InputKey(int32 Key, bool bDown, const FVector2* Viewpo
 
 	if (HandlePhotoKey(Key)) return;
 
-	if (Key == static_cast<int32>(EKeyCode::RButton) && bWorldClickEnabled)
-	{
-		// 화면 안에서 누른 우클릭 좌표를 이번 Lua 틱까지 보관
-		const UWorld* World = GetWorld();
-		if (ViewportPosition && World && !World->IsPaused())
-		{
-			PendingCursorClick.Emplace(*ViewportPosition);
-		}
+	// 월드 클릭(우클릭)은 APlayerController::InputKey가 처리한다.
+	if (Key == static_cast<int32>(EKeyCode::RButton) && IsWorldClickEnabled())
 		return;
-	}
 
 	if (Key == static_cast<int32>(EKeyCode::LButton))
 	{

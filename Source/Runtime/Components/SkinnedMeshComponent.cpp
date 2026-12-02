@@ -1,5 +1,6 @@
 #include "EnginePCH.h"
 #include "SkinnedMeshComponent.h"
+#include "Core/Console/ConsoleManager.h"
 #include "Render/SkeletalMeshObject.h"
 #include "Engine/SkeletalMeshSceneProxy.h"
 #include "Engine/Scene.h"
@@ -443,4 +444,16 @@ void USkinnedMeshComponent::QueueClothRenderUpdate()
 	}
 
 	SendRenderDynamicData();
+}
+
+// 콘솔 명령 (UE처럼 기능을 가진 런타임 코드에 둔다. 에디터 출력 로그와 게임이 같은 명령을 쓴다)
+namespace
+{
+	FAutoConsoleCommand GGPUSkinningCVar(
+	    "r.GPUSkinning", "r.GPUSkinning [0|1]", "GPU skinning on/off",
+	    ConsoleUtils::MakeBoolToggle("r.GPUSkinning", USkinnedMeshComponent::bUseGPUSkinning, [](bool bOn) { USkinnedMeshComponent::SetGPUSkinningEnabled(bOn); }), true);
+
+	FAutoConsoleCommand GForceSkinUpdateCVar(
+	    "r.Skinning.ForceUpdate", "r.Skinning.ForceUpdate [0|1]", "Update skinning every frame",
+	    ConsoleUtils::MakeBoolToggle("r.Skinning.ForceUpdate", USkinnedMeshComponent::bForceSkinUpdate), true);
 }

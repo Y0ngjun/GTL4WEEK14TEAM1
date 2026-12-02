@@ -112,14 +112,14 @@ void APlayerCameraManager::SetViewTarget(AActor* NewTarget, const FViewTargetTra
 		NewTarget = PlayerControllerOwner;
 	if (NewTarget == PendingViewTarget.Target)
 		return;
-	if (NewTarget == ViewTarget.Target && !PendingViewTarget.Target)
+	if (NewTarget == ViewTarget.Target && !PendingViewTarget.HasTarget())
 		return;
 
 	BlendParams = Params;
 	if (Params.BlendTime > 0.0f)
 	{
 		// 전환중 재전환 : 지금 화면을 출발점으로 고정
-		if (PendingViewTarget.Target && bCameraCacheValid)
+		if (PendingViewTarget.HasTarget() && bCameraCacheValid)
 		{
 			ViewTarget.POV = CameraCachePOV;
 			bFreezeOutgoing = true;
@@ -138,7 +138,7 @@ void APlayerCameraManager::SetViewTarget(AActor* NewTarget, const FViewTargetTra
 void APlayerCameraManager::UpdateCamera(float DeltaTime)
 {
 	// 현재 대상 시점
-	const bool bOutgoingLocked = bFreezeOutgoing || (PendingViewTarget.Target && BlendParams.bLockOutgoing);
+	const bool bOutgoingLocked = bFreezeOutgoing || (PendingViewTarget.HasTarget() && BlendParams.bLockOutgoing);
 	if (!bOutgoingLocked)
 	{
 		CheckViewTarget(ViewTarget);
@@ -147,7 +147,7 @@ void APlayerCameraManager::UpdateCamera(float DeltaTime)
 	FMinimalViewInfo NewPOV = ViewTarget.POV;
 
 	// 전환
-	if (PendingViewTarget.Target)
+	if (PendingViewTarget.HasTarget())
 	{
 		CheckViewTarget(PendingViewTarget);
 		UpdateViewTarget(PendingViewTarget, DeltaTime);
@@ -236,24 +236,15 @@ void APlayerCameraManager::StopAllCameraShakes(bool bImmediately)
 		Modifier->RemoveAllCameraShakes(bImmediately);
 }
 
-bool APlayerCameraManager::IsActorAlive(AActor* Actor, uint32 UUID) const
-{
-	// 1. 레벨에 같은 주소가 있고 UUID가 같으면 살아 있음
-	UWorld* World = GetWorld();
-	if (!World || !Actor)
-		return false;
-	for (ULevel* Level : World->GetLevels())
-		for (AActor* A : Level->GetActors())
-			if (A == Actor)
-				return A->GetUUID() == UUID;
-	return false;
-}
-
 void APlayerCameraManager::CheckViewTarget(FViewTarget& VT)
 {
-	// 1. 살아 있으면 그대로
-	if (IsActorAlive(VT.Target, VT.TargetUUID))
-		return;
+	// 1. 살아 있고 이번 Tick에 파괴 예약되지 않았으면 그대로 (UE의 IsValid: PendingKill도 무효로 본다)
+	if (AActor* Target = VT.Target.Get())
+	{
+		const UWorld* World = GetWorld();
+		if (World && !World->IsPendingDestroy(Target))
+			return;
+	}
 	// 2. Pawn → PC 순서로 대체
 	AActor* Fallback = nullptr;
 	if (PlayerControllerOwner)
@@ -265,8 +256,8 @@ void APlayerCameraManager::CheckViewTarget(FViewTarget& VT)
 
 void APlayerCameraManager::UpdateViewTarget(FViewTarget& OutVT, float DeltaTime)
 {
-	if (OutVT.Target)
-		OutVT.Target->CalcCamera(DeltaTime, OutVT.POV);
+	if (AActor* Target = OutVT.Target.Get())
+		Target->CalcCamera(DeltaTime, OutVT.POV);
 }
 
 void APlayerCameraManager::ApplyCameraModifiers(float DeltaTime, FMinimalViewInfo& InOutPOV)

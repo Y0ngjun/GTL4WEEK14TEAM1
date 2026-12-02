@@ -1,5 +1,7 @@
 #include "EnginePCH.h"
 #include "ParticleSystemComponent.h"
+#include "Core/Console/ConsoleManager.h"
+#include "UObject/WeakObjectPtr.h"
 #include "Particles/ParticleEmitter.h"
 #include "Particles/ParticleEmitterInstance.h"
 #include "Particles/Module/ParticleModuleTypeDataMesh.h"
@@ -787,4 +789,175 @@ void DrawParticleLODDistances(UWorld* World, FLineBatcher* LineBatcher, const AA
 		const int32 Boundary = (std::min)(CurrentLOD + 1, Distances.Num() - 1);
 		AddWireGlobe(*LineBatcher, Center, Distances[Boundary], Color);
 	}
+}
+
+// 콘솔 명령 (UE처럼 기능을 가진 런타임 코드에 둔다. 에디터 출력 로그와 게임이 같은 명령을 쓴다)
+namespace
+{
+	FAutoConsoleCommand GShowLODCVar(
+	    "p.ShowLOD", "p.ShowLOD [0|1]", "Draw LOD distance spheres for all particles",
+	    ConsoleUtils::MakeBoolToggle("p.ShowLOD", UParticleSystemComponent::bShowAllLODDistances), true);
+
+	FAutoConsoleCommand GLogEventsCVar(
+	    "p.LogEvents", "p.LogEvents [0|1]", "Log particle event counts (needs EventGenerator)",
+	    ConsoleUtils::MakeBoolToggle("p.LogEvents", UParticleSystemComponent::bLogEvents), true);
+
+	FAutoConsoleCommand GShowCollisionsCVar(
+	    "p.ShowCollisions", "p.ShowCollisions [0|1]", "Draw particle collision points and normals",
+	    ConsoleUtils::MakeBoolToggle("p.ShowCollisions", UParticleSystemComponent::bShowCollisions), true);
+
+	FAutoConsoleCommand GLODInfoCommand(
+	    "p.LODInfo", "p.LODInfo", "Print LOD, camera distance, particle count",
+	    [](const TArray<FString>&, const FString&)
+	    {
+			int32 Count = 0;
+			for (TObjectIterator<UParticleSystemComponent> It; It; ++It)
+			{
+				const UParticleSystemComponent* PSC = *It;
+				if (!PSC || !PSC->IsRegistered()) continue;
+				const UParticleSystem* Template = PSC->GetTemplate();
+				const UWorld* World = PSC->GetWorld();
+
+				int32 ActiveParticles = 0;
+				bool bSpawning = false;
+				for (const FParticleEmitterInstance* Instance : PSC->GetEmitterInstances())
+				{
+					if (!Instance) continue;
+					ActiveParticles += Instance->ActiveParticles;
+					bSpawning |= Instance->bSpawningEnabled;
+				}
+
+				FString Distances;
+				if (Template)
+				{
+					for (float D : Template->GetLODDistances())
+						Distances += std::format("{}{:.0f}", Distances.empty() ? "" : ", ", D);
+				}
+
+				FLog::Log(ELogVerbosity::Info, "[{}] {} | LOD {}/{} | camera {:.0f} | LODDistances [{}] | particles {} | {}",
+					(World && World->IsGameWorld()) ? "Game" : "Editor",
+					Template ? Template->GetAssetPath() : FString("None"),
+					PSC->GetLODLevel(), Template ? Template->GetNumLODs() : 0,
+					PSC->GetDistanceToNearestView(), Distances, ActiveParticles,
+					bSpawning ? "Active" : "Deactivated");
+				++Count;
+			}
+			FLog::Log(ELogVerbosity::Info, "p.LODInfo: {} components", Count);
+			return true; });
+
+	// 디버그: 모든 파티클 컴포넌트의 OnParticleCollide에 테스트 콜백을 건다
+	//  log            : 30번째 충돌마다 로그
+	//  clear-template : 첫 충돌 콜백 안에서 SetTemplate(nullptr) (콜백 중 컴포넌트 변경이 안전한지)
+	//  off            : 건 콜백 해제
+			// 이미 건 것은 먼저 해제한다. 주소만 비교하면 지워진 컴포넌트 자리에 새로 생긴 컴포넌트를
+			// 같은 것으로 착각하므로, 주소가 살아 있고 UUID까지 같을 때만 해제한다.
+	FAutoConsoleCommand GBindCollideCommand(
+	    "p.BindCollide", "p.BindCollide <log|clear-template|off>", "Bind test OnParticleCollide callbacks",
+	    [](const TArray<FString>& Args, const FString&)
+	    {
+			if (Args.Num() != 2) return false;
+			struct FBoundCollide
+			{
+				TWeakObjectPtr<UParticleSystemComponent> Component;
+				FDelegateHandle Handle;
+			};
+			static TArray<FBoundCollide> Bound;
+
+			// 이미 건 것은 먼저 해제한다. 지워진 컴포넌트는 약한 참조가 nullptr을 돌려주므로 건너뛴다.
+			for (const FBoundCollide& Entry : Bound)
+			{
+				if (UParticleSystemComponent* Live = Entry.Component.Get())
+					Live->OnParticleCollide.Remove(Entry.Handle);
+			}
+			Bound.Empty();
+			if (ConsoleUtils::EqualsIgnoreCase(Args[1], "OFF"))
+			{
+				FLog::Log(ELogVerbosity::Info, "p.BindCollide off");
+				return true;
+			}
+
+			const bool bLog = ConsoleUtils::EqualsIgnoreCase(Args[1], "LOG");
+			if (!bLog && !ConsoleUtils::EqualsIgnoreCase(Args[1], "CLEAR-TEMPLATE")) return false;
+
+			for (TObjectIterator<UParticleSystemComponent> It; It; ++It)
+			{
+				UParticleSystemComponent* PSC = *It;
+				if (!PSC || !PSC->IsRegistered()) continue;
+				FDelegateHandle Handle = 0;
+				if (bLog)
+				{
+					auto Counter = std::make_shared<int32>(0);
+					Handle = PSC->OnParticleCollide.Add([Counter](UParticleSystemComponent* Source, const FParticleEventCollisionData& Event)
+						{
+							if ((*Counter)++ % 30 != 0) return;
+							FLog::Log(ELogVerbosity::Info, "OnParticleCollide #{} '{}' at ({:.0f}, {:.0f}, {:.0f}) hit {}",
+								*Counter, Event.EventName.ToString(), Event.Location.X, Event.Location.Y, Event.Location.Z,
+								Event.HitActor ? Event.HitActor->GetName() : FString("None"));
+						});
+				}
+				else
+				{
+					Handle = PSC->OnParticleCollide.Add([](UParticleSystemComponent* Source, const FParticleEventCollisionData&)
+						{
+							if (Source && Source->GetTemplate())
+							{
+								FLog::Log(ELogVerbosity::Info, "OnParticleCollide: SetTemplate(nullptr) inside callback");
+								Source->SetTemplate(nullptr);
+							}
+						});
+				}
+				Bound.Add({ PSC, Handle });
+			}
+			FLog::Log(ELogVerbosity::Info, "p.BindCollide {}: {} components", Args[1], Bound.Num());
+			return true; });
+
+	// 디버그: 살아 있는 모든 파티클의 Freeze 플래그를 켜고 끈다 (Freeze 처리 확인용)
+	FAutoConsoleCommand GFreezeCommand(
+	    "p.Freeze", "p.Freeze <0|1>", "Freeze all live particles in place",
+	    [](const TArray<FString>& Args, const FString&)
+	    {
+			if (Args.Num() != 2 || (Args[1] != "0" && Args[1] != "1")) return false;
+			const bool bFreeze = Args[1] == "1";
+
+			int32 Count = 0;
+			for (TObjectIterator<UParticleSystemComponent> It; It; ++It)
+			{
+				UParticleSystemComponent* PSC = *It;
+				if (!PSC || !PSC->IsRegistered()) continue;
+				for (FParticleEmitterInstance* Instance : PSC->GetEmitterInstances())
+				{
+					if (!Instance) continue;
+					for (int32 i = 0; i < Instance->ActiveParticles; ++i)
+					{
+						uint8* Base = Instance->ParticleData + Instance->ParticleIndices[i] * Instance->ParticleStride;
+						FBaseParticle& Particle = *reinterpret_cast<FBaseParticle*>(Base);
+						if (bFreeze) Particle.Flags |= STATE_Particle_Freeze;
+						else Particle.Flags &= ~STATE_Particle_Freeze;
+						++Count;
+					}
+				}
+			}
+			FLog::Log(ELogVerbosity::Info, "p.Freeze {}: {} particles", bFreeze ? 1 : 0, Count);
+			return true; });
+
+	// 등록된 모든 파티클 컴포넌트 (에디터·PIE 월드 모두)
+	FAutoConsoleCommand GParticlesCommand(
+	    "p.Particles", "p.Particles <Activate|Deactivate>", "Activate or stop all particle components",
+	    [](const TArray<FString>& Args, const FString&)
+	    {
+			if (Args.Num() != 2) return false;
+			const bool bActivate = ConsoleUtils::EqualsIgnoreCase(Args[1], "ACTIVATE");
+			if (!bActivate && !ConsoleUtils::EqualsIgnoreCase(Args[1], "DEACTIVATE")) return false;
+
+			int32 Count = 0;
+			for (TObjectIterator<UParticleSystemComponent> It; It; ++It)
+			{
+				UParticleSystemComponent* PSC = *It;
+				if (!PSC || !PSC->IsRegistered()) continue;
+				if (bActivate) PSC->Activate();
+				else PSC->Deactivate();
+				++Count;
+			}
+			FLog::Log(ELogVerbosity::Info, "p.Particles {}: {} components", bActivate ? "Activate" : "Deactivate", Count);
+			return true; });
 }

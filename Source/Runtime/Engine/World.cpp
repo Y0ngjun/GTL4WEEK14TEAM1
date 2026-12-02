@@ -14,7 +14,8 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/DefaultPawn.h"
 #include "GameFramework/PlayerController.h"
-#include "GameFramework/MyPlayerController.h"
+#include "Engine/GameSettings.h"
+#include "Core/Misc/Paths.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Input/InputSystem.h"
 
@@ -1316,6 +1317,19 @@ void UWorld::BeginPlay()
 
 	AWorldSettings* WorldSettings = GetWorldSettings();
 	UClass* GameModeClass = WorldSettings ? WorldSettings->DefaultGameMode.Get() : nullptr;
+	if (!GameModeClass)
+	{
+		// 맵이 정하지 않았으면 프로젝트 기본 GameMode를 쓴다 (UE GameMapsSettings::GlobalDefaultGameMode).
+		const FGameSettings Settings = FGameSettings::Load(FPaths::ToUtf8(FPaths::ProjectDir() / L"Config/DefaultGame.ini"));
+		if (!Settings.GlobalDefaultGameMode.empty())
+		{
+			UClass* GlobalClass = FindClass(Settings.GlobalDefaultGameMode);
+			if (GlobalClass && GlobalClass->IsChildOf(AGameModeBase::StaticClass()))
+				GameModeClass = GlobalClass;
+			else
+				KRS_LOG(Warning, "GlobalDefaultGameMode '{}' is not a GameMode class", Settings.GlobalDefaultGameMode);
+		}
+	}
 
 	if (GameModeClass)
 	{
@@ -1342,8 +1356,7 @@ void UWorld::BeginPlay()
 	}
 	else
 	{
-		// GameMode가 None인 맵은 기존 방식을 유지한다.
-		// TODO: 모든 맵에 GameMode를 지정하면 이 코드를 지우고, None일 때 기본 GameMode를 쓴다.
+		// 맵에도 프로젝트에도 GameMode가 없으면 GameMode 없이 시작한다: 배치된 Pawn을 엔진 기본 컨트롤러로 조종한다.
 
 		if (!URL.Portal.IsNone())
 			KRS_LOG(Warning, "PlayerStart tag '{}' is ignored because GameMode is None", URL.Portal.ToString());
@@ -1367,7 +1380,7 @@ void UWorld::BeginPlay()
 		}
 
 		if (!PlayerController)
-			PlayerController = SpawnActor<AMyPlayerController>();
+			PlayerController = SpawnActor<APlayerController>();
 	}
 
 	if (PlayerController)

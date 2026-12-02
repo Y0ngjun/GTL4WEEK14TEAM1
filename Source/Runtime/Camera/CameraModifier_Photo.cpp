@@ -157,7 +157,7 @@ float UCameraModifier_Photo::TraceFocusDistance(const FMinimalViewInfo& POV) con
 	};
 	FHitResult OutHit;
 	// 아이콘 쿼드는 화면에 안 보이는데도 맞아서, 물체 실루엣 밖에서 초점을 붙잡는다
-	bool bIsHit = World->SweepSingle(Ray, FPhotoCameraState::MaxFocusDistance * MetersToWorld, 0.0f, OutHit, Owner->GetViewTarget().Target);
+	bool bIsHit = World->SweepSingle(Ray, FPhotoCameraState::MaxFocusDistance * MetersToWorld, 0.0f, OutHit, Owner->GetViewTarget().Target.Get());
 	if (bIsHit)
 	{
 		return std::clamp(OutHit.Distance * WorldToMeters, FPhotoCameraState::MinFocusDistance, FPhotoCameraState::MaxFocusDistance);

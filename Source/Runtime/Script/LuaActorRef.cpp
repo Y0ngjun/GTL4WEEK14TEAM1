@@ -9,37 +9,33 @@
 #include "Engine/World.h"
 #include "Engine/Level.h"
 
-FLuaActorRef FLuaActorRef::Make(AActor* Actor)
+namespace
+{
+	// 레벨에서 빠진(파괴 예약된) 액터는 이미 없는 것으로 본다. 예전처럼 레벨 목록을 훑지 않고 약한 참조로 확인한다.
+	AActor* ResolveActor(const TWeakObjectPtr<AActor>& Weak, const UWorld* World)
+	{
+		AActor* Actor = Weak.Get();
+		if (!Actor || !World || Actor->GetWorld() != World || !Actor->GetLevel() || World->IsPendingDestroy(Actor))
+			return nullptr;
+		return Actor;
+	}
+}
+
+FLuaActorRef FLuaActorRef::Make(AActor* InActor)
 {
 	FLuaActorRef Ref;
-	if (Actor)
+	if (InActor)
 	{
-		Ref.World = Actor->GetWorld();
-		Ref.Ptr = Actor;
-		Ref.UUID = Actor->GetUUID();
+		Ref.World = InActor->GetWorld();
+		Ref.Actor = InActor;
+		Ref.UUID = InActor->GetUUID();
 	}
 	return Ref;
 }
 
 AActor* FLuaActorRef::Get() const
 {
-	if (!World || !Ptr)
-	{
-		return nullptr;
-	}
-
-	for (ULevel* Level : World->GetLevels())
-	{
-		for (AActor* Actor : Level->GetActors())
-		{
-			if (Actor == Ptr)
-			{
-				return Actor->GetUUID() == UUID ? Actor : nullptr;
-			}
-		}
-	}
-
-	return nullptr;
+	return ResolveActor(Actor, World);
 }
 
 AActor& Deref(const FLuaActorRef& Ref)
@@ -52,42 +48,25 @@ AActor& Deref(const FLuaActorRef& Ref)
 	return *Actor;
 }
 
-FLuaComponentRef FLuaComponentRef::Make(UActorComponent* Component)
+FLuaComponentRef FLuaComponentRef::Make(UActorComponent* InComponent)
 {
 	FLuaComponentRef Ref;
-	if (Component)
+	if (InComponent)
 	{
-		Ref.Owner = Component->GetOwner();
-		Ref.World = Ref.Owner ? Ref.Owner->GetWorld() : nullptr;
-		Ref.Ptr = Component;
-		Ref.UUID = Component->GetUUID();
+		AActor* InOwner = InComponent->GetOwner();
+		Ref.Owner = InOwner;
+		Ref.World = InOwner ? InOwner->GetWorld() : nullptr;
+		Ref.Component = InComponent;
+		Ref.UUID = InComponent->GetUUID();
 	}
 	return Ref;
 }
 
 UActorComponent* FLuaComponentRef::Get() const
 {
-	if (!World || !Ptr)
-	{
-		return nullptr;
-	}
-	for (ULevel* Level : World->GetLevels())
-	{
-		for (AActor* Actor : Level->GetActors())
-		{
-			if (Actor == Owner)
-			{
-				for (UActorComponent* Component : Actor->GetComponents())
-				{
-					if (Component == Ptr)
-					{
-						return Component->GetUUID() == UUID ? Component : nullptr;
-					}
-				}
-			}
-		}
-	}
-	return nullptr;
+	UActorComponent* Live = Component.Get();
+	AActor* LiveOwner = ResolveActor(Owner, World);
+	return Live && LiveOwner && Live->GetOwner() == LiveOwner ? Live : nullptr;
 }
 
 UActorComponent& Deref(const FLuaComponentRef& Ref)

@@ -8,16 +8,6 @@
 #include "Engine/Level.h"
 #include "GameFramework/Actor.h"
 
-namespace
-{
-	// 저장해 둔 포인터·클래스·UUID로 아직 살아 있는 같은 객체인지 확인한다 (LuaWidgetRef와 같은 방식).
-	UPrimitiveComponent* ResolveLive(UPrimitiveComponent* Component, const UClass* Class, uint32 UUID)
-	{
-		uint32 Live = 0;
-		return Component && TryGetLiveObjectUUID(Component, Class, Live) && Live == UUID ? Component : nullptr;
-	}
-}
-
 UPrimitiveComponent* UPhysicsConstraintComponent::FindNamedComponent(const FString& ActorName, const FName& ComponentName) const
 {
 	UWorld* World = GetWorld();
@@ -48,7 +38,7 @@ UPrimitiveComponent* UPhysicsConstraintComponent::FindNamedComponent(const FStri
 void UPhysicsConstraintComponent::ResolveNamedComponents()
 {
 	// 실행 중에 직접 정한 대상이 없을 때만 저장된 이름으로 찾는다 (PIE 복제 월드에서도 같은 이름으로 찾아진다).
-	if (Component1 || ConstraintActor1.empty())
+	if (!Component1.IsExplicitlyNull() || ConstraintActor1.empty())
 		return;
 	UPrimitiveComponent* First = FindNamedComponent(ConstraintActor1, ComponentName1);
 	UPrimitiveComponent* Second = FindNamedComponent(ConstraintActor2, ComponentName2);
@@ -56,10 +46,6 @@ void UPhysicsConstraintComponent::ResolveNamedComponents()
 		return;
 	Component1 = First;
 	Component2 = Second;
-	ComponentUUID1 = First->GetUUID();
-	ComponentUUID2 = Second ? Second->GetUUID() : 0;
-	ComponentClass1 = First->GetClass();
-	ComponentClass2 = Second ? Second->GetClass() : nullptr;
 	BoneName1 = ConstraintInstance.ConstraintBone1;
 	BoneName2 = ConstraintInstance.ConstraintBone2;
 }
@@ -72,12 +58,12 @@ UPhysicsConstraintComponent::UPhysicsConstraintComponent()
 
 UPrimitiveComponent* UPhysicsConstraintComponent::GetConstrainedComponent1() const
 {
-	return ResolveLive(Component1, ComponentClass1, ComponentUUID1);
+	return Component1.Get();
 }
 
 UPrimitiveComponent* UPhysicsConstraintComponent::GetConstrainedComponent2() const
 {
-	return ResolveLive(Component2, ComponentClass2, ComponentUUID2);
+	return Component2.Get();
 }
 
 FBodyInstance* UPhysicsConstraintComponent::GetBody(UPrimitiveComponent* Component, const FName& BoneName) const
@@ -92,10 +78,6 @@ void UPhysicsConstraintComponent::SetConstrainedComponents(UPrimitiveComponent* 
 	TermComponentConstraint();
 	Component1 = InComponent1;
 	Component2 = InComponent2;
-	ComponentUUID1 = InComponent1 ? InComponent1->GetUUID() : 0;
-	ComponentUUID2 = InComponent2 ? InComponent2->GetUUID() : 0;
-	ComponentClass1 = InComponent1 ? InComponent1->GetClass() : nullptr;
-	ComponentClass2 = InComponent2 ? InComponent2->GetClass() : nullptr;
 	BoneName1 = InBoneName1;
 	BoneName2 = InBoneName2;
 	ConstraintInstance.ConstraintBone1 = InBoneName1;
@@ -114,7 +96,7 @@ bool UPhysicsConstraintComponent::InitComponentConstraint()
 	FBodyInstance* Body1 = GetBody(First, BoneName1);
 	FBodyInstance* Body2 = Second ? GetBody(Second, BoneName2) : nullptr;
 	// 두 번째 컴포넌트를 정했으면 그 바디가 있어야 한다. 없으면 월드 고정과 구분할 수 없다.
-	if (!Body1 || (Component2 && !Body2))
+	if (!Body1 || (!Component2.IsExplicitlyNull() && !Body2))
 		return false;
 	const FTransform JointWorld(GetWorldRotation().Quaternion(), GetWorldLocation());
 	ConstraintInstance.SetRefFramesFromWorld(JointWorld, Body1, Body2);
@@ -162,7 +144,7 @@ void UPhysicsConstraintComponent::OnUnregister()
 bool UPhysicsConstraintComponent::ShouldCreatePhysicsState() const
 {
 	const UWorld* World = GetWorld();
-	return World && World->IsPhysicsActive() && (Component1 || !ConstraintActor1.empty());
+	return World && World->IsPhysicsActive() && (!Component1.IsExplicitlyNull() || !ConstraintActor1.empty());
 }
 
 bool UPhysicsConstraintComponent::OnCreatePhysicsState()

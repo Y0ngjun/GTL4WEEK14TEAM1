@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GameFramework/Actor/MyCharacter.h"
+#include "Gameplay/MyCharacter.h"
 #include "KurisuCharacter.generated.h"
 
 // Engine Kurisu: capsule movement with an in-place animation set and third-person camera.

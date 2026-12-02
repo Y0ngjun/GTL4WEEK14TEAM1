@@ -10,7 +10,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
-#include "GameFramework/MyPlayerController.h"
+#include "GameFramework/PlayerController.h"
 #include "Camera/CameraShakeBase.h"
 #include "GameFramework/Character.h"
 #include "Components/CapsuleComponent.h"
@@ -290,7 +290,7 @@ namespace LuaBindingsDetail
 		Lua.set_function("IsWorldClickEnabled", [](sol::this_environment Env)
 		                 {
 			                 UWorld* World = WorldFromEnv(Env, "IsWorldClickEnabled");
-			                 const auto* PC = Cast<AMyPlayerController>(World->GetPlayerController());
+			                 const APlayerController* PC = World->GetPlayerController();
 			                 return PC && PC->IsWorldClickEnabled();
 		                 });
 		Lua.set_function("SetWorldClickEnabled",
@@ -298,7 +298,7 @@ namespace LuaBindingsDetail
 		                {
 							// 이 월드의 게임 컨트롤러에서 우클릭의 목적지 선택 여부 설정
 							UWorld* World = WorldFromEnv(Env, "SetWorldClickEnabled");
-							if (AMyPlayerController* PC = Cast<AMyPlayerController>(World->GetPlayerController()))
+							if (APlayerController* PC = World->GetPlayerController())
 							{
 								PC->SetWorldClickEnabled(bEnabled);
 								return true;
@@ -311,7 +311,7 @@ namespace LuaBindingsDetail
 		                {
 							// 이번 프레임의 선택 좌표를 한 번만 꺼내서 Lua에 전달
 							UWorld* World = WorldFromEnv(Env, "ConsumeCursorClick");
-							AMyPlayerController* PC = Cast<AMyPlayerController>(World->GetPlayerController());
+							APlayerController* PC = World->GetPlayerController();
 							if (!PC)
 							{
 								return {};

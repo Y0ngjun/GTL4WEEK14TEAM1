@@ -1,5 +1,6 @@
 #include "EnginePCH.h"
 #include "Render/SceneRenderer.h"
+#include "Core/Console/ConsoleManager.h"
 #include "Render/Renderer.h"
 #include "Render/SceneLightResources.h"
 #include "Render/RenderGraph/RenderGraph.h"
@@ -1405,4 +1406,29 @@ void FSceneRenderer::PrepareDrawData(FRenderer* Renderer, const FSceneRenderData
 bool FSceneRenderer::CompareDecalSortOrder(const UDecalComponent* A, const UDecalComponent* B)
 {
 	return A->GetSortOrder() < B->GetSortOrder();
+}
+
+// 콘솔 명령 (UE처럼 기능을 가진 런타임 코드에 둔다. 에디터 출력 로그와 게임이 같은 명령을 쓴다)
+namespace
+{
+	FAutoConsoleCommand GCSMCommand(
+	    "CSM", "CSM Count <1-4> | CSM LogRatio <0.0-1.0>", "Cascaded shadow map settings",
+	    [](const TArray<FString>& Args, const FString&)
+	    {
+			if (Args.Num() != 3) return false;
+			if (ConsoleUtils::EqualsIgnoreCase(Args[1], "COUNT"))
+			{
+				uint32 Count = 0;
+				if (!ConsoleUtils::ParseNumber(Args[2], Count) || !FSceneRenderer::SetCascadeCount(Count)) return false;
+				FLog::Log(ELogVerbosity::Info, "CSM Count: {}", Count);
+				return true;
+			}
+			if (ConsoleUtils::EqualsIgnoreCase(Args[1], "LOGRATIO"))
+			{
+				float Ratio = 0.0f;
+				if (!ConsoleUtils::ParseNumber(Args[2], Ratio) || !FSceneRenderer::SetCascadeLogRatio(Ratio)) return false;
+				FLog::Log(ELogVerbosity::Info, "CSM LogRatio: {}", Ratio);
+				return true;
+			}
+			return false; });
 }
