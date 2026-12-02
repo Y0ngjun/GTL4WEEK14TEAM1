@@ -19,8 +19,9 @@
         "Z": 0.055944085121154785
     },
     "Textures": [
-        "C:/Users/JUNGLE/Documents/KurisuProjects/MyProject1/Content/Textures/Landscape/grass_diffuse.png",
-        "C:/Users/JUNGLE/Documents/KurisuProjects/MyProject1/Content/Textures/Landscape/grass_normal.png"
+        "Textures/Landscape/grass_diffuse.png",
+        "Textures/Landscape/grass_normal.png",
+        "Textures/Landscape/grass_displacement.png"
     ],
     "TwoSided": false,
     "UVScrollSpeed": [

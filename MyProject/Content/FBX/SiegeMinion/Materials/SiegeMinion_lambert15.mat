@@ -19,7 +19,7 @@
         "Z": 1.0
     },
     "Textures": [
-        "C:/Users/JUNGLE/Desktop/GTL/WEEK14TEAM1/GTL4WEEK14TEAM1/MyProject/Content/FBX/SiegeMinion/Textures/SiegeMinion_D.png",
+        "FBX/SiegeMinion/Textures/SiegeMinion_D.png",
         ""
     ],
     "TwoSided": false,

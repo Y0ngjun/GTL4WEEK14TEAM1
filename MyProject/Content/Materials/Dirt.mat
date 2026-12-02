@@ -19,8 +19,9 @@
         "Z": 0.07226109504699707
     },
     "Textures": [
-        "C:/Users/JUNGLE/Documents/KurisuProjects/MyProject1/Content/Textures/Landscape/dirt_diffuse.png",
-        "C:/Users/JUNGLE/Documents/KurisuProjects/MyProject1/Content/Textures/Landscape/dirt_normal.png"
+        "Textures/Landscape/dirt_diffuse.png",
+        "Textures/Landscape/dirt_normal.png",
+        "Textures/Landscape/dirt_displacement.png"
     ],
     "TwoSided": false,
     "UVScrollSpeed": [

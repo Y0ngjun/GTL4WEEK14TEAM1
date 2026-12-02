@@ -19,8 +19,8 @@
         "Z": 0.03
     },
     "Textures": [
-        "C:/Users/JUNGLE/Desktop/GTL/WEEK14TEAM1/GTL4WEEK14TEAM1/MyProject/Content/FBX/Rift/Textures/PVPMonster_RedBaba_D_256.png",
-        "C:/Users/JUNGLE/Desktop/GTL/WEEK14TEAM1/GTL4WEEK14TEAM1/MyProject/Content/FBX/Rift/Textures/PVPMonster_RedBaba_D_256.png"
+        "FBX/Rift/Textures/PVPMonster_RedBaba_D_256.png",
+        "FBX/Rift/Textures/PVPMonster_RedBaba_D_256.png"
     ],
     "TwoSided": false,
     "UVScrollSpeed": [

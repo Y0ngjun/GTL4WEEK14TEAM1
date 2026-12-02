@@ -19,7 +19,7 @@
         "Z": 0.03
     },
     "Textures": [
-        "C:/Users/JUNGLE/Desktop/GTL/WEEK14TEAM1/GTL4WEEK14TEAM1/MyProject/Content/FBX/Rift/Textures/PGD_M_20TerrainGrass_01_D.png",
+        "FBX/Rift/Textures/PGD_M_20TerrainGrass_01_D.png",
         ""
     ],
     "TwoSided": false,

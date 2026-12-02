@@ -19,8 +19,9 @@
         "Z": 1.0
     },
     "Textures": [
-        "C:/Users/JUNGLE/Documents/KurisuProjects/MyProject1/Content/Textures/Landscape/rock_diffuse.png",
-        "C:/Users/JUNGLE/Documents/KurisuProjects/MyProject1/Content/Textures/Landscape/rock_normal.png"
+        "Textures/Landscape/rock_diffuse.png",
+        "Textures/Landscape/rock_normal.png",
+        "Textures/Landscape/rock_displacement.png"
     ],
     "TwoSided": false,
     "UVScrollSpeed": [

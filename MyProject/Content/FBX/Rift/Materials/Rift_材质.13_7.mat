@@ -19,8 +19,8 @@
         "Z": 0.03
     },
     "Textures": [
-        "C:/Users/JUNGLE/Desktop/GTL/WEEK14TEAM1/GTL4WEEK14TEAM1/MyProject/Content/FBX/Rift/Textures/PVP_M_PGD19TowerRed_01_High_D.png",
-        "C:/Users/JUNGLE/Desktop/GTL/WEEK14TEAM1/GTL4WEEK14TEAM1/MyProject/Content/FBX/Rift/Textures/PVP_M_PGD19TowerRed_01_High_D.png"
+        "FBX/Rift/Textures/PVP_M_PGD19TowerRed_01_High_D.png",
+        "FBX/Rift/Textures/PVP_M_PGD19TowerRed_01_High_D.png"
     ],
     "TwoSided": false,
     "UVScrollSpeed": [

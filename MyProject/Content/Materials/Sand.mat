@@ -19,8 +19,9 @@
         "Z": 0.07925409078598022
     },
     "Textures": [
-        "C:/Users/JUNGLE/Documents/KurisuProjects/MyProject1/Content/Textures/Landscape/sand_diffuse.png",
-        "C:/Users/JUNGLE/Documents/KurisuProjects/MyProject1/Content/Textures/Landscape/sand_normal.png"
+        "Textures/Landscape/sand_diffuse.png",
+        "Textures/Landscape/sand_normal.png",
+        "Textures/Landscape/sand_displacement.png"
     ],
     "TwoSided": false,
     "UVScrollSpeed": [

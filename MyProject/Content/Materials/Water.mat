@@ -19,12 +19,13 @@
         "Z": 1.0
     },
     "Textures": [
-        "C:/Users/JUNGLE/Documents/KurisuProjects/MyProject1/Content/Textures/Landscape/water_diffuse.png",
-        "C:/Users/JUNGLE/Documents/KurisuProjects/MyProject1/Content/Textures/Landscape/water_normal.png"
+        "Textures/Landscape/water_diffuse.png",
+        "Textures/Landscape/water_normal.png",
+        "Textures/Landscape/water_displacement.png"
     ],
     "TwoSided": false,
     "UVScrollSpeed": [
-        0.03999999910593033,
+        0.0,
         0.0
     ]
 }
