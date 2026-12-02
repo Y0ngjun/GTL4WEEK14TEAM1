@@ -57,12 +57,6 @@ bool FSkeletalMeshEditorTab::DrawFileMenuItems()
 		MeshEditor.Save();
 	if (ImGui::MenuItem("Revert to Saved", nullptr, false, MeshEditor.IsDirty()))
 		MeshEditor.RevertToSaved();
-	if (ImGui::MenuItem("Open CapsuleCape Fixture"))
-		MeshEditor.OpenCapsuleCapeFixture();
-	if (ImGui::MenuItem("Open PaintedCape Fixture"))
-		MeshEditor.OpenPaintedCapeFixture(false);
-	if (ImGui::MenuItem("Open PaintedCapeReference Fixture"))
-		MeshEditor.OpenPaintedCapeFixture(true);
 	return true;
 }
 
