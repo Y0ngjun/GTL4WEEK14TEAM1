@@ -18,6 +18,7 @@ class FExposureMeterRenderer;
 class FLensFlareRenderer;
 
 class FTextRenderer;
+struct FRenderStats;
 class FSkyboxRenderer;
 
 class FRenderer
@@ -31,7 +32,7 @@ public:
 
 	// 패스의 의미를 해석하지 않고 준비된 GPU 상태와 드로우만 제출한다.
 	void UploadViewMatrix(const FMatrix& ViewProjection);
-	void DrawMeshes(std::span<const FMeshDrawBatch> Batches);
+	void DrawMeshes(std::span<const FMeshDrawBatch> Batches, FRenderStats* MainViewStats = nullptr);
 
 	uint8* BeginObjectConstants(uint32 MaxSlots);
 	void EndObjectConstants();

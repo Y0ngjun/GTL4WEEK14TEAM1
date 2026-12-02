@@ -12,6 +12,7 @@ public:
 	explicit FLandscapeComponentSceneProxy(ULandscapeComponent* Component);
 	void UpdateRenderState() override;
 	bool HasDynamicMeshElements() const override { return true; }
+	bool IsReadyToRender() const { return bReady && RenderState != nullptr; }
 	void GetDynamicMeshElements(FRenderQueue& Queue, const FViewContext& View) override;
 	// Includes culled neighbors; compute once before gathering this camera's packets.
 	static TSharedPtr<const FLandscapeViewLODData> BuildViewLODs(const FScene& Scene, const FViewContext& View);
