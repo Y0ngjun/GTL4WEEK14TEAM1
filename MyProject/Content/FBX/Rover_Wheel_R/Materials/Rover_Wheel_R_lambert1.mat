@@ -19,8 +19,8 @@
         "Z": 1.0
     },
     "Textures": [
-        "FBX/Rover_Wheel_R/Textures/Rover_Image_0.png",
-        "FBX/Rover_Wheel_R/Textures/Rover_Image_2.png"
+        "FBX/Rover_Body/Textures/Rover_Image_0.png",
+        "FBX/Rover_Body/Textures/Rover_Image_2.png"
     ],
     "TwoSided": false,
     "UVScrollSpeed": [
