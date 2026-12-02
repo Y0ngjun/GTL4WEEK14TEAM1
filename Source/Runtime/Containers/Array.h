@@ -9,7 +9,6 @@
 template <typename ContainerType, typename ElementType, typename SizeType>
 class TIndexedContainerIterator
 {
-	// using ContainerAllocatorType = typename ContainerType::AllocatorType;
 public:
 	[[nodiscard]] TIndexedContainerIterator(ContainerType& InContainer, SizeType StartIndex = 0)
 	    : Container(InContainer), Index(StartIndex)
@@ -193,7 +192,7 @@ public:
 	std::vector<T>::const_reverse_iterator rbegin() const;
 	std::vector<T>::const_reverse_iterator rend() const;
 
-	// Todo: Delete, Memory leak if use pointer type
+	// count개를 data 복사본으로 채운다. 포인터 타입이면 포인터 값만 복사하며 가리키는 객체의 소유권은 바뀌지 않는다.
 	void Init(const T& data, uint32 count);
 
 	T* GetData();
@@ -278,7 +277,6 @@ public:
 
 	[[nodiscard]] ElementType& Last(SizeType IndexFromTheEnd = 0)
 	{
-		// RangeCheck(ArrayNum - IndexFromTheEnd - 1);
 		assert(mDatas.size() - IndexFromTheEnd - 1 >= 0);
 		return GetData()[mDatas.size() - IndexFromTheEnd - 1];
 	}
@@ -409,12 +407,9 @@ inline std::vector<T>::const_reverse_iterator TArray<T>::rend() const
 	return mDatas.crend();
 }
 
-// Todo: Need to fix code
 template <typename T>
 inline void TArray<T>::Init(const T& data, uint32 count)
 {
-	// Todo: Check memory leak
-	// Memory leak if use pointer type on data
 	mDatas.assign(count, data);
 }
 

@@ -44,28 +44,6 @@ namespace
 	}
 }
 
-// UObject* FObjectFactory::ConstructObject(UClass* Class, UObject* Outer, FName Name)
-//{
-//     if (!Class || !Class->Constructor)
-//         return nullptr;
-//
-//     UObject* Object = Class->Constructor();
-//     Object->ClassPrivate = Class;
-//     HashObject(Object, Class);
-//
-//     Object->SetOuter(Outer);
-//
-//     Name = MakeUniqueObjectName(Class, Outer, Name);
-//
-//     Object->SetName(Name);
-//
-//     //KRS_LOG(Info, "Create {}", Class->Name);
-//     //KRS_LOG(Info, "Total Allocation Bytes - {}", FEngineStatics::TotalAllocationBytes);
-//     //KRS_LOG(Info, "Total Allocation Count - {}", FEngineStatics::TotalAllocationCount);
-//
-//     return Object;
-// }
-
 UObject* StaticConstructObject_Internal(const FStaticConstructObjectParameters& Params)
 {
 	bool bRecycled = false;

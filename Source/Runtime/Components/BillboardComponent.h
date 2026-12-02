@@ -10,7 +10,6 @@ struct FBillboardConstants
 	float CurrentFrame;
 	float AtlasRowSize;
 	float AtlasColSize;
-	// float Padding = 0.0f;
 	float Alpha;
 	FVector4 Tint = FVector4(1, 1, 1, 1); // default 흰색
 	// 1이면 sRGB -> 선형 변환한다. 빌보드 불투명 패스는 LDR이므로 0을 전달한다.

@@ -253,22 +253,6 @@ void FScene::UpdateAllTransforms()
 		Proxy->bQueuedForUpdate = false;
 	}
 
-	// const int32 Count = Proxies.Num();
-	// for (int32 i = 0; i < Count; ++i)
-	//{
-	//	FPrimitiveSceneProxy* Proxy = Proxies[i];
-	//	Proxy->UpdateTransform();
-
-	//	const FAABB& Bounds = Proxy->GetBounds();
-	//	if (PrimitiveBounds[i].Center != Bounds.Center || PrimitiveBounds[i].Extent != Bounds.Extent)
-	//	{
-	//		bBoundsChanged = true;
-	//	}
-
-	//	PrimitiveBounds[i] = Proxy->GetBounds();
-	//	PrimitiveFlags[i] = Proxy->GetComponent()->IsVisible() ? 1 : 0;
-	//}
-
 	const bool bAnyMoved = DirtyProxies.Num() > 0;
 	DirtyProxies.Reset();
 

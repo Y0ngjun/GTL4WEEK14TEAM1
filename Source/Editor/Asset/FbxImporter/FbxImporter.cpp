@@ -1112,27 +1112,6 @@ bool FFbxImporter::ReadSkeletonData(TArray<FString>& OutWarnings, FString& OutEr
 	return true;
 }
 
-void FFbxImporter::ImportFromFile()
-{
-	// TODO: FBX 파일을 읽어 FbxScene을 준비한다.
-	// TODO: 임포트 옵션에 맞춰 좌표계와 단위를 변환한다.
-	// TODO: 임포트 대상 Mesh와 Skeleton Node를 수집한다.
-}
-
-void FFbxImporter::ImportStaticMeshAsSingle()
-{
-	// TODO: 정점, 인덱스, 머티리얼 데이터를 추출한다.
-	// TODO: UStaticMesh 에셋을 구성해 반환한다.
-}
-
-void FFbxImporter::ImportSkeletalMesh()
-{
-	// TODO: 본 계층과 Bind Pose를 추출해 대상 스켈레톤을 구성한다.
-	// TODO: 정점, 인덱스, Skin Weight, 머티리얼로 USkeletalMesh를 구성한다.
-	// TODO: 애니메이션 임포트 옵션이 켜져 있으면 ImportAnimations를 호출한다.
-	// TODO: 생성된 메시와 스켈레톤, 시퀀스들을 반환한다.
-}
-
 bool FFbxImporter::ImportAnimations(TArray<UAnimSequence*>& OutSequences, TArray<FString>& OutWarnings,
                                     FString& OutError, const FFbxAnimationImportOptions& Options)
 {

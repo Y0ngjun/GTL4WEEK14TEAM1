@@ -1750,46 +1750,6 @@ void UEditorEngine::FinishGizmoDragUndo()
 	}
 }
 
-// void UEditorEngine::RenderSceneText(UWorld* TargetWorld, const FSceneView& SceneView)
-//{
-//	if (!TextRenderer) return;
-//	for (TObjectIterator<UTextRenderComponent> Text; Text; ++Text)
-//	{
-//		if (!Text || !Text->IsRegistered() || !Text->GetFont() || !Text->IsShown(SceneView.bGameView) || !Text->GetOwner() ||
-//			Text->GetOwner()->GetWorld() != TargetWorld)
-//			continue;
-//		TextRenderer->OnRender(Text->GetText(), Text->GetWorldMatrix(), Text->GetTextSize(),
-//			*Text->GetFont(), SceneView.ViewProjectionMatrix);
-//	}
-// }
-//
-// bool UEditorEngine::RenderHeightFog(UWorld* TargetWorld, const FSceneView& SceneView,
-//	FTexture2D* DepthTarget, FTexture2D* ColorTarget)
-//{
-//	if (!TargetWorld || !HeightFogRenderer || !DepthTarget || !ColorTarget ||
-//		!SceneView.bIsPerspective)
-//		return false;
-//
-//	for (TObjectIterator<UExponentialHeightFogComponent> Fog; Fog; ++Fog)
-//	{
-//		if (!Fog || !Fog->IsRegistered() || !Fog->IsShown(SceneView.bGameView) || !Fog->GetOwner() ||
-//			Fog->GetOwner()->GetWorld() != TargetWorld)
-//			continue;
-//
-//		FHeightFogSetting Setting;
-//		Setting.FogDensity = Fog->GetFogDensity();
-//		Setting.FogHeightFalloff = Fog->GetFogHeightFalloff();
-//		Setting.FogHeight = Fog->GetFogHeight();
-//		Setting.FogColor = Fog->GetFogColor();
-//		Setting.StartDistance = Fog->GetStartDistance();
-//		Setting.FogMaxOpacity = Fog->GetFogMaxOpacity();
-//		Setting.FogCutoffDistance = Fog->GetFogCutoffDistance();
-//		if (HeightFogRenderer->OnRender(SceneView, DepthTarget, ColorTarget, Setting))
-//			return true;
-//	}
-//	return false;
-// }
-
 // ImGui를 정리한다. UObject 일괄 삭제와 공용 자원·Device 정리는 FEngineLoop가 이어서 한다.
 void UEditorEngine::PreExit()
 {

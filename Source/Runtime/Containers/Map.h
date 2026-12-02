@@ -13,7 +13,6 @@ class TMap
 public:
 	using KeyType = InKeyType;
 	using ValueType = InValueType;
-	// using SetAllocatorType = SetAllocator;
 	using KeyFuncsType = KeyFuncs;
 
 	using MapType = std::unordered_map<KeyType, ValueType, KeyFuncs>;

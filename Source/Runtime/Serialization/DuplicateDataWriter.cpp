@@ -31,24 +31,8 @@ FArchive& FDuplicateDataWriter::operator<<(UObject*& Object)
 	return *this;
 }
 
-// FArchive& FDuplicateDataWriter::operator<<(FLazyObjectPtr& LazyObjectPtr)
-//{
-//	return *this;
-// }
-//
-// FArchive& FDuplicateDataWriter::operator<<(FObjectPtr& Object)
-//{
-//	return *this;
-// }
-
 void FDuplicateDataWriter::AddDuplicate(UObject* SourceObject, UObject* DupObject)
 {
-	// if (DupObject && !DupObject->IsTemplate())
-	//{
-	//	// Make sure the duplicated object is prepared to postload
-	//	DupObject->SetFlags(RF_NeedPostLoad | RF_NeedPostLoadSubobjects);
-	// }
-
 	DuplicatedObjectAnnotation.AddAnnotation(SourceObject, FDuplicatedObject(DupObject));
 	UnserializedObjects.Add(SourceObject);
 }

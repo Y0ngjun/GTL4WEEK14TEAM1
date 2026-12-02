@@ -31,9 +31,6 @@ public:
 private:
 	virtual FArchive& operator<<(FName& N) override;
 	virtual FArchive& operator<<(UObject*& Object) override;
-	// virtual FArchive& operator<<(FObjectPtr& Object) override;
-	// virtual FArchive& operator<<(FLazyObjectPtr& LazyObjectPtr) override;
-	// virtual FArchive& operator<<(FSoftObjectPath& SoftObjectPath) override;
 
 	void SerializeFail();
 

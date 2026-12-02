@@ -72,7 +72,6 @@ void FGizmoRenderer::OnRender(
 
 	RenderCommand::BindPipelineState(PipelineState);
 
-	// const FVector GizmoLocation = Gizmo.GetLocation();
 	const int HoveredAxis = Gizmo.GetHoveredAxis();
 
 	const FVector GizmoLocation = Gizmo.GetRenderLocationForView(CameraLocation, bCameraOrthographic);

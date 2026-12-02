@@ -489,11 +489,6 @@ void FEditorManager::Shutdown()
 	LevelEditorTab.reset();
 }
 
-// void FEditorManager::DrawEditorUI()
-//{
-//	TabContainer.OnRender();
-// }
-
 void FEditorManager::DrawEditorUI()
 {
 	TabContainer.OnRender();

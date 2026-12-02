@@ -189,8 +189,6 @@ namespace LuaBindingsDetail
 
 			const FRect& ViewportRect = Viewport->GetRect();
 
-			//const float MouseX = FInputSystem::GetMouseX();
-			//const float MouseY = FInputSystem::GetMouseY();
 			POINT Mouse{};
 			if (!::GetCursorPos(&Mouse))
 			{

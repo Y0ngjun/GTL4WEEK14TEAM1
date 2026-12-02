@@ -119,19 +119,11 @@ public:
 	virtual void Serialize(float& Value) = 0;
 	virtual void Serialize(double& Value) = 0;
 	virtual void Serialize(bool& Value) = 0;
-	// virtual void Serialize(UTF32CHAR& Value) = 0;
 	virtual void Serialize(FString& Value) = 0;
 	// FName은 실행마다 바뀌는 이름 테이블 인덱스라 그대로 쓸 수 없다. 기록 방식(문자열 등)은 포맷터가 정한다.
 	virtual void Serialize(FName& Value) = 0;
 	// 객체 참조. 어떻게 기록하고 되살릴지(에셋 경로, 내부 FArchive에 위임 등)는 포맷터가 정한다.
 	virtual void Serialize(UObject*& Value) = 0;
-	// virtual void Serialize(FText& Value) = 0;
-	// virtual void Serialize(struct FWeakObjectPtr& Value) = 0;
-	// virtual void Serialize(struct FSoftObjectPtr& Value) = 0;
-	// virtual void Serialize(struct FSoftObjectPath& Value) = 0;
-	// virtual void Serialize(struct FLazyObjectPtr& Value) = 0;
-	// virtual void Serialize(struct FObjectPtr& Value) = 0;
-	// virtual void Serialize(TArray<uint8>& Value) = 0;
 	//  해석하지 않는 원시 바이트 DataSize개를 쓰거나 읽는다.
 	virtual void Serialize(void* Data, uint64 DataSize) = 0;
 };

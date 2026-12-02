@@ -32,7 +32,6 @@ class FClothScene;
 class FPhysicsSystem;
 class USkinnedMeshComponent;
 class USkeletalMeshComponent;
-class ASkeletalMeshActor;
 class UNavigationSystemV1;
 class AWorldSettings;
 class AGameModeBase;
@@ -326,8 +325,6 @@ private:
 	static constexpr float MaxTimeDilation = 20.0f;
 
 	void InitializeClothScene();
-	ASkeletalMeshActor* CapeTestActor = nullptr;
-	bool bResetCapeCloth = true;
 
 	TArray<FRegisteredClothComponent> RegisteredClothComponents;
 	uint64 NextClothInstanceId = 1;

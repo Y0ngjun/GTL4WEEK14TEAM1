@@ -111,8 +111,6 @@ FRay UCameraComponent::DeProjection(FVector2 MousePos, float ScreenW, float Scre
 // 카메라 Transform의 역변환으로 View 행렬을 만든다.
 FMatrix UCameraComponent::GetViewMatrix() const
 {
-	// return GetWorldMatrix().Inverse();
-
 	FVector WorldLocation = GetWorldLocation();
 	FRotator WorldRotation = GetWorldRotation();
 

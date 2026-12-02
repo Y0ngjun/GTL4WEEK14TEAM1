@@ -60,10 +60,6 @@ FShaderByteCode RenderUtil::CompileShader(FString Path, const char* EntryPoint, 
 	// 셰이더 키는 엔진 상대 경로(EngineResources/Shaders/...)라서 엔진 폴더 기준으로 바꿔 연다.
 	const std::wstring WPath = FPaths::ResolveEngineRelative(Path).wstring();
 
-	// for (const auto& D : Defines)
-	//	Macros.push_back({ D.first.c_str(), D.second.c_str() });
-	// Macros.push_back({ nullptr, nullptr });		// 끝 표시
-
 	ComPtr<ID3DBlob> ErrorBlob;
 	HRESULT hr = D3DCompileFromFile(WPath.c_str(), Macros, D3D_COMPILE_STANDARD_FILE_INCLUDE, EntryPoint, Target, Flags, 0, ByteCode.Blob.GetAddressOf(), ErrorBlob.GetAddressOf());
 

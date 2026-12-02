@@ -45,12 +45,6 @@ public:
 	// ImGui 컨텍스트가 만들어진 뒤 엔진이 부른다.
 	void LoadLogFont();
 
-	// template<typename... Args>
-	// void AddLog(ELogVerbosity Verbosity, std::format_string<Args...> fmt, Args&&... args)
-	//{
-
-	//}
-
 	void ExecCommand(const FString& command_line);
 	void RenderCommandInput(const char* InputId, char* Buffer, size_t BufferSize, float Width, bool bUseLogFont = true, bool bReclaimFocusOnSubmit = true);
 

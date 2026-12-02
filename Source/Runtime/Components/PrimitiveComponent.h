@@ -101,7 +101,6 @@ public:
 	virtual void Serialize(FStructuredArchive::FRecord Record) override;
 
 	// Todo: subuv
-	// void SubmitToRenderQueue(TQueue<FRenderPacket>& RenderQueue);
 	virtual void SubmitToRenderQueue(FRenderQueue& RenderQueue, const FViewContext& ViewContext);
 
 	virtual const FStaticMeshData* GetMeshData() const { return nullptr; }
