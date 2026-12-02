@@ -123,6 +123,29 @@ void UCharacterMovementComponent::PhysFalling(float DeltaTime)
 		return;
 	}
 
+	// 하강을 시작한 자리에서 막혔지만 관통 깊이가 거의 0이면, 발밑 접촉인지 별도로 확인
+	if (Hit.bStartPenetrating && Hit.PenetrationDepth <= KINDA_SMALL_NUMBER)
+	{
+		// 밀어내기 방향이 위쪽이면 바닥 후보. PhysX가 방향을 주지 않은 경우에도 발밑 검사 허용
+		// 옆이나 아래를 향하는 방향이 명확하면 벽·천장 접촉이므로 착지 후보에서 제외
+		const bool bHasNoNormal = Hit.Normal.SizeSquared() <= SMALL_NUMBER;
+		if (bHasNoNormal || Hit.Normal.Z > KINDA_SMALL_NUMBER)
+		{
+			// 발 위아래 0.3cm 안에서 걸을 수 있는 바닥을 찾은 경우에만 해당 바닥 히트로 착지
+			constexpr float MaxLandingContactDist = 0.3f;
+			FHitResult Support;
+			if (FindFloor(MaxLandingContactDist, Support))
+			{
+				const float FloorDist = Support.Distance - GetCapsuleHalfHeight();
+				if (std::abs(FloorDist) <= MaxLandingContactDist)
+				{
+					ProcessLanded(Support);
+					return;
+				}
+			}
+		}
+	}
+
 	// 보행 불가 면에 막히면 수직 속도 초기화
 	// 시작 관통이 없으면 남은 하강량을 내리막 방향으로 다시 스윕하고, 보행 가능한 면에 닿으면 착지
 	Velocity.Z = 0.0f;
@@ -146,33 +169,51 @@ void UCharacterMovementComponent::MaintainFloor()
 		return;
 
 	FHitResult Floor;
-	if (FindFloor(MaxStepHeight, Floor))
+	// 발밑 간격이 0.6~1.0cm면 현재 높이를 유지하고, 범위를 벗어날 때만 중간값인 0.8cm로 보정
+	constexpr float MinFloorDist = 0.6f;
+	constexpr float MaxFloorDist = 1.0f;
+	constexpr float TargetFloorDist = (MinFloorDist + MaxFloorDist) * 0.5f;
+
+	if (FindFloor(MaxStepHeight + MaxFloorDist, Floor))
 	{
-		// 바닥 후보의 중심~바닥 거리로 발밑 간격 계산
-		// 앞선 이동에서 남겨 둔 접촉 여유까지 검사하도록 하강 범위에 0.3cm 추가
-		constexpr float FloorContactTolerance = 0.3f;
+		// 중심~바닥 거리에서 캡슐 반높이를 빼 발밑 간격 계산
 		const float HalfHeight = GetCapsuleHalfHeight();
-		const float Gap = Floor.Distance - HalfHeight;
-		const FVector Down(0.0f, 0.0f, -std::max(Gap, 0.0f) - FloorContactTolerance);
+		const float FloorDist = Floor.Distance - HalfHeight;
+
+		if (FloorDist >= MinFloorDist && FloorDist <= MaxFloorDist)
+		{
+			return;
+		}
+		const FRotator Rotation = UpdatedComponent->GetWorldRotation();
+		const float AdjustZ = TargetFloorDist - FloorDist;
+		if (AdjustZ > 0.0f)
+		{
+			// 바닥에 너무 가까우면 한 번에 최대 0.8cm만 상승. 머리 위 장애물은 캡슐 스윕으로 검사
+			// 낮은 천장에 막혀 목표 간격을 만들지 못해도, 발밑에서 이미 찾은 바닥을 기준으로 보행 유지
+			const float Raise = std::min(AdjustZ, TargetFloorDist);
+			MoveUpdatedComponent(FVector(0.0f, 0.0f, Raise), Rotation, true, nullptr);
+			return;
+		}
+
+		// 바닥이 멀어졌으면 목표 간격까지만 하강. 끝까지 이동했거나 도중에 걸을 수 있는 면을 만나면 보행 유지
 		FHitResult Support(1.0f);
-		MoveUpdatedComponent(Down, UpdatedComponent->GetWorldRotation(), true, &Support);
-		if (IsWalkable(Support))
+		if (MoveUpdatedComponent(FVector(0.0f, 0.0f, AdjustZ), Rotation, true, &Support) || IsWalkable(Support))
 		{
 			return;
 		}
 
-		// 하강 캡슐이 옆 급경사를 먼저 맞혀도 발 바로 아래 평지가 있으면 Walking 유지
-		// 발 중앙 위아래의 접촉 여유만 검사하여 더 낮은 바닥과 절벽에서의 지지 오판 방지
+		// 캡슐 옆면이 급경사에 먼저 막힌 경우, 발 중앙 바로 아래에 평지가 있는지 레이로 재검사
+		// 레이는 발 위 0.3cm에서 발 아래 최대 보행 간격까지만 검사하여 절벽 아래의 먼 바닥 제외
 		if (Support.bBlockingHit && !Support.bStartPenetrating)
 		{
+			constexpr float FloorContactTolerance = 0.3f;
 			const FVector Feet = UpdatedComponent->GetWorldLocation() - FVector(0.0f, 0.0f, HalfHeight);
-			const FVector ContactRange(0.0f, 0.0f, FloorContactTolerance);
+			const FVector Start = Feet + FVector(0.0f, 0.0f, FloorContactTolerance);
+			const FVector End = Feet - FVector(0.0f, 0.0f, MaxFloorDist);
 			const AActor* Owner = GetOwner();
 			const FCollisionQueryParams Params(Owner);
 			FHitResult Ground(1.0f);
-			if (Owner->GetWorld()->LineTraceSingleByChannel(
-			        Ground, Feet + ContactRange, Feet - ContactRange, ECC_Pawn, Params) &&
-			    IsWalkable(Ground))
+			if (Owner->GetWorld()->LineTraceSingleByChannel(Ground, Start, End, ECC_Pawn, Params) && IsWalkable(Ground))
 			{
 				return;
 			}
