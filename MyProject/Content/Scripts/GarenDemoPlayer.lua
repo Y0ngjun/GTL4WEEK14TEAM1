@@ -30,8 +30,16 @@ local C = Require("Content/Scripts/GarenDemoChampion.lua")(Engine, obj, S, {
 -- 새 HUD 에셋을 사용한다. 초기 생성본의 잘못된 위치 값을 담은 에디터 캐시와 분리한다.
 local HUD = Require("Content/Scripts/GarenDemoHUD.lua")(Engine)
 local FX = Require("Content/Scripts/GarenDemoFX.lua")(Engine)
--- 대포 미니언은 플레이어 스크립트가 돌린다 (스폰·이동·공격). 봇은 같은 표를 읽기만 한다
+-- 대포 미니언은 플레이어 스크립트가 돌린다 (스폰 | 이동 | 공격). 봇은 같은 표를 읽기만 한다
 local Minions = Require("Content/Scripts/GarenDemoMinions.lua")
+local Turrets = Require("Content/Scripts/GarenDemoTurrets.lua")
+local Controls=Require("Content/Scripts/GarenDemoControls.lua")
+local Vision=Require("Content/Scripts/GarenDemoVision.lua")
+local Shop=Require("Content/Scripts/GarenDemoShop.lua")
+local Camera=Require("Content/Scripts/GarenDemoCamera.lua")
+local Floating=Require("Content/Scripts/GarenDemoFloatingText.lua")
+local Wards=Require("Content/Scripts/GarenDemoWards.lua")
+local ItemKeys={"1","2","3","5","6","7"}
 
 local TraceDistance = 200000.0
 local K = FX.Scale
@@ -69,6 +77,23 @@ local function HandleRightClick()
 	if X == nil or Y == nil or C.IsDead() then
 		return
 	end
+	if S.ShopOpen then
+		local DX,DY,W=Controls.Screen(S,Engine,X,Y)
+		if DX then Shop.Click(S,C,DX,DY,W,true) end
+		return
+	end
+	if S.SettingsOpen then return end
+	if S.AimAction then S.AimAction=nil; return end
+	local MapGoal,OnMap=Controls.MapToWorld(Engine,X,Y)
+	if OnMap then
+		if MapGoal then
+			C.StopAttack()
+			if IsKeyDown("shift") then C.AttackMove(MapGoal,S.AttackOnCursor) else C.MoveToPoint(MapGoal) end
+		end
+		return
+	end
+	local DX,DY,DW=Controls.Screen(S,Engine,X,Y)
+	if DX and DX>=DW/2-500 and DX<=DW/2+500 and DY>=1080-210 then return end
 	local Origin, Direction = ScreenToWorldRay(X, Y)
 	if Origin == nil or Direction == nil then
 		return
@@ -77,11 +102,19 @@ local function HandleRightClick()
 	if Hit == nil then
 		return
 	end
+	if IsKeyDown("shift") then C.AttackMove(Hit.ImpactPoint,S.AttackOnCursor); return end
+	C.StopAttack()
+	local Turret = C.PickTurretRay(Origin, Direction, Hit) or C.PickTurret(Hit.ImpactPoint)
+	if Turret then
+		C.AttackTurret(Turret)
+		FX.GroundRing(Turret.Location, FX.Red, 900, 780, 0.35, 1)
+		return
+	end
 
 	-- 캐릭터 캡슐은 Visibility 트레이스를 무시하므로, 찍은 바닥이 적 발밑 근처면 적을 찍은 것으로 본다
 	local Target = C.Enemy()
 	local bOnEnemy = Target ~= nil and ((Hit.Actor ~= nil and Hit.Actor == Target) or FlatDistance(Hit.ImpactPoint, Target.Location) < 130.0 * K)
-	if bOnEnemy and C.EnemyAlive() then
+	if bOnEnemy and C.VisibleEnemy() then
 		C.AttackEnemy()
 		FX.GroundRing(C.Feet(Target), FX.Red, 260 * K, 150 * K, 0.35, 1.0)
 		return
@@ -128,47 +161,180 @@ local function CursorDirection()
 	return Offset / Distance, Distance
 end
 
+local function BeginWardAim()
+	if Wards.Charges<=0 then Floating.Announce("와드가 아직 충전되지 않았습니다.",1.5);return end
+	S.AimAction="Ward"
+end
+
 local function HandleKeys()
+	if S.ShopOpen and S.ShopSearching then
+		if IsKeyPressed("escape") then S.ShopSearching=false else Shop.Keys(S,C,Engine) end
+		return
+	end
+	-- PIE에서는 에디터가 ESC를 먼저 소비하므로 O로도 설정을 열고 닫는다.
+	if IsKeyPressed("escape") or IsKeyPressed("O") then
+		if S.ShopOpen then S.ShopOpen=false
+		elseif S.AimAction then S.AimAction=nil
+		else S.SettingsOpen=not S.SettingsOpen end
+		S.Rebinding=nil
+		S.HUDNextUpdate=nil
+		return
+	end
+	if S.SettingsOpen then
+		if S.Rebinding then
+			for Code=65,90 do
+				local Key=string.char(Code)
+				if IsKeyPressed(Key) then Controls.Rebind(S,S.Rebinding,Key); S.Rebinding=nil; S.HUDNextUpdate=nil; break end
+			end
+		end
+		return
+	end
+	if S.ShopOpen then
+		Shop.Keys(S,C,Engine)
+		return
+	end
+	if IsKeyPressed("space") then Camera.Toggle(S,obj) end
 	if C.IsDead() then
 		return
 	end
+	for Index,Key in ipairs(ItemKeys) do if IsKeyPressed(Key) and not IsKeyDown("ctrl") then C.UseItem(Index) end end
+	if IsKeyPressed("4") and not IsKeyDown("ctrl") then BeginWardAim() end
 	-- Ctrl+숫자: 감정표현. Ctrl을 누른 동안에는 스킬 키를 받지 않는다
 	if IsKeyDown("ctrl") then
+		for _,Key in ipairs({"Q","W","E","R"}) do if IsKeyPressed(S.Keys[Key]) then C.Learn(Key) end end
 		if IsKeyPressed("1") then C.Emote("Joke") end
 		if IsKeyPressed("2") then C.Emote("Taunt") end
 		if IsKeyPressed("3") then C.Dance() end
 		if IsKeyPressed("4") then C.Emote("Laugh") end
 		return
 	end
-	if IsKeyPressed("Q") then C.CastQ() end
-	if IsKeyPressed("W") then C.CastW() end
-	if IsKeyPressed("E") then C.CastE() end
-	if IsKeyPressed("R") then C.CastR() end
-	if IsKeyPressed("D") then C.CastIgnite() end
-	if IsKeyPressed("F") then
+	for _,Key in ipairs({"Q","W","E","R","D"}) do
+		if IsKeyPressed(S.Keys[Key]) then
+			if not S.QuickCast then S.AimAction=Key
+			elseif Key=="D" then C.CastIgnite()
+			else C["Cast"..Key]() end
+		end
+	end
+	if IsKeyPressed(S.Keys.F) then
+		if not S.QuickCast then S.AimAction="F"; return end
 		local Direction, Distance = CursorDirection()
 		if Direction then
 			C.CastFlash(Direction, Distance)
 		end
 	end
-	if IsKeyPressed("H") then
+	if IsKeyPressed(S.Keys.Stop) then
 		C.StopAttack()
 		C.Stop()
+		S.AimAction=nil
 	end
+	if IsKeyPressed(S.Keys.Attack) then S.AimAction="Attack" end
 	if IsKeyPressed("T") then
-		C.Dance()
+		local Bound=false
+		for _,Key in pairs(S.Keys) do if Key=="T" then Bound=true end end
+		if not Bound then C.Dance() end
 	end
-	if IsKeyPressed("B") then
+	if IsKeyPressed(S.Keys.Recall) then
 		C.Recall()
 	end
+end
+
+local function HandleLeftClick()
+	if not IsLeftMouseButtonPressed() then return end
+	local X,Y=GetMousePosition()
+	if not X or not Y then return end
+	local DX,DY,W=Controls.Screen(S,Engine,X,Y)
+	if not DX then return end
+	local PX,PY=W/2-350,300
+	if S.SettingsOpen then
+		if DX>=PX+24 and DX<=PX+676 then
+			local Row=math.floor((DY-PY-85)/28)
+			if DY>=PY+85 and Row>=0 and Row<#Controls.Order then S.Rebinding=Controls.Order[Row+1]
+			elseif DY>=PY+378 and DY<=PY+408 then S.QuickCast=not S.QuickCast
+			elseif DY>=PY+416 and DY<=PY+446 then S.AttackOnCursor=not S.AttackOnCursor end
+		end
+		S.HUDNextUpdate=nil
+		return
+	end
+	local HUDX,HUDY=W/2-500,1080-180
+	if Shop.HitGold(DX,DY,W) then
+		S.ShopOpen=true
+		S.AimAction=nil
+		S.HUDNextUpdate=nil
+		C.StopAttack()
+		C.Stop()
+		return
+	end
+	if S.ShopOpen then
+		Shop.Click(S,C,DX,DY,W,false)
+		return
+	end
+	local CameraGoal,OnCameraMap=Controls.MapToWorld(Engine,X,Y)
+	if OnCameraMap then
+		if CameraGoal then Camera.Focus(S,CameraGoal,obj) end
+		return
+	end
+	if C.IsDead() then return end
+	for Slot=0,5 do
+		local IX,IY=HUDX+740+(Slot%3)*55,HUDY+23+math.floor(Slot/3)*55
+		if DX>=IX and DX<=IX+47 and DY>=IY and DY<=IY+47 then C.UseItem(Slot+1); return end
+	end
+	for Index,Key in ipairs({"Q","W","E","R"}) do
+		local SX=HUDX+320+(Index-1)*69
+		if DX>=SX and DX<=SX+64 and DY>=HUDY-26 and DY<=HUDY+97 then
+			if C.CanLearn(Key) then C.Learn(Key) end
+			return
+		end
+	end
+	if DX>=HUDX+905 and DX<=HUDX+952 and DY>=HUDY+78 and DY<=HUDY+125 then S.AimAction=nil;C.Recall();return end
+	if DX>=HUDX+905 and DX<=HUDX+952 and DY>=HUDY+23 and DY<=HUDY+70 then BeginWardAim();return end
+	if DX>=HUDX and DX<=HUDX+1000 and DY>=HUDY then return end
+	local Action=S.AimAction
+	if not Action then return end
+	if Action~="Ward" then S.AimAction=nil end
+	if Action=="F" then
+		local Direction,Distance=CursorDirection()
+		if Direction then C.CastFlash(Direction,Distance) end
+	elseif Action=="D" then C.CastIgnite()
+	elseif Action=="Attack" or Action=="Ward" then
+		local Origin,Direction=ScreenToWorldRay(X,Y)
+		if Origin and Direction then
+			local Hit=LineTrace(Origin,Origin+Direction*TraceDistance,"Visibility",obj)
+			if Hit then
+				if Action=="Ward" then
+					if Hit.ImpactNormal.z<0.7 then Floating.Announce("이 위치에는 설치할 수 없습니다.",1.2)
+					else
+						local Ok,Reason=Wards.Place(obj,Hit.ImpactPoint)
+						if Ok then S.AimAction=nil else Floating.Announce(Reason,1.2) end
+					end
+				else C.AttackMove(Hit.ImpactPoint,S.AttackOnCursor) end
+			end
+		end
+	else C["Cast"..Action]() end
+end
+
+local function UpdateWardPreview()
+	if C.IsDead() then if S.AimAction=="Ward" then S.AimAction=nil end;Wards.HidePreview();return end
+	if S.AimAction~="Ward" or S.ShopOpen or S.SettingsOpen or Turrets.Winner then Wards.HidePreview();return end
+	local X,Y=GetMousePosition()
+	if not X or not Y then Wards.Preview(obj,nil,false);return end
+	local Origin,Direction=ScreenToWorldRay(X,Y)
+	local Hit=Origin and Direction and LineTrace(Origin,Origin+Direction*TraceDistance,"Visibility",obj)
+	Wards.Preview(obj,Hit and Hit.ImpactPoint,Hit~=nil and Hit.ImpactNormal.z>=0.7)
 end
 
 ---------------------------------------------------------------------------
 -- 엔진 콜백
 ---------------------------------------------------------------------------
 function BeginPlay()
+	Floating.Clear()
+	Controls.Init(S)
+	Shop.Init(S)
 	C.Begin()
 	Minions.Init(Engine)
+	Turrets.Init(Engine, Minions)
+	Wards.Init(Engine)
+	Vision.Init(Engine,Minions,Turrets)
+	Camera.Init(Engine,S,obj)
 	if not IsPlayerControlled() then
 		print("[GarenDemo] GarenPlayer가 빙의되지 않았습니다. AutoPossessPlayer가 Player0인지 확인하세요.")
 		return
@@ -176,11 +342,12 @@ function BeginPlay()
 	EnableClickInput()
 	HUD.Create(S)
 	HUD.Update(S, C)
-	print("[GarenDemo] 우클릭 이동/공격, Q W E R 스킬, D 점화, F 점멸, B 귀환, H 정지, T 춤, Ctrl+1~4 감정표현")
 end
 
 function OnReload()
+	Controls.Init(S)
 	C.Reload()
+	Camera.Init(Engine,S,obj)
 	if IsPlayerControlled() then
 		HUD.Create(S)
 	end
@@ -193,15 +360,28 @@ function Tick(DeltaTime)
 	if S.PreviousCaptureMode == nil and not EnableClickInput() then
 		return
 	end
-	HandleRightClick()
-	HandleKeys()
+	if not Turrets.Winner then
+		HandleLeftClick()
+		HandleRightClick()
+		HandleKeys()
+	end
 	C.Tick(DeltaTime)
 	Minions.Tick(DeltaTime)
+	Turrets.Tick(DeltaTime)
+	if not Turrets.Winner then Wards.Tick(DeltaTime) end
+	Camera.Tick(Engine,S,obj,DeltaTime)
+	UpdateWardPreview()
+	Floating.Tick(DeltaTime)
 	HUD.UpdateWorld(S, C, obj, Minions, DeltaTime)
 	HUD.Update(S, C)
 end
 
 function EndPlay()
+	Camera.End(S)
+	Wards.Clear()
+	Floating.Clear()
+	Vision.Clear()
+	Turrets.Clear()
 	Minions.Clear()
 	Minions.E = nil
 	HUD.Destroy(S)

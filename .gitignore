@@ -495,3 +495,9 @@ Tools/SnowMountain/build_snow_mountain.py
 !/Source/ThirdParty/NvCloth/lib/x64/release/
 !/Source/ThirdParty/NvCloth/lib/x64/release/*.lib
 !/Source/ThirdParty/NvCloth/lib/x64/release/*.dll
+
+# Moon asset authoring sources
+/MyProject/Content/Moon/Rover/source/
+/MyProject/Content/Moon/Shuttle/source/
+/MyProject/Content/Moon/Sky/source/
+/MyProject/Content/Moon/Terrain/source/

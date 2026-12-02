@@ -1,6 +1,7 @@
 #include "EnginePCH.h"
 #include "Editor/Details/DetailsPrivate.h"
 #include "Editor/Details/DetailCustomization.h"
+#include "Editor/Details/PropertyEditSession.h"
 
 // 컴포넌트 클래스별 추가 섹션 (UE의 IDetailCustomization에 해당). 등록은 파일 끝에서 한다.
 namespace DetailsPrivate
@@ -94,6 +95,7 @@ namespace DetailsPrivate
 				ImGui::PopFont();
 			if (bCommitted)
 			{
+				FScopedPropertyEdit Change;
 				Script->SetScriptPath(Buffer);
 				BufferOwner = nullptr; // 정규화된 경로로 다시 채운다
 				EndPropertyGridTable();
@@ -112,6 +114,7 @@ namespace DetailsPrivate
 				ImGui::EndDragDropTarget();
 				if (!DroppedPath.empty())
 				{
+					FScopedPropertyEdit Change;
 					Script->SetScriptPath(DroppedPath);
 					BufferOwner = nullptr;
 					EndPropertyGridTable();
@@ -133,26 +136,40 @@ namespace DetailsPrivate
 			// 기존 파일 연결
 			if (ImGui::Button("Browse"))
 			{
+				FScopedPropertyEdit Change;
 				const FString Picked = PickScriptPath(false, Script->GetOwner());
 				if (!Picked.empty())
+				{
+					FScopedPropertyEdit Change;
 					Script->SetScriptPath(Picked);
+				}
 			}
 			ImGui::SameLine();
 			// 템플릿에서 새 파일을 만들어 연결
 			if (ImGui::Button("New"))
 			{
+				FScopedPropertyEdit Change;
 				const FString Picked = PickScriptPath(true, Script->GetOwner());
 				if (!Picked.empty())
+				{
+					FScopedPropertyEdit Change;
 					Script->SetScriptPath(Picked);
+				}
 			}
 			ImGui::SameLine();
 			ImGui::BeginDisabled(!bHasPath);
 			if (ImGui::Button("Edit"))
+			{
+				FScopedPropertyEdit Change;
 				FLuaScriptManager::Get().OpenScriptInEditor(Path);
+			}
 			ImGui::SameLine();
 			// 연결만 끊는다. 파일은 남는다.
 			if (ImGui::Button("Clear"))
+			{
+				FScopedPropertyEdit Change;
 				Script->SetScriptPath({});
+			}
 			ImGui::EndDisabled();
 
 			EndPropertyGridTable();
@@ -161,51 +178,9 @@ namespace DetailsPrivate
 
 	void DrawSkeletalMeshSlot(USkinnedMeshComponent* Component)
 	{
-		USkeletalMesh* Current = Component->GetSkeletalMesh();
-		const FString CurrentPath = Current ? Current->GetPath() : "";
-		const FString CurrentName = Current ? (CurrentPath.empty() ? Current->GetName() : GetAssetDisplayName(CurrentPath)) : "None";
-		ImGui::SetNextItemWidth(-1.0f);
-		const bool bOpen = ImGui::BeginCombo("##SkeletalMesh", CurrentName.c_str());
-		if (ImGui::IsItemHovered() && Current)
-			ImGui::SetTooltip("%s", CurrentPath.c_str());
-		if (!bOpen)
-			return;
-		if (ImGui::Selectable("None", Current == nullptr))
-			Component->SetSkeletalMesh(nullptr);
-		for (TObjectIterator<USkeletalMesh> Itr; Itr; ++Itr)
-		{
-			const FString Path = Itr->GetPath();
-			if (Path.empty() || (!Itr->IsSkeletalMeshAsset() && *Itr != Current))
-				continue;
-			const bool bSelected = *Itr == Current;
-			ImGui::PushID(*Itr);
-			if (ImGui::Selectable(GetAssetDisplayName(Path).c_str(), bSelected))
-				Component->SetSkeletalMesh(*Itr);
-			if (ImGui::IsItemHovered())
-				ImGui::SetTooltip("%s", Path.c_str());
-			if (bSelected)
-				ImGui::SetItemDefaultFocus();
-			ImGui::PopID();
-		}
-
-		// 아직 로드되지 않은 메시는 경로만 보여 주고 고를 때 로드한다
-		for (const FString& ItemPath : UAssetManager::GetUnloadedAssetPaths(EAssetType::SkeletalMesh))
-		{
-			if (!SkeletalMeshAssetFile::IsAssetPath(ItemPath))
-				continue;
-			ImGui::PushID(ItemPath.c_str());
-			if (ImGui::Selectable(GetAssetDisplayName(ItemPath).c_str(), false))
-			{
-				if (USkeletalMesh* Mesh = UAssetManager::GetAssetByPath<USkeletalMesh>(ItemPath))
-				{
-					Component->SetSkeletalMesh(Mesh);
-				}
-			}
-			if (ImGui::IsItemHovered())
-				ImGui::SetTooltip("%s", ItemPath.c_str());
-			ImGui::PopID();
-		}
-		ImGui::EndCombo();
+		TArray<USkinnedMeshComponent*> Components;
+		Components.Add(Component);
+		DrawMultiSkeletalMeshSlot(Components);
 	}
 
 	void DrawAnimBlueprintSlot(USkeletalMeshComponent* Component)
@@ -254,6 +229,7 @@ namespace DetailsPrivate
 
 			if (ImGui::Selectable("None", CurrentPath.empty()))
 			{
+				FScopedPropertyEdit Change;
 				Component->SetAnimBlueprint(FString());
 			}
 
@@ -263,6 +239,7 @@ namespace DetailsPrivate
 
 				if (ImGui::Selectable(GetAssetDisplayName(Path).c_str(), CurrentPath == Path))
 				{
+					FScopedPropertyEdit Change;
 					Component->SetAnimBlueprint(Path);
 				}
 
@@ -314,6 +291,7 @@ namespace DetailsPrivate
 
 		if (ImGui::Selectable("None", Current == nullptr))
 		{
+			FScopedPropertyEdit Change;
 			Component->SetAnimation(nullptr);
 			Component->ResetPose();
 			Component->RefreshBoneTransformsNow();
@@ -349,6 +327,7 @@ namespace DetailsPrivate
 
 					if (ImGui::Selectable(GetAssetDisplayName(Path).c_str()))
 					{
+						FScopedPropertyEdit Change;
 						if (UAnimSequence* Sequence = UAssetManager::LoadAnimSequence(Path))
 						{
 							Component->PlayAnimation(Sequence, true);
@@ -361,164 +340,11 @@ namespace DetailsPrivate
 		ImGui::EndCombo();
 	}
 
-	void DrawMaterialSlots(UMeshComponent* MeshComponent)
+	void DrawMaterialSlots(UMeshComponent* Component)
 	{
-		const int32 NumSlots = MeshComponent->GetNumMaterials();
-		if (NumSlots <= 0)
-		{
-			return;
-		}
-
-		if (!ImGui::CollapsingHeader("Materials", ImGuiTreeNodeFlags_DefaultOpen))
-		{
-			return;
-		}
-
-		// 메쉬 내의 매터리얼 별 Slot 순회
-		for (int32 Slot = 0; Slot < NumSlots; ++Slot)
-		{
-			ImGui::PushID(Slot);
-
-			FString SlotLabel = std::format("[{}] {}", Slot, MeshComponent->GetMaterialSlotName(Slot));
-
-			UMaterial* Override = MeshComponent->GetOverrideMaterial(Slot);
-			UMaterial* Effective = MeshComponent->GetMaterial(Slot);
-
-			// UE처럼 슬롯마다 머티리얼 에셋을 고른다. 펼치면 이 슬롯의 값을 덮어쓴다(인스턴스)
-			bool bOpen = false;
-			if (BeginPropertyGridTable("MaterialSlotHeader"))
-			{
-				ImGui::TableNextRow();
-				ImGui::TableSetColumnIndex(0);
-				ImGui::AlignTextToFramePadding();
-				bOpen = ImGui::TreeNodeEx(SlotLabel.c_str(), ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_NoTreePushOnOpen);
-				if (Override)
-					ImGui::TextDisabled(Override->bIsInstance ? "(Override)" : "(Asset)");
-				ImGui::TableSetColumnIndex(1);
-				DrawMaterialAssetSlot(
-				    Effective, "##MaterialAsset",
-				    [&](UMaterial* Picked)
-				    {
-					    MeshComponent->SetMaterial(Slot, Picked);
-					    Override = MeshComponent->GetOverrideMaterial(Slot);
-					    Effective = MeshComponent->GetMaterial(Slot);
-				    },
-				    Override != nullptr,
-				    [&]()
-				    {
-					    MeshComponent->SetMaterial(Slot, nullptr);
-					    Override = nullptr;
-					    Effective = MeshComponent->GetMaterial(Slot);
-				    });
-				EndPropertyGridTable();
-			}
-
-			if (bOpen)
-			{
-				if (BeginPropertyGridTable("MaterialProperties"))
-				{
-					DrawMaterialTextureSlot(MeshComponent, Slot, 0, "Texture", Effective, Override);
-					DrawMaterialTextureSlot(MeshComponent, Slot, 1, "Normal Map", Effective, Override);
-
-					ImGui::TableNextRow();
-
-					// 3: Base Color
-					ImGui::TableSetColumnIndex(0);
-					DrawPropertyGridLabel("Base Color");
-
-					ImGui::TableSetColumnIndex(1);
-					ImGui::SetNextItemWidth(-1.0f);
-
-					FVector4 TempColor = Effective ? Effective->BaseColor : FVector4(1.0f, 1.0f, 1.0f, 1.0f);
-					if (ImGui::ColorEdit4("##BaseColor", &TempColor.X))
-					{
-						Override = EnsureMaterialOverride(MeshComponent, Slot, Effective, Override);
-						if (Override)
-						{
-							Override->BaseColor = TempColor;
-							Effective = Override;
-						}
-					}
-
-					ImGui::TableNextRow();
-
-					ImGui::TableSetColumnIndex(0);
-					DrawPropertyGridLabel("Shininess");
-
-					ImGui::TableSetColumnIndex(1);
-					ImGui::SetNextItemWidth(-1.0f);
-
-					float TempShininess = Effective ? Effective->Shininess : 32.0f;
-					if (ImGui::DragFloat("##Shininess", &TempShininess, 0.5f, 1.0f, 256.0f))
-					{
-						Override = EnsureMaterialOverride(MeshComponent, Slot, Effective, Override);
-						if (Override)
-						{
-							Override->Shininess = TempShininess;
-							Effective = Override;
-						}
-					}
-
-					ImGui::TableNextRow();
-
-					// 4: UV Scroll Speed
-					ImGui::TableSetColumnIndex(0);
-					DrawPropertyGridLabel("UV Scroll");
-
-					ImGui::TableSetColumnIndex(1);
-					ImGui::SetNextItemWidth(-1.0f);
-
-					FVector2 TempUVScrollSpeed = Effective ? Effective->UVScrollSpeed : FVector2();
-					if (ImGui::DragFloat2("##UVScrollSpeed", &TempUVScrollSpeed.X, 0.01f))
-					{
-						Override = EnsureMaterialOverride(MeshComponent, Slot, Effective, Override);
-						if (Override)
-						{
-							Override->UVScrollSpeed = TempUVScrollSpeed;
-							Effective = Override;
-						}
-					}
-
-					ImGui::TableNextRow();
-
-					// 5: Sampler State
-					ImGui::TableSetColumnIndex(0);
-					DrawPropertyGridLabel("Sampler");
-
-					ImGui::TableSetColumnIndex(1);
-					ImGui::SetNextItemWidth(-1.0f);
-
-					const ESamplerState CurrentSampler = Effective ? Effective->SamplerState : ESamplerState::LinearClamp;
-					if (ImGui::BeginCombo("##SamplerState", GetSamplerComboName(CurrentSampler)))
-					{
-						for (int i = 0; i < IM_ARRAYSIZE(SamplerComboValues); ++i)
-						{
-							if (ImGui::Selectable(SamplerComboNames[i], CurrentSampler == SamplerComboValues[i]))
-							{
-								Override = EnsureMaterialOverride(MeshComponent, Slot, Effective, Override);
-								if (Override)
-								{
-									Override->SamplerState = SamplerComboValues[i];
-									Effective = Override;
-								}
-							}
-						}
-						ImGui::EndCombo();
-					}
-
-					// 6: 렌더 상태 (Blend Mode, Shading Model, Two Sided)
-					DrawMaterialRenderStateRows(Effective, [&]()
-					                            {
-						Override = EnsureMaterialOverride(MeshComponent, Slot, Effective, Override);
-						return Override; });
-
-					EndPropertyGridTable();
-				}
-			}
-			ImGui::PopID();
-
-			ImGui::Separator();
-		}
+		TArray<UMeshComponent*> Components;
+		Components.Add(Component);
+		DrawMultiMaterialSlots(Components, Component->GetNumMaterials());
 	}
 
 	void DrawMultiSkeletalMeshSlot(const TArray<USkinnedMeshComponent*>& Comps)
@@ -552,7 +378,10 @@ namespace DetailsPrivate
 			}
 		};
 		if (ImGui::Selectable("None", !bMixed && First == nullptr))
+		{
+			FScopedPropertyEdit Change;
 			ApplyAll(nullptr);
+		}
 		for (TObjectIterator<USkeletalMesh> Itr; Itr; ++Itr)
 		{
 			const FString Path = Itr->GetPath();
@@ -561,7 +390,10 @@ namespace DetailsPrivate
 				continue;
 			ImGui::PushID(*Itr);
 			if (ImGui::Selectable(GetAssetDisplayName(Path).c_str(), bSelected))
+			{
+				FScopedPropertyEdit Change;
 				ApplyAll(*Itr);
+			}
 			if (ImGui::IsItemHovered())
 				ImGui::SetTooltip("%s", Path.c_str());
 			ImGui::PopID();
@@ -573,6 +405,7 @@ namespace DetailsPrivate
 			ImGui::PushID(ItemPath.c_str());
 			if (ImGui::Selectable(GetAssetDisplayName(ItemPath).c_str(), false))
 			{
+				FScopedPropertyEdit Change;
 				if (USkeletalMesh* Mesh = UAssetManager::GetAssetByPath<USkeletalMesh>(ItemPath))
 					ApplyAll(Mesh);
 			}
@@ -613,6 +446,7 @@ namespace DetailsPrivate
 				ImGui::SameLine();
 				if (ImGui::SmallButton("Reset"))
 				{
+					FScopedPropertyEdit Change;
 					for (UMeshComponent* MC : MeshComps)
 					{
 						MC->SetMaterial(Slot, nullptr);
@@ -622,6 +456,26 @@ namespace DetailsPrivate
 			else
 			{
 				ImGui::TextDisabled("Default");
+			}
+
+			if (BeginPropertyGridTable("MaterialAsset"))
+			{
+				ImGui::TableNextRow();
+				ImGui::TableSetColumnIndex(0);
+				DrawPropertyGridLabel("Material");
+				ImGui::TableSetColumnIndex(1);
+				UMaterial* First = MeshComps[0]->GetMaterial(Slot);
+				bool bMixed = false;
+				for (UMeshComponent* MC : MeshComps)
+					bMixed |= MC->GetMaterial(Slot) != First;
+				DrawMaterialAssetSlot(First, "##MaterialAsset", [&](UMaterial* Picked)
+				                      {
+					FScopedPropertyEdit Change;
+					for (UMeshComponent* MC : MeshComps) MC->SetMaterial(Slot, Picked); }, bAnyOverride, [&]()
+				                      {
+					FScopedPropertyEdit Change;
+					for (UMeshComponent* MC : MeshComps) MC->SetMaterial(Slot, nullptr); }, bMixed);
+				EndPropertyGridTable();
 			}
 
 			if (bOpen)
@@ -648,16 +502,14 @@ namespace DetailsPrivate
 						DrawPropertyGridLabel(RowLabel);
 						ImGui::TableSetColumnIndex(1);
 						ImGui::PushID(TexSlot);
-						DrawTexturePicker(bTexMixed ? nullptr : FirstTex, "##MultiTex",
-						                  [&](UTexture2D* Picked)
+						DrawTexturePicker(FirstTex, "##MultiTex", [&](UTexture2D* Picked)
 						                  {
 							                  for (UMeshComponent* MC : MeshComps)
 							                  {
 								                  UMaterial* Eff = MC->GetMaterial(Slot);
 								                  UMaterial* Over = MC->GetOverrideMaterial(Slot);
 								                  SetMaterialTexture(MC, Slot, TexSlot, Picked, Eff, Over);
-							                  }
-						                  });
+							                  } }, bTexMixed);
 						ImGui::PopID();
 					};
 					DrawTexRow(0, "Texture");
@@ -700,6 +552,7 @@ namespace DetailsPrivate
 					FVector4 ColorVal = FirstColor;
 					if (ImGui::ColorEdit4("##MultiBaseColor", &ColorVal.X))
 					{
+						FScopedPropertyEdit Change;
 						for (UMeshComponent* MC : MeshComps)
 						{
 							if (UMaterial* Over = EnsureMaterialOverride(MC, Slot, MC->GetMaterial(Slot), MC->GetOverrideMaterial(Slot)))
@@ -717,6 +570,7 @@ namespace DetailsPrivate
 					float ShininessVal = FirstShininess;
 					if (ImGui::DragFloat("##MultiShininess", &ShininessVal, 0.5f, 1.0f, 256.0f, bShininessMixed ? "Multiple Values" : "%.3f"))
 					{
+						FScopedPropertyEdit Change;
 						for (UMeshComponent* MC : MeshComps)
 						{
 							if (UMaterial* Over = EnsureMaterialOverride(MC, Slot, MC->GetMaterial(Slot), MC->GetOverrideMaterial(Slot)))
@@ -732,6 +586,7 @@ namespace DetailsPrivate
 					FVector2 UVVal = FirstUV;
 					if (ImGui::DragFloat2("##MultiUVScroll", &UVVal.X, 0.01f, 0.0f, 0.0f, bUVMixed ? "Multiple Values" : "%.3f"))
 					{
+						FScopedPropertyEdit Change;
 						for (UMeshComponent* MC : MeshComps)
 						{
 							if (UMaterial* Over = EnsureMaterialOverride(MC, Slot, MC->GetMaterial(Slot), MC->GetOverrideMaterial(Slot)))
@@ -751,6 +606,7 @@ namespace DetailsPrivate
 							const bool bSel = !bSamplerMixed && FirstSampler == static_cast<int>(SamplerComboValues[i]);
 							if (ImGui::Selectable(SamplerComboNames[i], bSel))
 							{
+								FScopedPropertyEdit Change;
 								for (UMeshComponent* MC : MeshComps)
 								{
 									if (UMaterial* Over = EnsureMaterialOverride(MC, Slot, MC->GetMaterial(Slot), MC->GetOverrideMaterial(Slot)))
@@ -774,6 +630,7 @@ namespace DetailsPrivate
 							const bool bSel = !bBlendMixed && FirstBlend == i;
 							if (ImGui::Selectable(BlendItems[i], bSel))
 							{
+								FScopedPropertyEdit Change;
 								for (UMeshComponent* MC : MeshComps)
 								{
 									if (UMaterial* Over = EnsureMaterialOverride(MC, Slot, MC->GetMaterial(Slot), MC->GetOverrideMaterial(Slot)))
@@ -785,6 +642,60 @@ namespace DetailsPrivate
 							}
 						}
 						ImGui::EndCombo();
+					}
+
+					auto ApplyMaterial = [&](auto Set)
+					{
+						FScopedPropertyEdit Change;
+						for (UMeshComponent* MC : MeshComps)
+							if (UMaterial* Over = EnsureMaterialOverride(MC, Slot, MC->GetMaterial(Slot), MC->GetOverrideMaterial(Slot)))
+								Set(*Over);
+					};
+					auto Row = [](const char* Label)
+					{
+						ImGui::TableNextRow();
+						ImGui::TableSetColumnIndex(0);
+						DrawPropertyGridLabel(Label);
+						ImGui::TableSetColumnIndex(1);
+						ImGui::SetNextItemWidth(-1.0f);
+					};
+					UMaterial* FirstMaterial = MeshComps[0]->GetMaterial(Slot);
+					const int FirstShading = FirstMaterial ? static_cast<int>(FirstMaterial->ShadingModel) : 0;
+					bool bShadingMixed = false, bTwoSidedMixed = false, bAnyMasked = false, bClipMixed = false;
+					const bool FirstTwoSided = FirstMaterial && FirstMaterial->bTwoSided;
+					const float FirstClip = FirstMaterial ? FirstMaterial->OpacityMaskClipValue : 0.333f;
+					for (UMeshComponent* MC : MeshComps)
+					{
+						UMaterial* M = MC->GetMaterial(Slot);
+						bShadingMixed |= (M ? static_cast<int>(M->ShadingModel) : 0) != FirstShading;
+						bTwoSidedMixed |= (M && M->bTwoSided) != FirstTwoSided;
+						bAnyMasked |= M && M->IsMasked();
+						bClipMixed |= std::abs((M ? M->OpacityMaskClipValue : 0.333f) - FirstClip) > 1e-4f;
+					}
+					Row("Shading Model");
+					const char* ShadingItems[] = {"Default Lit", "Unlit"};
+					if (ImGui::BeginCombo("##ShadingModel", bShadingMixed ? "Multiple Values" : ShadingItems[FirstShading]))
+					{
+						for (int Index = 0; Index < IM_ARRAYSIZE(ShadingItems); ++Index)
+							if (ImGui::Selectable(ShadingItems[Index], !bShadingMixed && Index == FirstShading))
+								ApplyMaterial([&](UMaterial& M)
+								              { M.ShadingModel = static_cast<EMaterialShadingModel>(Index); });
+						ImGui::EndCombo();
+					}
+					Row("Two Sided");
+					bool bTwoSided = bTwoSidedMixed ? false : FirstTwoSided;
+					ImGui::PushItemFlag(ImGuiItemFlags_MixedValue, bTwoSidedMixed);
+					if (ImGui::Checkbox("##TwoSided", &bTwoSided))
+						ApplyMaterial([&](UMaterial& M)
+						              { M.bTwoSided = bTwoSided; });
+					ImGui::PopItemFlag();
+					if (bAnyMasked)
+					{
+						Row("Mask Clip");
+						float Clip = FirstClip;
+						if (ImGui::DragFloat("##MaskClip", &Clip, 0.01f, 0.0f, 1.0f, bClipMixed ? "Multiple Values" : "%.3f"))
+							ApplyMaterial([&](UMaterial& M)
+							              { M.OpacityMaskClipValue = std::clamp(Clip, 0.0f, 1.0f); });
 					}
 
 					EndPropertyGridTable();
@@ -827,9 +738,10 @@ namespace
 	class FScriptComponentCustomization final : public IDetailCustomization
 	{
 	public:
-		void CustomizeDetails(UObject& Object, ImFont* CustomFont) override
+		void CustomizeDetails(const TArray<UObject*>& Objects, ImFont* CustomFont) override
 		{
-			DrawScriptSlot(static_cast<UScriptComponent*>(&Object), CustomFont);
+			if (Objects.Num() == 1)
+				DrawScriptSlot(static_cast<UScriptComponent*>(Objects[0]), CustomFont);
 		}
 	};
 
@@ -837,10 +749,13 @@ namespace
 	class FSkinnedMeshComponentCustomization final : public IDetailCustomization
 	{
 	public:
-		void CustomizeDetails(UObject& Object, ImFont* CustomFont) override
+		void CustomizeDetails(const TArray<UObject*>& Objects, ImFont* CustomFont) override
 		{
-			auto* Component = static_cast<USkinnedMeshComponent*>(&Object);
-			auto* SkelComp = Cast<USkeletalMeshComponent>(Component);
+			TArray<USkinnedMeshComponent*> Components;
+			for (UObject* Object : Objects)
+				Components.Add(static_cast<USkinnedMeshComponent*>(Object));
+			auto* Component = Components[0];
+			auto* SkelComp = Objects.Num() == 1 ? Cast<USkeletalMeshComponent>(Component) : nullptr;
 			const char* SkinnedHeader = SkelComp ? "Skeletal Mesh Component" : "Skinned Mesh Component";
 			if (!ImGui::CollapsingHeader(SkinnedHeader, ImGuiTreeNodeFlags_DefaultOpen) || !BeginPropertyGridTable("SkinnedMeshProperties"))
 				return;
@@ -849,7 +764,7 @@ namespace
 			ImGui::TableSetColumnIndex(0);
 			DrawPropertyGridLabel("Skeletal Mesh");
 			ImGui::TableSetColumnIndex(1);
-			DrawSkeletalMeshSlot(Component);
+			DrawMultiSkeletalMeshSlot(Components);
 
 			if (SkelComp)
 			{
@@ -883,26 +798,12 @@ namespace
 
 				bool bEnabled = SkelComp->CollidesWithEnvironment();
 				if (ImGui::Checkbox("##CollideWithEnvironment", &bEnabled))
+				{
+					FScopedPropertyEdit Change;
 					SkelComp->SetCollideWithEnvironment(bEnabled);
+				}
 			}
 			EndPropertyGridTable();
-		}
-
-		void CustomizeMultiDetails(const TArray<UObject*>& Objects, ImFont*) override
-		{
-			TArray<USkinnedMeshComponent*> Components;
-			for (UObject* Object : Objects)
-				Components.Add(static_cast<USkinnedMeshComponent*>(Object));
-			if (ImGui::CollapsingHeader("Skinned Mesh Component", ImGuiTreeNodeFlags_DefaultOpen) &&
-			    BeginPropertyGridTable("MultiMeshProperties"))
-			{
-				ImGui::TableNextRow();
-				ImGui::TableSetColumnIndex(0);
-				DrawPropertyGridLabel("Skeletal Mesh");
-				ImGui::TableSetColumnIndex(1);
-				DrawMultiSkeletalMeshSlot(Components);
-				EndPropertyGridTable();
-			}
 		}
 	};
 
@@ -910,12 +811,7 @@ namespace
 	class FMeshComponentCustomization final : public IDetailCustomization
 	{
 	public:
-		void CustomizeDetails(UObject& Object, ImFont*) override
-		{
-			DrawMaterialSlots(static_cast<UMeshComponent*>(&Object));
-		}
-
-		void CustomizeMultiDetails(const TArray<UObject*>& Objects, ImFont*) override
+		void CustomizeDetails(const TArray<UObject*>& Objects, ImFont*) override
 		{
 			TArray<UMeshComponent*> Components;
 			int32 MinMaterialSlots = INT_MAX;

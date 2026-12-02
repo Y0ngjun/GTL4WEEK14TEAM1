@@ -1816,6 +1816,7 @@ void UEditorEngine::Undo()
 			Gizmo->EndDrag();
 		FinishGizmoDragUndo();
 	}
+	if (DetailsPanel) DetailsPanel->CommitPendingEdits();
 	UndoHistory.Undo(*this);
 }
 
@@ -1829,6 +1830,7 @@ void UEditorEngine::Redo()
 			Gizmo->EndDrag();
 		FinishGizmoDragUndo();
 	}
+	if (DetailsPanel) DetailsPanel->CommitPendingEdits();
 	UndoHistory.Redo(*this);
 }
 
@@ -2238,6 +2240,7 @@ void UEditorEngine::OpenSceneFromPath(const FString& Path)
 // 공통 파일 유틸리티로 현재 씬을 저장한다.
 void UEditorEngine::SaveCurrentScene()
 {
+	if (DetailsPanel) DetailsPanel->CommitPendingEdits();
 	if (IsPlaying())
 	{
 		KRS_LOG(Warning, "Cannot save during PIE. Stop the play session first.");
@@ -2399,6 +2402,7 @@ void UEditorEngine::DrawNavigationSettings()
 // 공통 파일 유틸리티로 새 경로에 씬을 저장한다.
 void UEditorEngine::SaveSceneAs()
 {
+	if (DetailsPanel) DetailsPanel->CommitPendingEdits();
 	if (IsPlaying())
 	{
 		KRS_LOG(Warning, "Cannot save during PIE. Stop the play session first.");
@@ -2532,6 +2536,7 @@ void UEditorEngine::RefreshSelectionFollowers()
 
 bool UEditorEngine::ConfirmSceneChanges(EPendingSceneAction Action, const FString& Path)
 {
+	if (DetailsPanel) DetailsPanel->CommitPendingEdits();
 	const bool bUnsavedMaterials = Action == EPendingSceneAction::Exit && EditorManager &&
 	                              !EditorManager->GetUnsavedMaterialPaths().IsEmpty();
 	if (bRunningPendingSceneAction || (!UndoHistory.IsDirty() && !bUnsavedMaterials))

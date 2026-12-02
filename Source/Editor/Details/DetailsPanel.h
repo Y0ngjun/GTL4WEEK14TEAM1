@@ -4,6 +4,7 @@
 #include "Editor/EditorUI/EditorPanel.h"
 
 #include "Engine/World.h"
+#include "Editor/Details/PropertyEditSession.h"
 
 struct FTransform;
 class FImGuiRenderer;
@@ -86,13 +87,13 @@ public:
 	void SetSelectionCallback(DetailsSelectionCallback InCallback) { Callback = InCallback; }
 	void SetDeleteComponentCallback(DetailsDeleteComponentCallback InCallback) { DeleteCallback = InCallback; }
 	void SetUndoHistory(FEditorUndoHistory* InHistory) { UndoHistory = InHistory; }
+	void CommitPendingEdits() { PropertyEdits.Commit(); }
 
 	void SetWorld(UWorld* InWorld)
 	{
 		if (World != InWorld)
 		{
-			bPendingEditCommit = false;
-			PendingEditSnapshots.Empty();
+			PropertyEdits.Reset();
 		}
 		World = InWorld;
 	}
@@ -118,15 +119,7 @@ private:
 	bool bFocused = false;
 	ImFont* CustomFont = nullptr;
 
-	struct FPendingObjectEditSnapshot
-	{
-		FName ActorName;
-		FName ComponentName;
-		TArray<uint8> BeforeBytes;
-	};
-
-	bool bPendingEditCommit = false;
-	TArray<FPendingObjectEditSnapshot> PendingEditSnapshots;
+	FPropertyEditSession PropertyEdits;
 
 	TArray<AActor*> TargetActors;
 	AActor* TargetActor = nullptr;

@@ -17,11 +17,8 @@ class IDetailCustomization
 public:
 	virtual ~IDetailCustomization() = default;
 
-	// 객체 하나를 선택했을 때 기본 프로퍼티 다음에 그린다.
-	virtual void CustomizeDetails(UObject& Object, ImFont* CustomFont) = 0;
-
-	// 이 클래스의 객체 여러 개를 함께 선택했을 때 그린다. 공통으로 편집할 수 없으면 비워 둔다.
-	virtual void CustomizeMultiDetails(const TArray<UObject*>& Objects, ImFont* CustomFont) {}
+	// 선택 개수와 무관한 진입점. setter 변경은 FScopedPropertyEdit 범위에서 수행한다.
+	virtual void CustomizeDetails(const TArray<UObject*>& Objects, ImFont* CustomFont) = 0;
 };
 
 // 클래스별 커스터마이즈 등록부 (UE FPropertyEditorModule::RegisterCustomClassLayout).
