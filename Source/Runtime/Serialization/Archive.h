@@ -67,11 +67,6 @@ public:
 	virtual int64 TotalSize() { return -1; }
 
 	virtual FArchive& operator<<(UObject*& Value) { return *this; };
-	// virtual FArchive& operator<<(struct FLazyObjectPtr& Value) { return *this; }
-	// virtual FArchive& operator<<(struct FObjectPtr& Value) { return *this; }
-	// virtual FArchive& operator<<(struct FSoftObjectPtr& Value) { return *this; }
-	// virtual FArchive& operator<<(struct FSoftObjectPath& Value) { return *this; }
-	// virtual FArchive& operator<<(struct FWeakObjectPtr& Value) { return *this; }
 	virtual FArchive& operator<<(FName& Value) { return *this; }
 
 	friend FArchive& operator<<(FArchive& Ar, int8& Value)

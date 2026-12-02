@@ -140,6 +140,13 @@ void ALandscapeProxy::SetLandscapeMaterial(UMaterial* Material)
 	for (auto* Component : LandscapeComponents) Component->SetMaterial(0, Material);
 }
 
+void ALandscapeProxy::RemoveOwnedComponent(UActorComponent* Component)
+{
+	if (auto* LandscapeComponent = Cast<ULandscapeComponent>(Component))
+		LandscapeComponents.Remove(LandscapeComponent);
+	Super::RemoveOwnedComponent(Component);
+}
+
 void ALandscapeProxy::RegisterAllComponents()
 {
 	if (bPendingResourceRestore)

@@ -14,7 +14,6 @@ public:
 	~TQueue() = default;
 
 	bool Enqueue(const T& item);
-	// bool Dequeue(T* outItem);
 	bool Dequeue();
 
 	bool Peek(T* outItem) const;

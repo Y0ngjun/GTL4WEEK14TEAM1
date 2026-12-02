@@ -58,10 +58,6 @@ public:
 	bool ReadSkeletonData(TArray<FString>& OutWarnings, FString& OutError);
 	// 다음 Skeleton/Mesh 재추출, Open/Close/소멸 전까지만 유효하다.
 	const TArray<FBoneInfo>& GetBones() const { return Bones; }
-	// 새 Factory에서 사용할 Unreal 방식의 임포트 함수 틀.
-	void ImportFromFile();
-	void ImportStaticMeshAsSingle();
-	void ImportSkeletalMesh();
 	// ReadSkeletonData 성공 후 호출. 성공 시 OutSequences에 추가한 시퀀스의 수명은 호출부가 관리한다.
 	// 스택마다 시간 범위 확인 → 프레임 경계 정렬 → 시퀀스 생성 → ImportAnimation 호출만 담당한다.
 	// 키 추출과 PlayLength 확정은 ImportAnimation, 파일 저장은 ImportToAssets가 맡는다.
@@ -88,7 +84,6 @@ private:
 	FbxScene* Scene = nullptr;
 	FString SourcePath; // 원본 FBX 파일 경로 문자열
 	TArray<FFbxMeshNodeData> MeshNodes;
-	bool bIsBlender = false; // Armature 예외 처리용
 	TArray<FBoneInfo> Bones;
 	TMap<FbxNode*, int32> BoneIndices;                // Import 중 SDK Node를 출력 Bone 번호로 연결
 	TMap<FbxNode*, FFbxMeshNodeData> RigidBindMeshes; // Skeleton과 함께 비우며, 현재 Global 기준 MeshNodes는 유지한다.

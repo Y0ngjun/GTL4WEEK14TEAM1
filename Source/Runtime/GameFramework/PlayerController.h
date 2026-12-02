@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "Input/InputSystem.h"
 #include "Core/Misc/Optional.h"
+#include "Math/Vector2.h"
 #include "Components/PathFollowingComponent.h"
 #include "Navigation/NavigationTypes.h"
 #include "PlayerController.generated.h"
@@ -48,9 +49,17 @@ public:
 	// Wolrd Tick으로부터 전달
 	void UpdateCameraManager(float DeltaTime);
 	APlayerCameraManager* GetCameraManager() const { return PlayerCameraManager; }
+	// 3D 사운드의 리스너 위치와 방향 (UE APlayerController::GetAudioListenerPosition).
+	// 카메라 매니저의 최종 시점을 쓰고, 없으면 조종 중인 Pawn, 둘 다 없으면 원점을 돌려준다.
+	void GetAudioListenerPosition(FVector& OutLocation, FVector& OutFrontDir, FVector& OutRightDir) const;
 
-	// 새 입력 프레임과 포커스 상실 때 파생 컨트롤러의 일회성 입력 정리
-	virtual void ResetFrameInput(){}
+	// 새 입력 프레임과 포커스 상실 때 일회성 입력 정리 (파생 클래스는 Super를 부른다)
+	virtual void ResetFrameInput();
+
+	// 월드 클릭: 켜 두면 우클릭 좌표를 받아 두었다가 스크립트가 한 번 꺼내 간다 (UE APlayerController의 bEnableClickEvents)
+	void SetWorldClickEnabled(bool bEnabled);
+	bool IsWorldClickEnabled() const { return bWorldClickEnabled; }
+	TOptional<FVector2> ConsumeCursorClick();
 
 	// 게임이 마우스를 사용하는 동안의 커서 표시 요청
 	void SetShowMouseCursor(bool bVisible){ ShowMouseCursorOverride.Emplace(bVisible); }
@@ -68,7 +77,14 @@ private:
 	bool bKeyDown[256]{};
 	TOptional<bool> ShowMouseCursorOverride;
 	int32 IgnoreLookInput = 0;
+	// 씬이 명시적으로 요청한 경우에만 클릭을 월드 피킹에 배정
+	bool bWorldClickEnabled = false;
+	// 피킹용으로 받아 두고 스크립트가 아직 읽지 않은 클릭 좌표
+	TOptional<FVector2> PendingCursorClick;
 protected:
+	// 파생 컨트롤러가 다른 용도(카메라 모드 등)로 우클릭을 쓰는 동안 false를 돌려 월드 클릭을 막는다.
+	virtual bool CanAcceptWorldClick() const { return true; }
+
 	float MouseAxisX = 0.0f;
 	float MouseAxisY = 0.0f;
 	float LookSensitivity = 0.1f;

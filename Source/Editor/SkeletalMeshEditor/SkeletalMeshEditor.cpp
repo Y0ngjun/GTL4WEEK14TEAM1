@@ -3,9 +3,7 @@
 #include "Editor/AssetEditor/EditorManager.h"
 #include "SkeletalMeshEditorTab.h"
 #include "Asset/AssetManager.h"
-#include "Asset/FbxImporter/FbxMeshBake.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Core/Misc/Paths.h"
 #include "Physics/PhysicsAsset.h"
 #include "Render/SkeletalMesh.h"
 #include "Render/LineBatcher.h"
@@ -14,7 +12,6 @@
 
 #include <algorithm>
 #include <utility>
-#include <vector>
 
 namespace
 {
@@ -117,161 +114,6 @@ namespace
 			for (const FVector& Axis : Axes)
 				Lines.AddLine(Center - Axis, Center + Axis, Color);
 		}
-	}
-
-	constexpr char CapsuleCapeMeshPath[] = "FBX/Flagg/CapsuleCape.skeletalmesh";
-	constexpr char PaintedCapeMeshPath[] = "FBX/Flagg/PaintedCape.skeletalmesh";
-	constexpr char PaintedCapeReferenceMeshPath[] = "FBX/Flagg/PaintedCapeReference.skeletalmesh";
-
-	bool WriteCapsuleCapePhysicsAsset(const std::filesystem::path& Path, const FBoneInfo& Root,
-	                                  const TArray<FVector>& RestPositions)
-	{
-		FBox Bounds{RestPositions[0], RestPositions[0]};
-		for (const FVector& Position : RestPositions)
-			Bounds.Expand(FBox{Position, Position});
-
-		TUniquePtr<UPhysicsAsset> Physics(NewObject<UPhysicsAsset>());
-		Physics->PreviewMeshPath = CapsuleCapeMeshPath;
-		TUniquePtr<USkeletalBodySetup> Body(Physics->AddBody(FName(Root.Name)));
-		if (!Body)
-			return false;
-
-		// Flagg의 세로 천 아래에 Y축 방향으로 캡슐을 놓는다.
-		const FVector Center = (Bounds.Min + Bounds.Max) * 0.5f;
-		const float Width = Bounds.Max.Y - Bounds.Min.Y;
-		FKSphylElem Capsule;
-		Capsule.Radius = FMath::Max(5.0f, Width * 0.1f);
-		Capsule.Length = Width * 0.4f;
-		Capsule.Center = Root.InverseBindPose.TransformPosition(
-		    FVector(Center.X, Center.Y, Bounds.Min.Z - Capsule.Radius - 8.0f));
-		const FQuat AlongY = FQuat::MakeFromAxisAngle(FVector(1.0f, 0.0f, 0.0f), -1.57079633f);
-		Capsule.Rotation = (Root.LocalBindPose.Rotation.UnitInverse() * AlongY).ToFRotator();
-		Body->AggGeom.SphylElems.Add(Capsule);
-
-		FKSphereElem Sphere;
-		Sphere.Radius = FMath::Max(3.0f, Width * 0.055f);
-		Sphere.Center = Root.InverseBindPose.TransformPosition(
-		    FVector(Center.X, Center.Y + Width * 0.38f, Bounds.Min.Z - Sphere.Radius - 8.0f));
-		Body->AggGeom.SphereElems.Add(Sphere);
-		return Physics->SaveToFile(Path);
-	}
-
-	bool CreateClothFixture(const char* FixturePath, const char* ClothName, bool bCapsule,
-	                        bool bPaintedReference, FString& Error)
-	{
-		const auto ContentDir = FPaths::ProjectContentDir();
-		const auto MeshPath = ContentDir / FixturePath;
-		std::error_code FileError;
-		const bool bMeshExists = std::filesystem::exists(MeshPath, FileError);
-		if (FileError)
-		{
-			Error = "Cannot access Cloth fixture: " + FileError.message();
-			return false;
-		}
-		if (bMeshExists)
-			return true;
-
-		const FString BakePath = FPaths::ToUtf8(MeshPath.parent_path() / "Flagg.fbx.bin");
-		FFbxBakedMesh Bake;
-		if (!FFbxMeshBake::Read(BakePath, Bake, Error))
-			return false;
-		if (Bake.Kind != EFbxMeshKind::Skeletal)
-		{
-			Error = "The Cloth fixture requires the Flagg skeletal mesh bake.";
-			return false;
-		}
-
-		FSkeletalMeshAssetData Document;
-		Document.BakedMeshPath = SkeletalMeshAssetFile::ProjectContentReference(BakePath);
-		if (Document.BakedMeshPath.empty())
-		{
-			Error = "The Flagg bake must be inside the project Content directory.";
-			return false;
-		}
-
-		TUniquePtr<USkeletalMesh> Fixture(NewObject<USkeletalMesh>());
-		if (!Fixture->Build(std::move(Bake.SkeletalMesh), Error))
-			return false;
-
-		Fixture->SetPath(FixturePath);
-		Fixture->ApplyAssetData(std::move(Document));
-		const auto& LODs = Fixture->GetRenderData().LODRenderData;
-		const auto& Bones = Fixture->GetRefSkeleton();
-		if (!LODs.IsValidIndex(0) || !LODs[0].Sections.IsValidIndex(0) || Bones.IsEmpty())
-		{
-			Error = "The Cloth fixture requires a root bone and LOD 0 section 0.";
-			return false;
-		}
-
-		const auto& LOD = LODs[0];
-		std::vector<float> MaxDistances(LOD.BindVertices.Num(), 300.0f);
-		std::vector<uint32> WeldGroups;
-		if (!bCapsule)
-		{
-			const auto& Section = LOD.Sections[0];
-			const auto SectionIndices = std::span(LOD.Indices.GetData() + Section.StartIndex, Section.IndexCount);
-			float Top = LOD.BindVertices[SectionIndices.front()].Position.Z;
-			float Bottom = Top;
-			for (uint32 Vertex : SectionIndices)
-			{
-				const float Height = LOD.BindVertices[Vertex].Position.Z;
-				Top = std::max(Height, Top);
-				Bottom = std::min(Height, Bottom);
-			}
-
-			// The Flagg bake has matching skinned vertices on both sides of a UV seam.
-			WeldGroups.resize(LOD.BindVertices.Num());
-			for (int32 Vertex = 0; Vertex < LOD.BindVertices.Num(); ++Vertex)
-			{
-				const FVector& Position = LOD.BindVertices[Vertex].Position;
-				const FSkinWeight& Skin = LOD.SkinWeights[Vertex];
-				WeldGroups[Vertex] = Vertex;
-				for (int32 Candidate = 0; Candidate < Vertex; ++Candidate)
-				{
-					const FVector& Other = LOD.BindVertices[Candidate].Position;
-					const FSkinWeight& OtherSkin = LOD.SkinWeights[Candidate];
-					if (Position.X == Other.X && Position.Y == Other.Y && Position.Z == Other.Z &&
-					    std::equal(std::begin(Skin.BoneIndex), std::end(Skin.BoneIndex), std::begin(OtherSkin.BoneIndex)) &&
-					    std::equal(std::begin(Skin.Weight), std::end(Skin.Weight), std::begin(OtherSkin.Weight)))
-					{
-						WeldGroups[Vertex] = WeldGroups[Candidate];
-						break;
-					}
-				}
-			}
-			if (bPaintedReference && Top > Bottom)
-			{
-				for (uint32 Vertex : SectionIndices)
-					MaxDistances[Vertex] = 100.0f * (Top - LOD.BindVertices[Vertex].Position.Z) / (Top - Bottom);
-			}
-		}
-
-		const int32 AssetIndex = Fixture->CreateClothingAssetFromSection(
-		    0, 0, ClothName, MaxDistances, Error, WeldGroups);
-		if (AssetIndex < 0 || !Fixture->BindClothingSection(0, 0, AssetIndex, 0, Error))
-			return false;
-
-		if (bCapsule)
-		{
-			auto* Cloth = Fixture->GetClothingAsset(AssetIndex);
-			Cloth->bUsePhysicsAssetCollision = true;
-			const auto PhysicsPath = MeshPath.parent_path() / "CapsuleCape.physicsasset";
-			const bool bPhysicsExists = std::filesystem::exists(PhysicsPath, FileError);
-			if (FileError || (!bPhysicsExists && !WriteCapsuleCapePhysicsAsset(PhysicsPath, Bones[0],
-			                                                                  Cloth->LODs[0].RestPositions)))
-			{
-				Error = "Cannot create CapsuleCape.physicsasset.";
-				return false;
-			}
-			if (!Fixture->AssignPhysicsAssetPath(FPaths::ToUtf8(PhysicsPath), Error))
-				return false;
-		}
-
-		if (!Fixture->SaveSkeletalMeshAsset(Error))
-			return false;
-
-		UAssetManager::Get().RegisterAsset(FixturePath, Fixture.release());
-		return true;
 	}
 }
 
@@ -575,26 +417,6 @@ void FSkeletalMeshEditor::UndoEdit(bool bRedo)
 void FSkeletalMeshEditor::OnRenderDepthTestedOverlay(const FSceneView& View)
 {
 	ClothPaint.Draw(View);
-}
-
-void FSkeletalMeshEditor::OpenCapsuleCapeFixture()
-{
-	AssetMessage.clear();
-	if (CreateClothFixture(CapsuleCapeMeshPath, "CapsuleCape", true, false, AssetMessage))
-		EditorManager.OpenEditor(CapsuleCapeMeshPath);
-	else
-		KRS_LOG(Error, "[Cloth] {}", AssetMessage);
-}
-
-void FSkeletalMeshEditor::OpenPaintedCapeFixture(bool bReference)
-{
-	const char* Path = bReference ? PaintedCapeReferenceMeshPath : PaintedCapeMeshPath;
-	const char* Name = bReference ? "PaintedCapeReference" : "PaintedCape";
-	AssetMessage.clear();
-	if (CreateClothFixture(Path, Name, false, bReference, AssetMessage))
-		EditorManager.OpenEditor(Path);
-	else
-		KRS_LOG(Error, "[Cloth] {}", AssetMessage);
 }
 
 void FSkeletalMeshEditor::OnRenderLine(FLineBatcher& Lines)

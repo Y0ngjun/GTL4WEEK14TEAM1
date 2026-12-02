@@ -3,7 +3,6 @@
 #include "GameFramework/Pawn.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
-#include "Camera/CameraShakeBase.h"
 #include <cstring>
 #include "GameFramework/DefaultPawn.h"
 #include "GameFramework/Character.h"
@@ -158,42 +157,60 @@ FNavigationPathResult APlayerController::MoveToLocation(const FVector& Goal, flo
 	return Result;
 }
 
-void APlayerController::InputKey(int32 Key, bool bDown, const FVector2* /*ViewportPosition*/)
+void APlayerController::GetAudioListenerPosition(FVector& OutLocation, FVector& OutFrontDir, FVector& OutRightDir) const
+{
+	FQuat Rotation = FQuat::Identity();
+	OutLocation = FVector::ZeroVector;
+	if (PlayerCameraManager)
+	{
+		const FMinimalViewInfo& POV = PlayerCameraManager->GetCameraCachePOV();
+		OutLocation = POV.Location;
+		Rotation = POV.Rotation.Quaternion();
+	}
+	else if (PossessedPawn)
+	{
+		OutLocation = PossessedPawn->GetActorLocation();
+		Rotation = PossessedPawn->GetActorQuat();
+	}
+	OutFrontDir = Rotation.GetForwardVector();
+	OutRightDir = Rotation.GetRightVector();
+}
+
+void APlayerController::ResetFrameInput()
+{
+	// 지난 프레임의 미소비 클릭이 나중에 실행되지 않도록 정리
+	PendingCursorClick.Reset();
+}
+
+void APlayerController::SetWorldClickEnabled(bool bEnabled)
+{
+	bWorldClickEnabled = bEnabled;
+	if (!bEnabled)
+		PendingCursorClick.Reset();
+}
+
+TOptional<FVector2> APlayerController::ConsumeCursorClick()
+{
+	// 같은 클릭으로 레이를 반복해서 쏘지 않도록 반환 전에 슬롯 정리
+	const TOptional<FVector2> Click = PendingCursorClick;
+	PendingCursorClick.Reset();
+	return Click;
+}
+
+void APlayerController::InputKey(int32 Key, bool bDown, const FVector2* ViewportPosition)
 {
 	if (Key < 0 || Key >= 256)
 		return;
 	const bool bJustPressed = bDown && !bKeyDown[Key];
 	bKeyDown[Key] = bDown;
-	if (!bJustPressed || !PlayerCameraManager)
+
+	if (bJustPressed && Key == static_cast<int32>(EKeyCode::RButton) && bWorldClickEnabled && CanAcceptWorldClick())
+	{
+		// 화면 안에서 누른 우클릭 좌표를 이번 스크립트 틱까지 보관
+		const UWorld* World = GetWorld();
+		if (ViewportPosition && World && !World->IsPaused())
+			PendingCursorClick.Emplace(*ViewportPosition);
 		return;
-
-	if (Key == static_cast<int32>(EKeyCode::F6))
-	{
-		UClass* ShakeClass = UCameraShakeBase::StaticClass();
-		auto* Settings = static_cast<UCameraShakeBase*>(
-		    ShakeClass->GetDefaultObject());
-
-		if (!Settings)
-			return;
-
-		// 새 Shake를 생성할 때 복사할 테스트용 기본 설정.
-		Settings->Duration = 1.0f;
-		Settings->BlendInTime = 0.05f;
-		Settings->BlendOutTime = 0.3f;
-
-		Settings->RotationPitch.Amplitude = 2.0f;
-		Settings->RotationPitch.Frequency = 10.0f;
-
-		Settings->RotationYaw.Amplitude = 1.0f;
-		Settings->RotationYaw.Frequency = 13.0f;
-
-		// 이전 테스트를 끊고 새로 실행한다.
-		PlayerCameraManager->StopAllCameraShakes(true);
-		PlayerCameraManager->StartCameraShake(ShakeClass, 1.0f);
-	}
-	else if (Key == static_cast<int32>(EKeyCode::F7))
-	{
-		PlayerCameraManager->StopAllCameraShakes(true);
 	}
 }
 

@@ -12,9 +12,9 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/Pawn.h"
-#include "GameFramework/DefaultPawn.h"
 #include "GameFramework/PlayerController.h"
-#include "GameFramework/MyPlayerController.h"
+#include "Engine/GameSettings.h"
+#include "Core/Misc/Paths.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Input/InputSystem.h"
 
@@ -58,11 +58,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerStart.h"
 
-// Debug
-#include "Asset/AssetManager.h"
-#include "GameFramework/Actor/SkeletalMeshActor.h"
 #include "Render/SkeletalMesh.h"
-#include "Animation/AnimSequence.h"
 
 #include <array>
 
@@ -77,99 +73,6 @@ namespace
 		Constants.NormalMatrix = WorldToLocal.GetTransposed();
 		Constants.ShadowFlags.X = bReceiveShadow ? 1.0f : 0.0f;
 		std::memcpy(Dest, &Constants, sizeof(Constants));
-	}
-
-	constexpr int32 TestMeshSection = 0;
-	constexpr float DefaultClothGravityZ = -980.0f;
-
-	FQuat GetFlaggDropRotation()
-	{
-		constexpr float HalfPi = 1.57079632679f;
-		return FQuat::MakeFromAxisAngle(FVector(0.0f, 1.0f, 0.0f), HalfPi);
-	}
-
-	USkeletalMesh* GetOrCreateTestMesh()
-	{
-		auto* Mesh = UAssetManager::GetAssetByPath<USkeletalMesh>(
-		    "FBX/Flagg/Flagg.fbx.bin");
-
-		if (!Mesh)
-		{
-			KRS_LOG(Error, "[Cloth] Failed to load Kurisu mesh.");
-			return nullptr;
-		}
-
-		const auto& LODs = Mesh->GetRenderData().LODRenderData;
-		if (!LODs.IsValidIndex(0) ||
-		    !LODs[0].Sections.IsValidIndex(TestMeshSection))
-		{
-			return nullptr;
-		}
-
-		if (Mesh->FindClothingLOD(0, TestMeshSection))
-			return Mesh;
-
-		const auto& Vertices = LODs[0].BindVertices;
-		// std::vector<float> MaxDistances(Vertices.Num(), 0.0f);
-
-		// constexpr float PinY = 89.67f;
-		// constexpr float FreeY = -89.67f;
-		// constexpr float PinTolerance = 0.1f;
-
-		// for (int32 Index = 0; Index < Vertices.Num(); ++Index)
-		//{
-		//	const float Y = Vertices[Index].Position.Y;
-		//	const bool bPinned = Y >= PinY - PinTolerance;
-		//	MaxDistances[Index] = bPinned ? 0.0f : 300.0f;
-		// }
-		std::vector<float> MaxDistances(LODs[0].BindVertices.Num(), 300.0f);
-
-		FString Error;
-		const int32 AssetIndex = Mesh->CreateClothingAssetFromSection(
-		    0, TestMeshSection, "FlaggClothTest",
-		    std::span<const float>(MaxDistances.data(), MaxDistances.size()),
-		    Error);
-
-		if (AssetIndex < 0 ||
-		    !Mesh->BindClothingSection(0, TestMeshSection, AssetIndex, 0, Error))
-		{
-			KRS_LOG(Error, "[Cloth] Flagg setup failed: {}", Error);
-			return nullptr;
-		}
-
-		// Mesh->GetClothingAsset(AssetIndex)->bUsePhysicsAssetCollision = true;
-		const auto& Bones = Mesh->GetRefSkeleton();
-		if (Bones.IsEmpty())
-			return nullptr;
-
-		const FBoneInfo& RootBone = Bones[0];
-		auto* DropPhysicsAsset = NewObject<UPhysicsAsset>(Mesh);
-		auto* RootBody = DropPhysicsAsset->AddBody(FName(RootBone.Name));
-		if (!RootBody)
-			return nullptr;
-
-		constexpr float SphereRadius = 35.0f;
-		constexpr float DropGap = 20.0f;
-
-		// Flagg의 바인드 포즈 중심은 원점 부근이다.
-		// 액터를 눕힌 상태에서 구의 윗면이 천보다 20cm 아래에 오도록 한다.
-		const FVector SphereCenterComponent =
-		    GetFlaggDropRotation().UnitInverse().RotateVector(
-		        FVector(0.0f, 0.0f, -(SphereRadius + DropGap)));
-
-		FKSphereElem Sphere;
-		Sphere.Center = RootBone.InverseBindPose.TransformPosition(SphereCenterComponent);
-		Sphere.Radius = SphereRadius;
-		RootBody->AggGeom.SphereElems.Add(Sphere);
-
-		Mesh->SetPhysicsAsset(DropPhysicsAsset);
-
-		auto* Clothing = Mesh->GetClothingAsset(AssetIndex);
-		Clothing->bUsePhysicsAssetCollision = true;
-		Clothing->Config.Friction = 0.35f;
-		Clothing->Config.bEnableContinuousCollision = true;
-
-		return Mesh;
 	}
 }
 
@@ -699,20 +602,6 @@ void UWorld::GameWorldTick(float DeltaTime)
 		TickTaskManager.RunTickGroup(ETickingGroup::PostUpdateWork, DeltaTime);
 	}
 
-	// if (bBegunPlay && ClothScene && ClothScene->Tick(DeltaTime))
-	//{
-	//	if (CapeTestActor)
-	//	{
-	//		auto* Component = CapeTestActor->GetSkeletalMeshComponent();
-	//		TArray<FVector> Positions;
-
-	//		if (ClothScene->ReadClothPositions(CapeTestActor->GetUUID(), Positions))
-	//			Component->SetClothPositions(1, Positions);
-	//		else
-	//			Component->ClearClothPositions();
-	//	}
-	//}
-
 	// 코루틴 Tick
 	CoroutineScheduler.Tick(DeltaTime);
 
@@ -1027,9 +916,6 @@ bool UWorld::DestroyActor(AActor* Actor)
 
 	if (!Level)
 		return false;
-
-	if (CapeTestActor == Actor)
-		CapeTestActor = nullptr;
 
 	if (ClothScene && ClothScene->RemoveCloth(Actor->GetUUID()))
 	{
@@ -1430,58 +1316,62 @@ void UWorld::BeginPlay()
 
 	AWorldSettings* WorldSettings = GetWorldSettings();
 	UClass* GameModeClass = WorldSettings ? WorldSettings->DefaultGameMode.Get() : nullptr;
-
-	if (GameModeClass)
+	if (!GameModeClass)
 	{
-		// GameMode가 정한 클래스로 만든다. 맵에 배치된 Pawn은 플레이어로 쓰지 않는다.
-		if (!AuthorityGameMode)
-			AuthorityGameMode = Cast<AGameModeBase>(SpawnActor(GameModeClass));
-
-		if (AuthorityGameMode)
+		// 맵이 정하지 않았으면 프로젝트 기본 GameMode를 쓴다 (UE GameMapsSettings::GlobalDefaultGameMode).
+		const FGameSettings Settings = FGameSettings::Load(FPaths::ToUtf8(FPaths::ProjectDir() / L"Config/DefaultGame.ini"));
+		if (!Settings.GlobalDefaultGameMode.empty())
 		{
-			if (!PlayerController)
-				PlayerController = AuthorityGameMode->SpawnPlayerController();
+			UClass* GlobalClass = FindClass(Settings.GlobalDefaultGameMode);
+			if (GlobalClass && GlobalClass->IsChildOf(AGameModeBase::StaticClass()))
+				GameModeClass = GlobalClass;
+			else
+				KRS_LOG(Warning, "GlobalDefaultGameMode '{}' is not a GameMode class", Settings.GlobalDefaultGameMode);
+		}
+	}
 
-			if (!PlayerPawn)
+	// 설정이 비어 있거나 잘못된 경우에도 엔진 기본 GameMode로 시작한다.
+	if (!GameModeClass)
+		GameModeClass = AGameModeBase::StaticClass();
+
+	// GameMode로 컨트롤러를 만들고, 배치된 Pawn 중 AutoPossessPlayer가 설정된 것이 있으면 우선 빙의한다.
+	if (!AuthorityGameMode)
+		AuthorityGameMode = Cast<AGameModeBase>(SpawnActor(GameModeClass));
+
+	if (AuthorityGameMode)
+	{
+		if (!PlayerController)
+			PlayerController = AuthorityGameMode->SpawnPlayerController();
+
+		if (!PlayerPawn)
+		{
+			for (ULevel* Level : Levels)
 			{
-				// 이동할 때 받은 태그로 찾는다. 처음 시작했거나 태그가 없으면 기본 시작 지점을 쓴다.
-				APlayerStart* StartSpot = AuthorityGameMode->FindPlayerStart(URL.Portal);
-				PlayerPawn = AuthorityGameMode->SpawnDefaultPawnFor(StartSpot);
+				if (!Level)
+					continue;
+				for (AActor* Actor : Level->GetActors())
+				{
+					if (APawn* Pawn = Cast<APawn>(Actor); Pawn && Pawn->AutoPossessPlayer == EAutoReceiveInput::Player0)
+					{
+						PlayerPawn = Pawn;
+						break;
+					}
+				}
+				if (PlayerPawn)
+					break;
 			}
 		}
-		else
+
+		if (!PlayerPawn)
 		{
-			KRS_LOG(Error, "Failed to spawn GameMode: {}", GameModeClass->Name);
+			// 이동할 때 받은 태그로 찾는다. 처음 시작했거나 태그가 없으면 기본 시작 지점을 쓴다.
+			APlayerStart* StartSpot = AuthorityGameMode->FindPlayerStart(URL.Portal);
+			PlayerPawn = AuthorityGameMode->SpawnDefaultPawnFor(StartSpot);
 		}
 	}
 	else
 	{
-		// GameMode가 None인 맵은 기존 방식을 유지한다.
-		// TODO: 모든 맵에 GameMode를 지정하면 이 코드를 지우고, None일 때 기본 GameMode를 쓴다.
-
-		if (!URL.Portal.IsNone())
-			KRS_LOG(Warning, "PlayerStart tag '{}' is ignored because GameMode is None", URL.Portal.ToString());
-
-		if (!PlayerPawn)
-		{
-			for (AActor* Actor : PersistentLevel->GetActors())
-			{
-				if (APawn* Pawn = Cast<APawn>(Actor))
-				{
-					PlayerPawn = Pawn;
-					break;
-				}
-			}
-		}
-
-		if (!PlayerPawn)
-		{
-			FTransform Transform = MainCamera ? MainCamera->GetActorTransform() : FTransform::Identity;
-			PlayerPawn = SpawnActor<ADefaultPawn>(NAME_None, &Transform);
-		}
-
-		if (!PlayerController)
-			PlayerController = SpawnActor<AMyPlayerController>();
+		KRS_LOG(Error, "Failed to spawn GameMode: {}", GameModeClass->Name);
 	}
 
 	if (PlayerController)
@@ -1489,30 +1379,6 @@ void UWorld::BeginPlay()
 
 	if (PlayerController && PlayerPawn)
 		PlayerController->Possess(PlayerPawn);
-
-	// Opt-in legacy fixture. Placed Flagg assets use their saved bindings in normal PIE.
-	wchar_t ClothFixture[2]{};
-	const bool bSpawnClothFixture = GetEnvironmentVariableW(L"KURISU_FLAGG_CLOTH_FIXTURE", ClothFixture, 2) == 1 &&
-	                                ClothFixture[0] == L'1';
-	if (bSpawnClothFixture && ClothScene && WorldType == EWorldType::PIE)
-	{
-		if (USkeletalMesh* Mesh = GetOrCreateTestMesh())
-		{
-			const FTransform TestTransform(
-			    GetFlaggDropRotation(),
-			    FVector::ZeroVector);
-			auto* Actor = Cast<ASkeletalMeshActor>(SpawnActor(
-			    ASkeletalMeshActor::StaticClass(),
-			    FName("ClothTestActor"),
-			    &TestTransform));
-
-			if (Actor)
-			{
-				CapeTestActor = Actor;
-				Actor->GetSkeletalMeshComponent()->SetSkeletalMesh(Mesh);
-			}
-		}
-	}
 
 	// 기존 액터 목록을 고정한 후 시작한다. BeginPlay 중 생성된 액터는 대기열로 간다.
 	TArray<AActor*> InitialActors;
@@ -1552,9 +1418,6 @@ void UWorld::EndPlay()
 	}
 
 	ClothScene.reset();
-
-	if (CapeTestActor)
-		DestroyActor(CapeTestActor);
 
 	if (PhysicsScene)
 		PhysicsScene->ClearBodies();

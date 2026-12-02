@@ -1,32 +1,20 @@
 #pragma once
 
-#include "Editor/AssetEditor/AssetEditorTab.h"
-#include "Panels/StaticMeshEditorPanel.h"
+#include "Editor/AssetEditor/DockedAssetEditorTab.h"
 
 class FStaticMeshEditor;
 
-class FStaticMeshEditorTab : public FAssetEditorTab
+// 도킹, 패널 표시, Window 메뉴는 FDockedAssetEditorTab이 맡고 이 클래스는 배치와 에디터 전용 처리만 한다.
+class FStaticMeshEditorTab : public FDockedAssetEditorTab
 {
 public:
 	explicit FStaticMeshEditorTab(FStaticMeshEditor& InEditor);
 
-	// 탭의 메뉴 바를 그립니다.
-	void DrawMenuBar() override;
-
-	// 탭의 렌더링을 수행합니다.
-	void OnRender(bool bActive) override;
-	void ResetLayout() override
-	{
-		EditorDock::ReopenPanels(Panels);
-		bLayoutInitialized = false;
-	}
+protected:
+	void BeforeRender() override;
+	void BuildDefaultLayout(ImGuiID InDockSpaceId, const ImVec2& Size) override;
+	void AfterRender(bool bActive, bool bAnyPanelRendered) override;
 
 private:
-	void BuildDefaultLayout(ImGuiID InDockSpaceId, const ImVec2& Size);
-
 	FStaticMeshEditor& MeshEditor;
-	TArray<TUniquePtr<FStaticMeshEditorPanel>> Panels;
-	ImGuiID DockSpaceId = 0;
-	ImGuiID PanelClassId = 0;
-	bool bLayoutInitialized = false;
 };

@@ -16,16 +16,11 @@ public:
 	class UCameraModifier_Photo* GetPhotoModifier(bool bCreate);
 	bool IsPhotoModeActive();
 	bool HandlePhotoKey(int32 Key);
+	// F6: 테스트 카메라 셰이크 재생, F7: 모든 셰이크 정지 (게임 디버그 키)
+	bool HandleCameraShakeTestKey(int32 Key);
 	void InputKey(int32 Key, bool bDown, const FVector2* ViewportPosition = nullptr) override;
-	void ResetFrameInput() override;
-	void SetWorldClickEnabled(bool bEnabled);
-	bool IsWorldClickEnabled() const { return bWorldClickEnabled; }
-	TOptional<FVector2> ConsumeCursorClick();
 
-private:
-	// 씬이 명시적으로 요청한 경우에만 클릭을 월드 피킹에 배정
-	bool bWorldClickEnabled = false;
-
-	// 컨트롤러가 피킹으로 선택하고 Lua가 아직 읽지 않은 클릭 좌표
-	TOptional<FVector2> PendingCursorClick;
+protected:
+	// 포토 모드에서는 우클릭을 카메라 입력으로 쓰므로 월드 클릭을 받지 않는다.
+	bool CanAcceptWorldClick() const override;
 };

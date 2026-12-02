@@ -8,7 +8,6 @@ class TIndirectArray
 public:
 	using ElementType = T;
 	using InternalArrayType = TArray<void*>;
-	// using AllocatorType = Allocator;
 
 	// default ctor
 	[[nodiscard]] TIndirectArray() = default;

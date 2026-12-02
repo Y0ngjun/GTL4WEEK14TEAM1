@@ -32,7 +32,6 @@ class FClothScene;
 class FPhysicsSystem;
 class USkinnedMeshComponent;
 class USkeletalMeshComponent;
-class ASkeletalMeshActor;
 class UNavigationSystemV1;
 class AWorldSettings;
 class AGameModeBase;
@@ -157,7 +156,7 @@ public:
 
 	APawn* GetPlayerPawn() const { return PlayerPawn; }
 	APlayerController* GetPlayerController() const { return PlayerController; }
-	// 이번 플레이의 GameMode. WorldSettings가 None이거나 플레이 중이 아니면 nullptr.
+	// 이번 플레이의 GameMode. 생성 전이나 EndPlay 후에는 nullptr.
 	AGameModeBase* GetAuthGameMode() const { return AuthorityGameMode; }
 	bool IsPaused() const { return bIsPaused; }
 	void SetPaused(bool bPaused) { bIsPaused = bPaused; }
@@ -326,8 +325,6 @@ private:
 	static constexpr float MaxTimeDilation = 20.0f;
 
 	void InitializeClothScene();
-	ASkeletalMeshActor* CapeTestActor = nullptr;
-	bool bResetCapeCloth = true;
 
 	TArray<FRegisteredClothComponent> RegisteredClothComponents;
 	uint64 NextClothInstanceId = 1;

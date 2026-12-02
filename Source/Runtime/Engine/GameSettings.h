@@ -10,6 +10,9 @@
 struct FGameSettings
 {
 	FString StartupMap = "Content/Scenes/Main.scene"; // [Game] GameDefaultMap
+	// WorldSettings에 GameMode가 없는 맵이 쓸 GameMode 클래스 이름 (UE GameMapsSettings::GlobalDefaultGameMode).
+	// 예: AKurisuGameMode. 미지정 시 엔진 기본 GameModeBase를 사용한다.
+	FString GlobalDefaultGameMode = "AGameModeBase"; // [Game] GlobalDefaultGameMode
 
 	std::wstring WindowTitle = L"Kurisu Engine";
 	uint32 Width = 1600;

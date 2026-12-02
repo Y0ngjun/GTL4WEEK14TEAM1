@@ -4,8 +4,7 @@
 #include "Editor/KurisuEd/Editor.h"
 #include "Editor/KurisuEd/EditorEngine.h"
 
-#include "Core/StatOverlay.h"
-#include "Render/SceneRenderer.h"
+#include "Core/Console/ConsoleManager.h"
 
 #include "Editor/Settings/EditorSettings.h"
 #include "Editor/Viewports/ViewportToolbarWidgets.h"
@@ -78,36 +77,14 @@ namespace
 		return false;
 	}
 
+	// 명령 파싱 도구는 FConsoleManager와 같은 것을 쓴다.
+	using ConsoleUtils::ParseNumber;
+	using ConsoleUtils::ParseToggle;
+	using ConsoleUtils::EqualsIgnoreCase;
+
 	TArray<FString> TokenizeCommand(const FString& Line)
 	{
-		TArray<FString> Tokens;
-		std::istringstream Stream(Line);
-		for (FString Token; Stream >> Token;)
-			Tokens.Add(Token);
-		return Tokens;
-	}
-
-	template <typename T>
-	bool ParseNumber(const FString& Text, T& Out)
-	{
-		const auto [End, Error] = std::from_chars(Text.data(), Text.data() + Text.size(), Out);
-
-		return Error == std::errc{} && End == Text.data() + Text.size();
-	}
-
-	bool ParseToggle(const TArray<FString>& Args, bool bCurrent, bool& bOut)
-	{
-		if (Args.Num() == 1)
-		{
-			bOut = !bCurrent;
-			return true;
-		}
-		if (Args.Num() == 2 && (Args[1] == "0" || Args[1] == "1"))
-		{
-			bOut = (Args[1] == "1");
-			return true;
-		}
-		return false;
+		return ConsoleUtils::Tokenize(Line);
 	}
 }
 
@@ -143,12 +120,6 @@ static int Strnicmp(const char* s1, const char* s2, int n)
 		n--;
 	}
 	return d;
-}
-
-// 콘솔 명령은 입력 대소문자를 가리지 않는다. "stat fps"와 "STAT FPS"가 같아야 한다.
-static bool EqualsIgnoreCase(const FString& A, const char* B)
-{
-	return Strnicmp(A.c_str(), B, static_cast<int>(A.size()) + 1) == 0;
 }
 
 bool FOutputLogPanel::Init()
@@ -495,19 +466,8 @@ void FOutputLogPanel::ExecCommand(const FString& CommandLine)
 	AddToHistory(CommandLine);
 	ScrollToBottom = true;
 
-	const TArray<FString> Args = TokenizeCommand(CommandLine);
-	if (Args.Num() == 0)
-		return;
-
-	for (const FConsoleCommand& Cmd : ConsoleCommands)
-	{
-		if (!EqualsIgnoreCase(Args[0], Cmd.Name.c_str()))
-			continue;
-		if (!Cmd.Handler(Args, CommandLine))
-			FLog::Log(ELogVerbosity::Info, "Usage: {}", Cmd.Usage);
-		return;
-	}
-	FLog::Log(ELogVerbosity::Info, "Unknown command: '{}'", CommandLine);
+	// 사용법 안내와 "Unknown command" 로그는 FConsoleManager가 남긴다.
+	FConsoleManager::Get().ProcessConsoleInput(CommandLine);
 }
 
 int FOutputLogPanel::TextEditCallback(ImGuiInputTextCallbackData* data)
@@ -565,9 +525,9 @@ int FOutputLogPanel::TextEditCallback(ImGuiInputTextCallbackData* data)
 		}
 
 		ImVector<FString> candidates;
-		for (int i = 0; i < Commands.Num(); i++)
-			if (Strnicmp(Commands[i].c_str(), word_start, (int)(word_end - word_start)) == 0)
-				candidates.push_back(Commands[i]);
+		for (const FConsoleCommandInfo& Command : FConsoleManager::Get().GetCommands())
+			if (Strnicmp(Command.Name.c_str(), word_start, (int)(word_end - word_start)) == 0)
+				candidates.push_back(Command.Name);
 
 		if (candidates.Size == 1)
 		{
@@ -824,23 +784,31 @@ void FOutputLogPanel::RenderAutocompletePopup(const ImVec2& InputMin, const ImVe
 	ImGui::PopStyleVar(5);
 }
 
+FOutputLogPanel::~FOutputLogPanel()
+{
+	for (const FString& Name : RegisteredCommandNames)
+		FConsoleManager::Get().UnregisterConsoleCommand(Name);
+}
+
 void FOutputLogPanel::RegisterCommands()
 {
-	ConsoleCommands.Empty();
-	Commands.Empty();
+	for (const FString& Name : RegisteredCommandNames)
+		FConsoleManager::Get().UnregisterConsoleCommand(Name);
+	RegisteredCommandNames.Empty();
 	AllSuggestions.Empty();
 
-	auto Add = [this](const char* Name, const char* Usage, FConsoleHandler Handler)
+	// 에디터 전용 명령. 런타임 명령(STAT, CSM, r.*, p.*)은 각 시스템 코드가 FAutoConsoleCommand로 등록한다.
+	auto Add = [this](const char* Name, const char* Usage, FConsoleCommandDelegate Handler)
 	{
-		ConsoleCommands.Add({Name, Usage, std::move(Handler)});
-		Commands.Add(Name); // 자동완성용 목록도 여기서 채운다
+		FConsoleManager::Get().RegisterConsoleCommand({Name, Usage, "", std::move(Handler), false});
+		RegisteredCommandNames.Add(Name);
 	};
 
-	Add("HELP", "HELP", [this](const TArray<FString>&, const FString&)
+	Add("HELP", "HELP", [](const TArray<FString>&, const FString&)
 	    {
 			FLog::Log(ELogVerbosity::Info, "Commands:");
-			for (const FConsoleCommand& Cmd : ConsoleCommands)
-				FLog::Log(ELogVerbosity::Info, "- {}", Cmd.Usage);
+			for (const FConsoleCommandInfo& Command : FConsoleManager::Get().GetCommands())
+				FLog::Log(ELogVerbosity::Info, "- {}", Command.Usage);
 			return true; });
 
 	Add("CLEAR", "CLEAR", [this](const TArray<FString>&, const FString&)
@@ -897,32 +865,6 @@ void FOutputLogPanel::RegisterCommands()
 			for (int32 i = First; i < History.Num(); ++i)
 				FLog::Log(ELogVerbosity::Info, "{:03d}: {}", i, History[i]);
 			return true; });
-
-	Add("STAT", "STAT <fps|memory|profile|light|decal|skinning|all|none>", [](const TArray<FString>&, const FString& Line)
-	    {
-			FString Message;
-			FStatOverlay::ExecCommand(Line, Message);   // 해석은 엔진 쪽에 맡긴다
-			FLog::Log(ELogVerbosity::Info, "{}", Message);
-			return true; });
-
-	Add("CSM", "CSM Count <1-4> | CSM LogRatio <0.0-1.0>", [](const TArray<FString>& Args, const FString&)
-	    {
-			if (Args.Num() != 3) return false;
-			if (EqualsIgnoreCase(Args[1], "COUNT"))
-			{
-				uint32 Count = 0;
-				if (!ParseNumber(Args[2], Count) || !FSceneRenderer::SetCascadeCount(Count)) return false;
-				FLog::Log(ELogVerbosity::Info, "CSM Count: {}", Count);
-				return true;
-			}
-			if (EqualsIgnoreCase(Args[1], "LOGRATIO"))
-			{
-				float Ratio = 0.0f;
-				if (!ParseNumber(Args[2], Ratio) || !FSceneRenderer::SetCascadeLogRatio(Ratio)) return false;
-				FLog::Log(ELogVerbosity::Info, "CSM LogRatio: {}", Ratio);
-				return true;
-			}
-			return false; });
 
 	Add("r.shadow.CacheWholeSceneShadows", "r.shadow.CacheWholeSceneShadows [0|1]",
 	    [this](const TArray<FString>& Args, const FString&)
@@ -984,196 +926,6 @@ void FOutputLogPanel::RegisterCommands()
 	AddLandscapeToggle("r.Landscape.EdgeStitching", "r.Landscape.EdgeStitching [0|1|off|on]",
 	    &LandscapeRender::FDebugOptions::bEdgeStitching);
 
-	Add("r.GPUSkinning", "r.GPUSkinning [0|1]", [](const TArray<FString>& Args, const FString&)
-	    {
-			bool bOn = false;
-			if (!ParseToggle(Args, USkinnedMeshComponent::bUseGPUSkinning, bOn)) return false;
-			USkinnedMeshComponent::SetGPUSkinningEnabled(bOn);
-			FLog::Log(ELogVerbosity::Info, "r.GPUSkinning = {}", bOn ? 1 : 0);
-			return true; });
-
-	Add("r.Skinning.ForceUpdate", "r.Skinning.ForceUpdate [0|1]", [](const TArray<FString>& Args, const FString&)
-	    {
-			bool bOn = false;
-			if (!ParseToggle(Args, USkinnedMeshComponent::bForceSkinUpdate, bOn)) return false;
-			USkinnedMeshComponent::bForceSkinUpdate = bOn;
-			FLog::Log(ELogVerbosity::Info, "r.Skinning.ForceUpdate = {}", bOn ? 1 : 0);
-			return true; });
-
-	Add("p.LogBursts", "p.LogBursts [0|1]", [](const TArray<FString>& Args, const FString&)
-	    {
-			bool bOn = false;
-			if (!ParseToggle(Args, FParticleEmitterInstance::bLogBursts, bOn)) return false;
-			FParticleEmitterInstance::bLogBursts = bOn;
-			FLog::Log(ELogVerbosity::Info, "p.LogBursts = {}", bOn ? 1 : 0);
-			return true; });
-
-	Add("p.ShowLOD", "p.ShowLOD [0|1]", [](const TArray<FString>& Args, const FString&)
-	    {
-			bool bOn = false;
-			if (!ParseToggle(Args, UParticleSystemComponent::bShowAllLODDistances, bOn)) return false;
-			UParticleSystemComponent::bShowAllLODDistances = bOn;
-			FLog::Log(ELogVerbosity::Info, "p.ShowLOD = {}", bOn ? 1 : 0);
-			return true; });
-
-	Add("p.LODInfo", "p.LODInfo", [](const TArray<FString>&, const FString&)
-	    {
-			int32 Count = 0;
-			for (TObjectIterator<UParticleSystemComponent> It; It; ++It)
-			{
-				const UParticleSystemComponent* PSC = *It;
-				if (!PSC || !PSC->IsRegistered()) continue;
-				const UParticleSystem* Template = PSC->GetTemplate();
-				const UWorld* World = PSC->GetWorld();
-
-				int32 ActiveParticles = 0;
-				bool bSpawning = false;
-				for (const FParticleEmitterInstance* Instance : PSC->GetEmitterInstances())
-				{
-					if (!Instance) continue;
-					ActiveParticles += Instance->ActiveParticles;
-					bSpawning |= Instance->bSpawningEnabled;
-				}
-
-				FString Distances;
-				if (Template)
-				{
-					for (float D : Template->GetLODDistances())
-						Distances += std::format("{}{:.0f}", Distances.empty() ? "" : ", ", D);
-				}
-
-				FLog::Log(ELogVerbosity::Info, "[{}] {} | LOD {}/{} | camera {:.0f} | LODDistances [{}] | particles {} | {}",
-					(World && World->IsGameWorld()) ? "Game" : "Editor",
-					Template ? Template->GetAssetPath() : FString("None"),
-					PSC->GetLODLevel(), Template ? Template->GetNumLODs() : 0,
-					PSC->GetDistanceToNearestView(), Distances, ActiveParticles,
-					bSpawning ? "Active" : "Deactivated");
-				++Count;
-			}
-			FLog::Log(ELogVerbosity::Info, "p.LODInfo: {} components", Count);
-			return true; });
-
-	Add("p.LogEvents", "p.LogEvents [0|1]", [](const TArray<FString>& Args, const FString&)
-	    {
-			bool bOn = false;
-			if (!ParseToggle(Args, UParticleSystemComponent::bLogEvents, bOn)) return false;
-			UParticleSystemComponent::bLogEvents = bOn;
-			FLog::Log(ELogVerbosity::Info, "p.LogEvents = {}", bOn ? 1 : 0);
-			return true; });
-
-	Add("p.ShowCollisions", "p.ShowCollisions [0|1]", [](const TArray<FString>& Args, const FString&)
-	    {
-			bool bOn = false;
-			if (!ParseToggle(Args, UParticleSystemComponent::bShowCollisions, bOn)) return false;
-			UParticleSystemComponent::bShowCollisions = bOn;
-			FLog::Log(ELogVerbosity::Info, "p.ShowCollisions = {}", bOn ? 1 : 0);
-			return true; });
-
-	// 디버그: 모든 파티클 컴포넌트의 OnParticleCollide에 테스트 콜백을 건다
-	//  log            : 30번째 충돌마다 로그
-	//  clear-template : 첫 충돌 콜백 안에서 SetTemplate(nullptr) (콜백 중 컴포넌트 변경이 안전한지)
-	//  off            : 건 콜백 해제
-	Add("p.BindCollide", "p.BindCollide <log|clear-template|off>", [](const TArray<FString>& Args, const FString&)
-	    {
-			if (Args.Num() != 2) return false;
-			static TArray<std::pair<UParticleSystemComponent*, FDelegateHandle>> Bound;
-
-			// 이미 건 것은 먼저 해제한다 (살아 있는 컴포넌트만)
-			for (const auto& [PSC, Handle] : Bound)
-			{
-				for (TObjectIterator<UParticleSystemComponent> It; It; ++It)
-				{
-					if (*It == PSC) { PSC->OnParticleCollide.Remove(Handle); break; }
-				}
-			}
-			Bound.Empty();
-			if (EqualsIgnoreCase(Args[1], "OFF"))
-			{
-				FLog::Log(ELogVerbosity::Info, "p.BindCollide off");
-				return true;
-			}
-
-			const bool bLog = EqualsIgnoreCase(Args[1], "LOG");
-			if (!bLog && !EqualsIgnoreCase(Args[1], "CLEAR-TEMPLATE")) return false;
-
-			for (TObjectIterator<UParticleSystemComponent> It; It; ++It)
-			{
-				UParticleSystemComponent* PSC = *It;
-				if (!PSC || !PSC->IsRegistered()) continue;
-				FDelegateHandle Handle = 0;
-				if (bLog)
-				{
-					auto Counter = std::make_shared<int32>(0);
-					Handle = PSC->OnParticleCollide.Add([Counter](UParticleSystemComponent* Source, const FParticleEventCollisionData& Event)
-						{
-							if ((*Counter)++ % 30 != 0) return;
-							FLog::Log(ELogVerbosity::Info, "OnParticleCollide #{} '{}' at ({:.0f}, {:.0f}, {:.0f}) hit {}",
-								*Counter, Event.EventName.ToString(), Event.Location.X, Event.Location.Y, Event.Location.Z,
-								Event.HitActor ? Event.HitActor->GetName() : FString("None"));
-						});
-				}
-				else
-				{
-					Handle = PSC->OnParticleCollide.Add([](UParticleSystemComponent* Source, const FParticleEventCollisionData&)
-						{
-							if (Source && Source->GetTemplate())
-							{
-								FLog::Log(ELogVerbosity::Info, "OnParticleCollide: SetTemplate(nullptr) inside callback");
-								Source->SetTemplate(nullptr);
-							}
-						});
-				}
-				Bound.Add({ PSC, Handle });
-			}
-			FLog::Log(ELogVerbosity::Info, "p.BindCollide {}: {} components", Args[1], Bound.Num());
-			return true; });
-
-	// 디버그: 살아 있는 모든 파티클의 Freeze 플래그를 켜고 끈다 (Freeze 처리 확인용)
-	Add("p.Freeze", "p.Freeze <0|1>", [](const TArray<FString>& Args, const FString&)
-	    {
-			if (Args.Num() != 2 || (Args[1] != "0" && Args[1] != "1")) return false;
-			const bool bFreeze = Args[1] == "1";
-
-			int32 Count = 0;
-			for (TObjectIterator<UParticleSystemComponent> It; It; ++It)
-			{
-				UParticleSystemComponent* PSC = *It;
-				if (!PSC || !PSC->IsRegistered()) continue;
-				for (FParticleEmitterInstance* Instance : PSC->GetEmitterInstances())
-				{
-					if (!Instance) continue;
-					for (int32 i = 0; i < Instance->ActiveParticles; ++i)
-					{
-						uint8* Base = Instance->ParticleData + Instance->ParticleIndices[i] * Instance->ParticleStride;
-						FBaseParticle& Particle = *reinterpret_cast<FBaseParticle*>(Base);
-						if (bFreeze) Particle.Flags |= STATE_Particle_Freeze;
-						else Particle.Flags &= ~STATE_Particle_Freeze;
-						++Count;
-					}
-				}
-			}
-			FLog::Log(ELogVerbosity::Info, "p.Freeze {}: {} particles", bFreeze ? 1 : 0, Count);
-			return true; });
-
-	// 등록된 모든 파티클 컴포넌트 (에디터·PIE 월드 모두)
-	Add("p.Particles", "p.Particles <Activate|Deactivate>", [](const TArray<FString>& Args, const FString&)
-	    {
-			if (Args.Num() != 2) return false;
-			const bool bActivate = EqualsIgnoreCase(Args[1], "ACTIVATE");
-			if (!bActivate && !EqualsIgnoreCase(Args[1], "DEACTIVATE")) return false;
-
-			int32 Count = 0;
-			for (TObjectIterator<UParticleSystemComponent> It; It; ++It)
-			{
-				UParticleSystemComponent* PSC = *It;
-				if (!PSC || !PSC->IsRegistered()) continue;
-				if (bActivate) PSC->Activate();
-				else PSC->Deactivate();
-				++Count;
-			}
-			FLog::Log(ELogVerbosity::Info, "p.Particles {}: {} components", bActivate ? "Activate" : "Deactivate", Count);
-			return true; });
-
 	// 자동완성 미리보기 항목 등록 (명령 + 자주 쓰는 서브명령 조합)
 	RegisterSuggestion("Cmd", "HELP", "HELP", "Show command list");
 	RegisterSuggestion("Cmd", "CLEAR", "CLEAR", "Clear output log");
@@ -1209,6 +961,17 @@ void FOutputLogPanel::RegisterCommands()
 	RegisterSuggestion("Cmd", "p.Freeze 0", "p.Freeze 0", "Unfreeze all live particles");
 	RegisterSuggestion("Cmd", "p.Particles Activate", "p.Particles Activate", "Activate all particle components");
 	RegisterSuggestion("Cmd", "p.Particles Deactivate", "p.Particles Deactivate", "Stop spawning on all particle components");
+
+	// 위 목록에 없는 등록 명령도 자동완성에 나오게 한다 (새로 추가한 런타임 명령 등).
+	for (const FConsoleCommandInfo& Command : FConsoleManager::Get().GetCommands())
+	{
+		const bool bListed = std::any_of(AllSuggestions.begin(), AllSuggestions.end(),
+		                                 [&](const FConsoleSuggestion& Item)
+		                                 { return EqualsIgnoreCase(Item.InsertText, Command.Name.c_str()); });
+		if (!bListed)
+			RegisterSuggestion(Command.bIsVariable ? "CVar" : "Cmd", Command.Name.c_str(), Command.Name.c_str(),
+			                   Command.Help.c_str(), Command.bIsVariable);
+	}
 }
 
 void FOutputLogPanel::AddToHistory(const FString& CommandLine)

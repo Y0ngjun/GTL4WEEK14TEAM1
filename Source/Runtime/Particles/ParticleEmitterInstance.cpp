@@ -1,5 +1,6 @@
 #include "EnginePCH.h"
 #include "ParticleEmitterInstance.h"
+#include "Core/Console/ConsoleManager.h"
 #include "ParticleEmitter.h"
 #include "ParticleLODLevel.h"
 #include "ParticleModule.h"
@@ -649,4 +650,12 @@ void FParticleEmitterInstance::Tick(float DeltaTime)
 
 	Stats.UpdateMs = SmoothParticleStatMs(Stats.UpdateMs, Stats.UpdateCycles);
 	Stats.SpawnMs = SmoothParticleStatMs(Stats.SpawnMs, Stats.SpawnCycles);
+}
+
+// 콘솔 명령 (UE처럼 기능을 가진 런타임 코드에 둔다. 에디터 출력 로그와 게임이 같은 명령을 쓴다)
+namespace
+{
+	FAutoConsoleCommand GLogBurstsCVar(
+	    "p.LogBursts", "p.LogBursts [0|1]", "Log each particle burst",
+	    ConsoleUtils::MakeBoolToggle("p.LogBursts", FParticleEmitterInstance::bLogBursts), true);
 }

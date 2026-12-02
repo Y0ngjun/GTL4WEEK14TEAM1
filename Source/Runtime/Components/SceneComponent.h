@@ -132,7 +132,6 @@ public:
 	FVector ComponentVelocity;
 
 protected:
-	bool bTransformDirty;
 	UPROPERTY(EditAnywhere)
 	FTransform Transform;
 	mutable FRotationConversionCache RelativeRotationCache;

@@ -25,6 +25,11 @@ void LandscapeRender::SetDebugOptions(const void* Scene, int32 ViewIndex, FDebug
 	LandscapeDebugViews[Scene][ViewIndex] = Options;
 }
 
+void LandscapeRender::ClearDebugOptions(const void* Scene)
+{
+	LandscapeDebugViews.erase(Scene);
+}
+
 int32 FLandscapeGridConfig::GetNumLODs() const
 {
 	if (!IsSupported())

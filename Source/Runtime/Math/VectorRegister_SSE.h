@@ -265,8 +265,6 @@ namespace VectorSIMD
 	{
 		FVectorRegister LenSq = Dot4(A, A);
 		FVectorRegister InvLen = Rsqrt(LenSq);
-		// return Mul(A, InvLen);
-
 		// InvLen = InvLen * (3 - LenSq * InvLen * InvLen) * 0.5
 		FVectorRegister Half = SetVal(0.5f);
 		FVectorRegister Three = SetVal(3.0f);

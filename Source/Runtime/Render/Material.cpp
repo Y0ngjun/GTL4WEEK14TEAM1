@@ -5,6 +5,7 @@
 #include "Material.h"
 
 #include "Asset/AssetManager.h"
+#include "Asset/AssetUtils.h"
 #include "UObject/UObjectGlobals.h"
 #include "Serialization/TypeSerializer.h"
 #include "Serialization/MathSerialization.h"
@@ -401,7 +402,10 @@ void UMaterial::Serialize(FStructuredArchive::FRecord Record)
 		FString Path;
 		if (Ar.IsSaving() && Textures[i])
 		{
+			// 절대 경로가 머티리얼 파일에 남지 않게 Content 기준 키로 저장한다. (키를 못 만들면 원래 경로)
 			Path = Textures[i]->GetPath();
+			if (const FString Key = FAssetUtils::GetAssetKey(Path); !Key.empty())
+				Path = Key;
 		}
 
 		TextureArray.EnterElement() << Path;

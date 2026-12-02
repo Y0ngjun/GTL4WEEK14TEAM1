@@ -1,5 +1,6 @@
 #pragma once
 #include "MovementComponent.h"
+#include "UObject/WeakObjectPtr.h"
 #include "ProjectileMovementComponent.generated.h"
 
 UCLASS()
@@ -48,7 +49,8 @@ public:
 	bool bIsHomingProjectile;
 	UPROPERTY(EditAnywhere)
 	float HomingAccelerationMagnitude;
-	USceneComponent* HomingTargetComponent = nullptr;
+	// 다른 액터의 컴포넌트를 쫓으므로 약하게 들고, 대상이 파괴되면 유도를 멈춘다.
+	TWeakObjectPtr<USceneComponent> HomingTargetComponent;
 
 	// Interpolation
 

@@ -17,6 +17,9 @@
 class FScene
 {
 public:
+	// 이 Scene 주소를 키로 쓰는 세션 디버그 설정을 지운다. 같은 주소에 새 Scene이 생겨도 이전 설정을 이어받지 않게 한다.
+	~FScene();
+
 	void AddPrimitive(UPrimitiveComponent* Component);
 	void RemovePrimitive(UPrimitiveComponent* Component);
 	// 모든 프록시를 한 번에 지운다. 액터를 통째로 지우기 전(ClearWorld)에 불러야 지워진 컴포넌트를 가리키는 프록시가 남지 않는다.

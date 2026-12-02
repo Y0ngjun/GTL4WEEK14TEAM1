@@ -69,6 +69,8 @@ namespace LandscapeRender
 	};
 	FDebugOptions GetDebugOptions(const void* Scene, int32 ViewIndex);
 	void SetDebugOptions(const void* Scene, int32 ViewIndex, FDebugOptions Options);
+	// Scene이 사라질 때 호출한다. 남겨 두면 같은 주소에 생긴 새 Scene이 설정을 이어받는다.
+	void ClearDebugOptions(const void* Scene);
 
 	// CPU-only snapshot state. Scene/proxy/resource changes invalidate the whole table.
 	struct FViewLODState

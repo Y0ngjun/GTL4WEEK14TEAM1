@@ -145,7 +145,9 @@
           "Class": "AMyCharacter",
           "Name": "Lab_Walker",
           "RootComponentName": "CapsuleComponent",
-          "Properties": {},
+          "Properties": {
+            "AutoPossessPlayer": "Player0"
+          },
           "Components": [
             {
               "Class": "UCapsuleComponent",

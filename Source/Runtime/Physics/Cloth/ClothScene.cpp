@@ -624,11 +624,6 @@ bool FClothScene::UpdateClothInputs(
 	const physx::PxVec3 PxLocation(
 	    WorldLocation.X, WorldLocation.Y, WorldLocation.Z);
 
-	// const FVector LocalGravity =
-	//     Rotation.UnitInverse().RotateVector(FVector(0, 0, GravityZ));
-
-	// Cloth.setGravity(
-	//     physx::PxVec3(LocalGravity.X, LocalGravity.Y, LocalGravity.Z));
 	Cloth.setGravity(physx::PxVec3(0.0f, 0.0f, GravityZ));
 
 	if (bReset)

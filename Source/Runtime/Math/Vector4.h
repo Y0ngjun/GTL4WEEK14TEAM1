@@ -49,11 +49,6 @@ public:
 	FVector4 Cross(const FVector4& V1) const;
 	FVector4 GetAbs();
 
-	// float GetMax();
-	//// float GetMin();
-	// float GetAbsMax();
-	// float GetAbsMin();
-
 	// GetSafeNormal
 
 	// ClampSize

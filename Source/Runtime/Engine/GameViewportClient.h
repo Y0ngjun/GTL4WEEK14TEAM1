@@ -12,6 +12,7 @@
 #include "UI/UIDrawList.h"
 
 #include <functional>
+#include "UObject/WeakObjectPtr.h"
 
 class UWorld;
 class UUserWidget;
@@ -100,7 +101,7 @@ public:
 
 	void SetCameraComponent(UCameraComponent* InCameraComponent);
 	// 이 뷰포트가 실제로 그리고 마우스 Ray를 만드는 카메라. 첫 CalcSceneView 전에는 null일 수 있다.
-	UCameraComponent* GetCameraComponent() const { return CameraComponent; }
+	UCameraComponent* GetCameraComponent() const { return CameraComponent.Get(); }
 
 	void Reset();
 
@@ -142,7 +143,8 @@ private:
 	UWorld* World = nullptr;
 	UGameInstance* GameInstance = nullptr;
 	UEngine* Engine = nullptr;
-	UCameraComponent* CameraComponent = nullptr;
+	// 플레이어 Pawn의 카메라일 수 있어 Pawn이 파괴되면 사라진다. 약하게 들고, 사라지면 다시 찾는다.
+	TWeakObjectPtr<UCameraComponent> CameraComponent;
 
 	EMouseCaptureMode MouseCaptureMode = EMouseCaptureMode::NoCapture;
 	bool bMouseCursorHidden = false;

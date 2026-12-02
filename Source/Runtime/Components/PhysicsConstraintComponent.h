@@ -3,6 +3,7 @@
 #include "SceneComponent.h"
 #include "Physics/ConstraintInstance.h"
 #include "Core/Delegate/Delegate.h"
+#include "UObject/WeakObjectPtr.h"
 #include "PhysicsConstraintComponent.generated.h"
 
 class UPrimitiveComponent;
@@ -47,7 +48,7 @@ public:
 	void BreakConstraint();
 	bool IsBroken() const { return bBroken || ConstraintInstance.IsBroken(); }
 
-	// 지워진 컴포넌트는 nullptr (UUID로 살아 있는지 확인한다)
+	// 지워진 컴포넌트는 nullptr
 	UPrimitiveComponent* GetConstrainedComponent1() const;
 	UPrimitiveComponent* GetConstrainedComponent2() const;
 
@@ -73,12 +74,9 @@ private:
 	FBodyInstance* GetBody(UPrimitiveComponent* Component, const FName& BoneName) const;
 	UPrimitiveComponent* FindNamedComponent(const FString& ActorName, const FName& ComponentName) const;
 	void ResolveNamedComponents();
-	UPrimitiveComponent* Component1 = nullptr;
-	UPrimitiveComponent* Component2 = nullptr;
-	uint32 ComponentUUID1 = 0;
-	uint32 ComponentUUID2 = 0;
-	const UClass* ComponentClass1 = nullptr;
-	const UClass* ComponentClass2 = nullptr;
+	// 다른 액터의 컴포넌트일 수 있으므로 소유하지 않고 약하게 가리킨다. 지워지면 Get()이 nullptr.
+	TWeakObjectPtr<UPrimitiveComponent> Component1;
+	TWeakObjectPtr<UPrimitiveComponent> Component2;
 	FName BoneName1;
 	FName BoneName2;
 	bool bBroken = false;

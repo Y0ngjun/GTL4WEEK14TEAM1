@@ -3,7 +3,6 @@
 #include "Vector.h"
 #include "Vector2.h"
 #include "Vector4.h"
-// #include "TVector.h"
 #include "Matrix.h"
 #include "Quat.h"
 #include "Rotator.h"
@@ -23,8 +22,6 @@ inline constexpr float WorldGravity = 980.0f; // cm/s² (Unreal 기본 중력 �
 
 namespace FMath
 {
-	// static float PI = std::acosf(-1);
-
 	template <typename T>
 	static inline T Min(const T& A, const T& B)
 	{
@@ -70,20 +67,6 @@ namespace FMath
 	{
 		return std::abs(Value1 - Value2) <= ErrorTolerance;
 	}
-
-	// static inline float Clamp(float Value, float Min, float Max)
-	//{
-	//	if (Value < Min) return Min;
-	//	if (Value > Max) return Max;
-	//	return Value;
-	// }
-
-	// static inline uint32 Clamp(uint32 Value, uint32 Min, uint32 Max)
-	//{
-	//	if (Value < Min) return Min;
-	//	if (Value > Max) return Max;
-	//	return Value;
-	// }
 
 	inline FQuat Slerp(const FQuat& Current, const FQuat& Target, float Alpha)
 	{

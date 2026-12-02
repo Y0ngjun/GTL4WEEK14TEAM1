@@ -8,7 +8,6 @@
 UStruct::UStruct()
     : UObject(false)
 {
-	// KRS_LOG(Info, "Create RTTI UClass");
 }
 
 UStruct::~UStruct()

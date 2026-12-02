@@ -18,7 +18,7 @@
 #include "GameFramework/Actor/AmbientLightActor.h"
 #include "GameFramework/Actor/DecalActor.h"
 #include "GameFramework/Character.h"
-#include "GameFramework/Actor/KurisuCharacter.h"
+#include "UObject/UObjectHash.h"
 #include "GameFramework/Actor/LevelTransitionTrigger.h"
 #include "GameFramework/WheeledVehicle.h"
 #include "GameFramework/PlayerStart.h"
@@ -529,7 +529,20 @@ void FViewportsPanel::DrawSpawnMenu(FEditorViewportClient& Client)
 	Spawn("Player Start", APlayerStart::StaticClass());
 	Spawn("Level Transition Trigger", ALevelTransitionTrigger::StaticClass());
 	Spawn("Character", ACharacter::StaticClass());
-	Spawn("Kurisu", AKurisuCharacter::StaticClass());
+	// 게임 모듈의 캐릭터는 이름으로 알지 않고 ACharacter 파생 클래스를 찾아 나열한다 (UE Place Actors와 같은 방식).
+	{
+		TArray<UClass*> CharacterClasses;
+		GetDerivedClasses(ACharacter::StaticClass(), CharacterClasses, true);
+		std::sort(CharacterClasses.begin(), CharacterClasses.end(),
+		          [](const UClass* A, const UClass* B) { return A->Name < B->Name; });
+		for (UClass* Class : CharacterClasses)
+		{
+			if (!Class || !Class->Constructor)
+				continue; // 추상 클래스는 만들 수 없다
+			const FString Label = Class->Name.size() > 1 && Class->Name[0] == 'A' ? Class->Name.substr(1) : Class->Name;
+			Spawn(Label.c_str(), Class);
+		}
+	}
 	Spawn("Text", ATextRenderActor::StaticClass());
 	ImGui::SeparatorText("Meshes");
 	Spawn("Skeletal Mesh", ASkeletalMeshActor::StaticClass());

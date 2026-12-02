@@ -199,6 +199,20 @@ end
 HeaderTool = '"' .. ProjectRoot .. '/Build/Bin/' .. outputdir .. '/KurisuHeaderTool.exe"'
 GeneratedDir = ProjectRoot .. "/Build/Generated"
 
+-- 게임 모듈 (UE의 게임 모듈). 게임 전용 클래스(캐릭터, 컨트롤러, GameMode 등)를 엔진과 나눠 둔다.
+-- 엔진(KurisuEngine)은 이 모듈을 모르고, 에디터와 게임 실행 파일이 각각 이 소스를 함께 컴파일한다
+-- (UE가 게임 모듈을 에디터·게임 타깃에 링크하는 것과 같다). 정적 라이브러리로 두면 참조되지 않는
+-- UCLASS의 .obj를 링커가 버려 클래스 등록이 빠지므로 실행 파일에 직접 넣는다.
+function AddGameplayModule()
+	files
+	{
+		ProjectRoot .. "/Source/Gameplay/**.h",
+		ProjectRoot .. "/Source/Gameplay/**.cpp",
+	}
+	includedirs { ProjectRoot .. "/Build/Generated/Gameplay" }
+	prebuildcommands { HeaderTool .. ' Gameplay "' .. GeneratedDir .. '/Gameplay" "' .. ProjectRoot .. '/Source/Gameplay"' }
+end
+
 project "KurisuHeaderTool"
 	location (ProjectRoot .. "/Build/Projects")
 	kind     "ConsoleApp"
@@ -333,6 +347,7 @@ project "KurisuEditor"
 	vpaths
 	{
 		["Editor/*"] = ProjectRoot .. "/Source/Editor/**",
+		["Gameplay/*"] = ProjectRoot .. "/Source/Gameplay/**",
 		["Runtime/*"] = ProjectRoot .. "/Source/Runtime/**",
 		["ThirdParty/ImGui/*"] = "%{IncludeDir.ImGui}/**",
 		["ThirdParty/ImGuiNodeEditor/*"] = "%{IncludeDir.ImGuiNodeEditor}/**",
@@ -360,6 +375,7 @@ project "KurisuEditor"
 	-- so Debug editor builds also build the (small) game launcher.
 	dependson { "KurisuHeaderTool", "KurisuGame" }
 	prebuildcommands { HeaderTool .. ' Editor "' .. GeneratedDir .. '/Editor" "' .. ProjectRoot .. '/Source/Editor"' }
+	AddGameplayModule()
 
 	includedirs
 	{
@@ -418,6 +434,8 @@ function ConfigureGameRuntime()
 		ProjectRoot .. "/Source/Game/**.rc",   -- 아이콘을 넣을 때
 		ProjectRoot .. "/Source/Runtime/Launch/KurisuApp.manifest",   -- 에디터와 같은 이유 (UTF-8 코드 페이지)
 	}
+	dependson { "KurisuHeaderTool" }
+	AddGameplayModule()
 
 	includedirs
 	{
@@ -439,7 +457,7 @@ function ConfigureGameRuntime()
 	}
 end
 
--- The launcher is built from engine sources only, so it is an engine artifact.
+-- The launcher is built from engine sources plus the Gameplay module.
 -- Game packaging and the editor distribution both copy this one executable.
 project "KurisuGame"
 	ConfigureGameRuntime()

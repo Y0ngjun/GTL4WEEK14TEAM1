@@ -1,6 +1,6 @@
 #include "EnginePCH.h"
-#include "GameFramework/Animation/KurisuAnimInstance.h"
-#include "GameFramework/Actor/KurisuCharacter.h"
+#include "Gameplay/Animation/KurisuAnimInstance.h"
+#include "Gameplay/KurisuCharacter.h"
 #include "Components/CharacterMovementComponent.h"
 #include "Asset/AssetManager.h"
 #include <algorithm>

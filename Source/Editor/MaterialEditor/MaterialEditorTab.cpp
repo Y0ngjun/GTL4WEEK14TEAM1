@@ -6,39 +6,25 @@
 #include "imgui_internal.h"
 
 FMaterialEditorTab::FMaterialEditorTab(FMaterialEditor& InEditor)
-	: FAssetEditorTab(InEditor)
-	, MaterialEditor(InEditor)
+    : FDockedAssetEditorTab(InEditor, "MaterialDockSpace", "MaterialPanelClass"), MaterialEditor(InEditor)
 {
-	const ImGuiID AssetId = ImHashStr(InEditor.GetAssetPath().c_str());
-	DockSpaceId = ImHashStr("MaterialDockSpace", 0, AssetId);
-	PanelClassId = ImHashStr("MaterialPanelClass", 0, AssetId);
-
-	Panels.Add(MakeUnique<FMaterialViewportPanel>(InEditor));
-	Panels.Add(MakeUnique<FMaterialDetailsPanel>(InEditor));
-	for (auto& Panel : Panels)
-	{
-		Panel->SetDockClass(PanelClassId);
-		Panel->Init();
-	}
+	RegisterPanel(MakeUnique<FMaterialViewportPanel>(InEditor));
+	RegisterPanel(MakeUnique<FMaterialDetailsPanel>(InEditor));
 }
 
-void FMaterialEditorTab::DrawMenuBar()
+void FMaterialEditorTab::BeforeRender()
 {
-	if (ImGui::BeginMenu("File"))
-	{
-		if (ImGui::MenuItem("Save", "Ctrl+S"))
-		{
-			MaterialEditor.Save();
-		}
-		ImGui::Separator();
-		if (ImGui::MenuItem("Close Editor"))
-		{
-			MaterialEditor.Close();
-		}
-		ImGui::EndMenu();
-	}
+	// 패널이 그려지지 않은 프레임에는 프리뷰 입력을 비운다.
+	MaterialEditor.SetViewportState(0, 0, {});
+}
 
-	EditorDock::DrawWindowMenu(Panels);
+bool FMaterialEditorTab::DrawFileMenuItems()
+{
+	if (ImGui::MenuItem("Save", "Ctrl+S"))
+	{
+		MaterialEditor.Save();
+	}
+	return true;
 }
 
 void FMaterialEditorTab::BuildDefaultLayout(ImGuiID InDockSpaceId, const ImVec2& Size)
@@ -91,45 +77,11 @@ void FMaterialEditorTab::DrawUnsavedPromptModal()
 	}
 }
 
-void FMaterialEditorTab::OnRender(bool bActive)
+void FMaterialEditorTab::AfterRender(bool bActive, bool /*bAnyPanelRendered*/)
 {
-	MaterialEditor.SetViewportState(0, 0, {});
-	if (MaterialEditor.IsCloseRequested())
-	{
-		return;
-	}
-
 	if (bActive && ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S, false))
 	{
 		MaterialEditor.Save();
 	}
-
-	if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_DockingEnable)
-	{
-		const ImVec2 Size = ImGui::GetContentRegionAvail();
-		if (bActive && Size.x > 0.0f && Size.y > 0.0f &&
-			(!bLayoutInitialized || !ImGui::DockBuilderGetNode(DockSpaceId)))
-		{
-			ImGui::DockBuilderRemoveNode(DockSpaceId);
-			BuildDefaultLayout(DockSpaceId, Size);
-			bLayoutInitialized = true;
-		}
-
-		const ImGuiWindowClass WindowClass = EditorDock::MakeDockSpaceClass(PanelClassId);
-		const ImGuiDockNodeFlags Flags = bActive ? ImGuiDockNodeFlags_None : ImGuiDockNodeFlags_KeepAliveOnly;
-		if (bActive || ImGui::DockBuilderGetNode(DockSpaceId))
-		{
-			ImGui::DockSpace(DockSpaceId, ImVec2(0.0f, 0.0f), Flags, &WindowClass);
-		}
-	}
-
-	for (auto& Panel : Panels)
-	{
-		if (Panel->IsOpen() && (bActive || Panel->IsDetached(DockSpaceId)))
-		{
-			Panel->OnRender();
-		}
-	}
-
 	DrawUnsavedPromptModal();
 }

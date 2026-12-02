@@ -53,15 +53,9 @@ public:
 
 	static FMatrix MakeTranslation(const FVector& T);
 
-	// void To3x4MatrixTranspose(float* Out) const;
-	//  FMatrix TransposeAdjoint();
-
 	// GetFrustum Planes Function//
 
 	/* Statics */
-
-	// static XMMATRIX FMatrixToXMMatrix(const FMatrix& M);
-	// static FMatrix XMMatrixToFMatrix(const XMMATRIX& Matrix);
 
 	/* Operator */
 

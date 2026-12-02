@@ -22,36 +22,23 @@ namespace
 }
 
 FUIEditorTab::FUIEditorTab(FUIEditor& InEditor)
-    : FAssetEditorTab(InEditor), UIEditor(InEditor)
+    : FDockedAssetEditorTab(InEditor, "UIEditorDockSpace", "UIEditorPanelClass"), UIEditor(InEditor)
 {
-	// 같은 위젯을 다시 열어도 배치가 유지되고, 다른 에셋 창과 섞이지 않도록 에셋 경로로 ID를 만든다
-	const ImGuiID AssetId = ImHashStr(InEditor.GetAssetPath().c_str());
-	DockSpaceId = ImHashStr("UIEditorDockSpace", 0, AssetId);
-	PanelClassId = ImHashStr("UIEditorPanelClass", 0, AssetId);
-
-	Panels.Add(MakeUnique<FUICanvasPanel>(InEditor));    // Panel_Canvas
-	Panels.Add(MakeUnique<FUIPalettePanel>(InEditor));   // Panel_Palette
-	Panels.Add(MakeUnique<FUIHierarchyPanel>(InEditor)); // Panel_Hierarchy
-	Panels.Add(MakeUnique<FUIDetailsPanel>(InEditor));   // Panel_Details
-	for (auto& Panel : Panels)
-	{
-		Panel->SetDockClass(PanelClassId);
-		Panel->Init();
-	}
+	RegisterPanel(MakeUnique<FUICanvasPanel>(InEditor));    // Panel_Canvas
+	RegisterPanel(MakeUnique<FUIPalettePanel>(InEditor));   // Panel_Palette
+	RegisterPanel(MakeUnique<FUIHierarchyPanel>(InEditor)); // Panel_Hierarchy
+	RegisterPanel(MakeUnique<FUIDetailsPanel>(InEditor));   // Panel_Details
 }
 
-void FUIEditorTab::DrawMenuBar()
+bool FUIEditorTab::DrawFileMenuItems()
 {
-	if (EditorStyle::BeginMenuBarMenu("File"))
-	{
-		if (ImGui::MenuItem("Save", "Ctrl+S"))
-			UIEditor.Save();
-		ImGui::Separator();
-		if (ImGui::MenuItem("Close Editor"))
-			UIEditor.Close();
-		ImGui::EndMenu();
-	}
+	if (ImGui::MenuItem("Save", "Ctrl+S"))
+		UIEditor.Save();
+	return true;
+}
 
+void FUIEditorTab::DrawEditMenu()
+{
 	if (EditorStyle::BeginMenuBarMenu("Edit"))
 	{
 		if (ImGui::MenuItem("Undo", "Ctrl+Z", false, UIEditor.CanUndo()))
@@ -64,6 +51,10 @@ void FUIEditorTab::DrawMenuBar()
 		ImGui::EndMenu();
 	}
 
+}
+
+void FUIEditorTab::DrawExtraMenus()
+{
 	// 앵커가 맞는지 다른 비율에서 확인한다.
 	static const FVector2 Sizes[] = {{1920, 1080}, {1280, 720}, {2560, 1080}, {1080, 1920}};
 	const FVector2& PreviewSize = UIEditor.GetPreviewSize();
@@ -88,8 +79,10 @@ void FUIEditorTab::DrawMenuBar()
 		ImGui::EndMenu();
 	}
 
-	EditorDock::DrawWindowMenu(Panels);
+}
 
+void FUIEditorTab::DrawMenuBarTail()
+{
 	ImGui::TextDisabled("%s%s", UIEditor.GetFilePath().c_str(), UIEditor.IsDirty() ? " *" : "");
 }
 
@@ -111,45 +104,9 @@ void FUIEditorTab::BuildDefaultLayout(ImGuiID InDockSpaceId, const ImVec2& Size)
 	ImGui::DockBuilderFinish(InDockSpaceId);
 }
 
-void FUIEditorTab::OnRender(bool bActive)
+void FUIEditorTab::AfterRender(bool /*bActive*/, bool bAnyPanelRendered)
 {
-	if (UIEditor.IsCloseRequested())
-	{
-		return;
-	}
-
-	if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_DockingEnable)
-	{
-		const ImVec2 Size = ImGui::GetContentRegionAvail();
-		if (bActive && Size.x > 0.0f && Size.y > 0.0f &&
-		    (!bLayoutInitialized || !ImGui::DockBuilderGetNode(DockSpaceId)))
-		{
-			// 탭을 새로 열면 저장된 배치를 제거하고 기본 레이아웃으로 시작한다.
-			ImGui::DockBuilderRemoveNode(DockSpaceId);
-			BuildDefaultLayout(DockSpaceId, Size);
-			bLayoutInitialized = true;
-		}
-
-		const ImGuiWindowClass WindowClass = EditorDock::MakeDockSpaceClass(PanelClassId);
-		const ImGuiDockNodeFlags Flags = bActive ? ImGuiDockNodeFlags_None : ImGuiDockNodeFlags_KeepAliveOnly;
-		if (bActive || ImGui::DockBuilderGetNode(DockSpaceId))
-		{
-			ImGui::DockSpace(DockSpaceId, ImVec2(0.0f, 0.0f), Flags, &WindowClass);
-		}
-	}
-
-	bool bAnyRendered = false;
-	for (auto& Panel : Panels)
-	{
-		// 분리된 패널은 부모 탭이 가려져도 독립적으로 표시한다.
-		if (Panel->IsOpen() && (bActive || Panel->IsDetached(DockSpaceId)))
-		{
-			Panel->OnRender();
-			bAnyRendered = true;
-		}
-	}
-
-	if (bAnyRendered)
+	if (bAnyPanelRendered)
 	{
 		// 트리를 순회하는 도중에는 바꾸지 않고, 패널을 모두 그린 뒤 옮긴다.
 		UIEditor.FlushPendingReparent();

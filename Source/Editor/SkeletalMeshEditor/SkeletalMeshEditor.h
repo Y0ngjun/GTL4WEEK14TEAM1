@@ -61,8 +61,6 @@ public:
 	void OnRenderLine(FLineBatcher& Lines) override;
 	bool HasDepthTestedOverlay() const override { return IsClothPaintMode(); }
 	void OnRenderDepthTestedOverlay(const FSceneView& View) override;
-	void OpenCapsuleCapeFixture();
-	void OpenPaintedCapeFixture(bool bReference);
 
 	int32 GetSelectedClothSection() const { return SelectedClothSection; }
 	void SetSelectedClothSection(int32 Section);

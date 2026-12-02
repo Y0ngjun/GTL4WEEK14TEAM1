@@ -16,6 +16,7 @@
 #include "Render/GeometryGenerator.h"
 
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Engine/Level.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -1190,7 +1191,7 @@ void UEditorEngine::Tick(const float DeltaTime)
 		if (PC)
 		{
 			FVector Location, Front, Right;
-			// PC->GetAudioListenerPosition(Location, Front, Right);
+			PC->GetAudioListenerPosition(Location, Front, Right);
 			AudioDevice->SetListener(PlayWorld, Location, Front, Right);
 		}
 		else
@@ -1749,46 +1750,6 @@ void UEditorEngine::FinishGizmoDragUndo()
 		UndoHistory.Push(EditorUndoUtils::MakeCompositeCommand("Transform Actors", std::move(Commands), SelectedNames, SelectedNames));
 	}
 }
-
-// void UEditorEngine::RenderSceneText(UWorld* TargetWorld, const FSceneView& SceneView)
-//{
-//	if (!TextRenderer) return;
-//	for (TObjectIterator<UTextRenderComponent> Text; Text; ++Text)
-//	{
-//		if (!Text || !Text->IsRegistered() || !Text->GetFont() || !Text->IsShown(SceneView.bGameView) || !Text->GetOwner() ||
-//			Text->GetOwner()->GetWorld() != TargetWorld)
-//			continue;
-//		TextRenderer->OnRender(Text->GetText(), Text->GetWorldMatrix(), Text->GetTextSize(),
-//			*Text->GetFont(), SceneView.ViewProjectionMatrix);
-//	}
-// }
-//
-// bool UEditorEngine::RenderHeightFog(UWorld* TargetWorld, const FSceneView& SceneView,
-//	FTexture2D* DepthTarget, FTexture2D* ColorTarget)
-//{
-//	if (!TargetWorld || !HeightFogRenderer || !DepthTarget || !ColorTarget ||
-//		!SceneView.bIsPerspective)
-//		return false;
-//
-//	for (TObjectIterator<UExponentialHeightFogComponent> Fog; Fog; ++Fog)
-//	{
-//		if (!Fog || !Fog->IsRegistered() || !Fog->IsShown(SceneView.bGameView) || !Fog->GetOwner() ||
-//			Fog->GetOwner()->GetWorld() != TargetWorld)
-//			continue;
-//
-//		FHeightFogSetting Setting;
-//		Setting.FogDensity = Fog->GetFogDensity();
-//		Setting.FogHeightFalloff = Fog->GetFogHeightFalloff();
-//		Setting.FogHeight = Fog->GetFogHeight();
-//		Setting.FogColor = Fog->GetFogColor();
-//		Setting.StartDistance = Fog->GetStartDistance();
-//		Setting.FogMaxOpacity = Fog->GetFogMaxOpacity();
-//		Setting.FogCutoffDistance = Fog->GetFogCutoffDistance();
-//		if (HeightFogRenderer->OnRender(SceneView, DepthTarget, ColorTarget, Setting))
-//			return true;
-//	}
-//	return false;
-// }
 
 // ImGui를 정리한다. UObject 일괄 삭제와 공용 자원·Device 정리는 FEngineLoop가 이어서 한다.
 void UEditorEngine::PreExit()
@@ -2491,7 +2452,6 @@ void UEditorEngine::SaveProjectThumbnail()
 void UEditorEngine::DrawPIEDebug(UWorld* World, const FMatrix& ViewProjection)
 {
 	const FEditorSettings& Settings = EditorSettings->GetSettings();
-	GShowSkeletalRootDebug = Settings.ShowFlags.RootBone; // 런타임 "root" 라벨 표시용
 
 	// 충돌 도형·스프링 암 같은 배치 라인은 에디터 뷰와 SIE에서만 그린다. 게임 화면에는 올리지 않는다.
 	FLineBatcher* LineBatcher = World->LineBatcher.get();

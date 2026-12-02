@@ -376,8 +376,6 @@ FTransform AActor::GetActorTransform() const
 		    RootComponent->GetWorldRotation(),
 		    RootComponent->GetWorldLocation(),
 		    RootComponent->GetWorldScale3D());
-
-		// return FTransform(RootComponent->GetWorldMatrix());
 	}
 	return FTransform::Identity;
 }

@@ -49,6 +49,4 @@ private:
 	UStaticMesh* SphereMesh;
 	UStaticMesh* PlaneHandleMesh;
 	TUniquePtr<FConstantBuffer> CB;
-
-	// EGizmoMode Mode = EGizmoMode::Scale;
 };

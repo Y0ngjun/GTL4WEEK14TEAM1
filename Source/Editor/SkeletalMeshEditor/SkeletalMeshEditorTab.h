@@ -1,33 +1,22 @@
 #pragma once
 
-#include "Editor/AssetEditor/AssetEditorTab.h"
-#include "Panels/SkeletalMeshEditorPanel.h"
+#include "Editor/AssetEditor/DockedAssetEditorTab.h"
 
 class FSkeletalMeshEditor;
 
-class FSkeletalMeshEditorTab : public FAssetEditorTab
+// 도킹, 패널 표시, Window 메뉴는 FDockedAssetEditorTab이 맡고 이 클래스는 배치와 에디터 전용 처리만 한다.
+class FSkeletalMeshEditorTab : public FDockedAssetEditorTab
 {
 public:
 	explicit FSkeletalMeshEditorTab(FSkeletalMeshEditor& InEditor);
 
-	// 탭의 메뉴 바를 그립니다.
-	void DrawMenuBar() override;
-	bool HasFocusedSubWindow() const override { return EditorDock::HasFocusedPanel(Panels); }
-
-	// 탭의 렌더링을 수행합니다.
-	void OnRender(bool bActive) override;
-	void ResetLayout() override
-	{
-		EditorDock::ReopenPanels(Panels);
-		bLayoutInitialized = false;
-	}
+protected:
+	void BeforeRender() override;
+	void BuildDefaultLayout(ImGuiID InDockSpaceId, const ImVec2& Size) override;
+	bool DrawFileMenuItems() override;
+	void DrawEditMenu() override;
+	void AfterRender(bool bActive, bool bAnyPanelRendered) override;
 
 private:
-	void BuildDefaultLayout(ImGuiID InDockSpaceId, const ImVec2& Size);
-
 	FSkeletalMeshEditor& MeshEditor;
-	TArray<TUniquePtr<FSkeletalMeshEditorPanel>> Panels;
-	ImGuiID DockSpaceId = 0;
-	ImGuiID PanelClassId = 0;
-	bool bLayoutInitialized = false;
 };

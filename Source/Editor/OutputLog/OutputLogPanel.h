@@ -14,15 +14,6 @@ struct FLogData
 	ELogVerbosity Verbosity = ELogVerbosity::Info;
 };
 
-using FConsoleHandler = std::function<bool(const TArray<FString>& Args, const FString& Line)>;
-
-struct FConsoleCommand
-{
-	FString Name;
-	FString Usage;
-	FConsoleHandler Handler;
-};
-
 struct FConsoleSuggestion
 {
 	FString Badge;
@@ -32,9 +23,12 @@ struct FConsoleSuggestion
 	bool bIsCVar = false;
 };
 
+// 로그 출력과 명령 입력 UI. 명령 자체는 FConsoleManager(Runtime)에 있고, 여기서는 입력을 넘겨 실행만 한다.
+// 에디터에서만 의미 있는 명령(HELP, CLEAR, PIE 대상 명령 등)은 이 패널이 등록하고 소멸할 때 해제한다.
 class FOutputLogPanel : public IEditorPanel, public ILogSink
 {
 public:
+	~FOutputLogPanel();
 	bool Init() override;
 	void Tick(float DeltaTime) override;
 	void OnRender() override;
@@ -44,12 +38,6 @@ public:
 	void ClearLog();
 	// ImGui 컨텍스트가 만들어진 뒤 엔진이 부른다.
 	void LoadLogFont();
-
-	// template<typename... Args>
-	// void AddLog(ELogVerbosity Verbosity, std::format_string<Args...> fmt, Args&&... args)
-	//{
-
-	//}
 
 	void ExecCommand(const FString& command_line);
 	void RenderCommandInput(const char* InputId, char* Buffer, size_t BufferSize, float Width, bool bUseLogFont = true, bool bReclaimFocusOnSubmit = true);
@@ -66,8 +54,8 @@ private:
 
 	char InputBuf[256];
 	TArray<FLogData> Items;
-	TArray<FConsoleCommand> ConsoleCommands;
-	TArray<FString> Commands;
+	// 이 패널이 FConsoleManager에 등록한 에디터 전용 명령 이름 (소멸 시 해제)
+	TArray<FString> RegisteredCommandNames;
 	TArray<FConsoleSuggestion> AllSuggestions;
 	TArray<int32> FilteredSuggestionIndices;
 	TArray<FString> History;

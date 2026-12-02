@@ -31,6 +31,8 @@ public:
 	using Super::Serialize;
 	void Serialize(FStructuredArchive::FRecord Record) override;
 	void RegisterAllComponents() override;
+	// 에디터 등에서 청크 컴포넌트를 지우면 LandscapeComponents에도 남지 않게 한다.
+	void RemoveOwnedComponent(UActorComponent* Component) override;
 	void PostEditChangeProperty(const FProperty& Property) override;
 	void SetLandscapeMaterial(UMaterial* Material);
 	const FLandscapeGridConfig& GetGridConfig() const { return GridConfig; }

@@ -1,5 +1,6 @@
 ﻿#include "EnginePCH.h"
 #include "StatOverlay.h"
+#include "Core/Console/ConsoleManager.h"
 
 #include "EngineStatics.h"
 
@@ -143,4 +144,17 @@ uint64 FStatOverlay::GetProcessWorkingSetBytes()
 	if (!GetProcessMemoryInfo(GetCurrentProcess(), &Counters, sizeof(Counters)))
 		return 0;
 	return static_cast<uint64>(Counters.WorkingSetSize);
+}
+
+// 콘솔 명령 (UE처럼 기능을 가진 런타임 코드에 둔다. 에디터 출력 로그와 게임이 같은 명령을 쓴다)
+namespace
+{
+	FAutoConsoleCommand GStatCommand(
+	    "STAT", "STAT <fps|memory|profile|light|decal|skinning|all|none>", "Toggle stat overlays",
+	    [](const TArray<FString>&, const FString& Line)
+	    {
+			FString Message;
+			FStatOverlay::ExecCommand(Line, Message);   // 해석은 엔진 쪽에 맡긴다
+			FLog::Log(ELogVerbosity::Info, "{}", Message);
+			return true; });
 }
