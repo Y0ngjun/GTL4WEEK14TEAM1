@@ -185,6 +185,25 @@ namespace LuaBindingsDetail
 		                               "ResetCameraLag", [](const FLuaActorRef& Ref)
 		                               { CameraArm(Ref).ResetCameraLag(); });
 
+		// 스프링암 카메라 조작. new_usertype 인자 목록 뒤에 붙이면 등록되지 않아 다른 바인딩 파일처럼 따로 추가한다.
+		sol::usertype<FLuaActorRef> ActorType = Lua["Actor"];
+		// 스프링암 길이(캐릭터~카메라 거리, cm). 줌에 쓴다.
+		ActorType["GetCameraArmLength"] = [](const FLuaActorRef& Ref)
+		{ return CameraArm(Ref).TargetArmLength; };
+		ActorType["SetCameraArmLength"] = [](const FLuaActorRef& Ref, float Length)
+		{ CameraArm(Ref).TargetArmLength = Length; };
+		// 스프링암을 컨트롤/캐릭터 회전과 끊고 월드 기준 고정 각도로 둔다 (탑다운, 쿼터뷰 카메라).
+		// Pitch가 +이면 아래를 내려다본다. 캐릭터가 돌아도 카메라는 돌지 않는다.
+		ActorType["SetCameraArmFixedRotation"] = [](const FLuaActorRef& Ref, const FRotator& Rotation)
+		{
+			USpringArmComponent& Arm = CameraArm(Ref);
+			Arm.bUsePawnControlRotation = false;
+			Arm.bInheritPitch = false;
+			Arm.bInheritYaw = false;
+			Arm.bInheritRoll = false;
+			Arm.SetRelativeRotation(Rotation);
+		};
+
 		Lua.set_function("GetActorByName", [](sol::this_environment Env, const std::string& Name) -> sol::optional<FLuaActorRef>
 		                 {
 				AActor* Owner = OwnerFromEnv(Env);

@@ -559,7 +559,21 @@ void FViewportsPanel::DrawSpawnMenu(FEditorViewportClient& Client)
 	Spawn("Sky Sphere", ASkySphereActor::StaticClass());
 	Spawn("Particle System", AParticleSystemActor::StaticClass());
 	ImGui::SeparatorText("Car");
-	Spawn("Wheeled Vehicle", AWheeledVehicle::StaticClass());
+	// 차 종류(ASimpleVehicle, 게임 모듈의 ARover 등)는 AWheeledVehicle 파생 클래스를 찾아 나열한다.
+	// AWheeledVehicle 자체는 모양이 없는 공통 부모라 목록에 넣지 않는다.
+	{
+		TArray<UClass*> VehicleClasses;
+		GetDerivedClasses(AWheeledVehicle::StaticClass(), VehicleClasses, true);
+		std::sort(VehicleClasses.begin(), VehicleClasses.end(),
+		          [](const UClass* A, const UClass* B) { return A->Name < B->Name; });
+		for (UClass* Class : VehicleClasses)
+		{
+			if (!Class || !Class->Constructor)
+				continue;
+			const FString Label = Class->Name.size() > 1 && Class->Name[0] == 'A' ? Class->Name.substr(1) : Class->Name;
+			Spawn(Label.c_str(), Class);
+		}
+	}
 
 	ImGui::EndDisabled();
 	if (World)

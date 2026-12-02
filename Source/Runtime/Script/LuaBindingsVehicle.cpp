@@ -3,7 +3,7 @@
 
 #include "Script/LuaActorRef.h"
 #include "GameFramework/Actor.h"
-#include "GameFramework/WheeledVehicle.h"
+#include "GameFramework/SimpleVehicle.h"
 #include "Components/WheeledVehicleMovementComponent.h"
 #include "Engine/World.h"
 #include "UObject/Casts.h"
@@ -220,7 +220,7 @@ namespace LuaBindingsDetail
 		                 {
 			UWorld* World = WorldForSpawn(Env, "SpawnVehicle");
 			const FTransform Transform(Rotation.value_or(FRotator(0, 0, 0)), Location, FVector(1, 1, 1));
-			auto* Actor = World->SpawnActor<AWheeledVehicle>(Name ? FName(*Name) : NAME_None, &Transform);
+			auto* Actor = World->SpawnActor<ASimpleVehicle>(Name ? FName(*Name) : NAME_None, &Transform);
 			return FLuaActorRef::Make(Actor); });
 
 		sol::usertype<FLuaActorRef> ActorType = Lua["Actor"];
