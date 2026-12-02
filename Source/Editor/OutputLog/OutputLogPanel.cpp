@@ -1076,15 +1076,22 @@ void FOutputLogPanel::RegisterCommands()
 	Add("p.BindCollide", "p.BindCollide <log|clear-template|off>", [](const TArray<FString>& Args, const FString&)
 	    {
 			if (Args.Num() != 2) return false;
-			static TArray<std::pair<UParticleSystemComponent*, FDelegateHandle>> Bound;
-
-			// 이미 건 것은 먼저 해제한다 (살아 있는 컴포넌트만)
-			for (const auto& [PSC, Handle] : Bound)
+			struct FBoundCollide
 			{
-				for (TObjectIterator<UParticleSystemComponent> It; It; ++It)
-				{
-					if (*It == PSC) { PSC->OnParticleCollide.Remove(Handle); break; }
-				}
+				UParticleSystemComponent* Component;
+				const UClass* Class; // 클래스별 검색표는 정확한 클래스로만 찾으므로 바인딩 때의 클래스를 보관한다
+				uint32 UUID;
+				FDelegateHandle Handle;
+			};
+			static TArray<FBoundCollide> Bound;
+
+			// 이미 건 것은 먼저 해제한다. 주소만 비교하면 지워진 컴포넌트 자리에 새로 생긴 컴포넌트를
+			// 같은 것으로 착각하므로, 주소가 살아 있고 UUID까지 같을 때만 해제한다.
+			for (const FBoundCollide& Entry : Bound)
+			{
+				uint32 LiveUUID = 0;
+				if (TryGetLiveObjectUUID(Entry.Component, Entry.Class, LiveUUID) && LiveUUID == Entry.UUID)
+					Entry.Component->OnParticleCollide.Remove(Entry.Handle);
 			}
 			Bound.Empty();
 			if (EqualsIgnoreCase(Args[1], "OFF"))
@@ -1123,7 +1130,7 @@ void FOutputLogPanel::RegisterCommands()
 							}
 						});
 				}
-				Bound.Add({ PSC, Handle });
+				Bound.Add({ PSC, PSC->GetClass(), PSC->GetUUID(), Handle });
 			}
 			FLog::Log(ELogVerbosity::Info, "p.BindCollide {}: {} components", Args[1], Bound.Num());
 			return true; });

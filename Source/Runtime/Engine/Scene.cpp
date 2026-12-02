@@ -1,7 +1,13 @@
 #include "EnginePCH.h"
 #include "Scene.h"
+#include "Landscape/LandscapeRender.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/AmbientLightComponent.h"
+
+FScene::~FScene()
+{
+	LandscapeRender::ClearDebugOptions(this);
+}
 
 void FScene::AddPrimitive(UPrimitiveComponent* Component)
 {
