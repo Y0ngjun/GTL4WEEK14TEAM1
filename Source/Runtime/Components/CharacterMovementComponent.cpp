@@ -260,6 +260,16 @@ bool UCharacterMovementComponent::FindFloor(float ExtraDistance, FHitResult& Out
 		{
 			// 구 중심 이동 거리에 반지름을 더해 레이와 같은 중심~바닥 거리로 보정
 			Hit.Distance += Radius;
+
+			// 경사에서는 실제 캡슐이 작은 검사 구보다 먼저 지면에 접촉
+			// 보행 중에는 두 반지름의 차이로 생긴 수직 거리만 차감
+			if (IsMovingOnGround())
+			{
+				const float RadiusDifference = GetCapsuleRadius() - Radius;
+				const float FloorNormalZ = Hit.ImpactNormal.Z;
+				Hit.Distance -= RadiusDifference * (1.0f / FloorNormalZ - 1.0f);
+			}
+
 			OutHit = Hit;
 			return true;
 		}
