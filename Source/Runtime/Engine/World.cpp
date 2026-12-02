@@ -1205,15 +1205,20 @@ bool UWorld::LineTraceSingle(const FRay& WorldRay, FHitResult& OutHit,
 {
 	SCOPE_CYCLE_COUNTER_ALWAYS(EditorStats::STAT_PickingTime_Name);
 	OutHit = FHitResult();
+	Scene.UpdateAllTransforms();
 	float NearestT = std::numeric_limits<float>::max();
 
 	const auto TraceComponent = [&](FPrimitiveSceneProxy* Proxy, float& InOutNearestT)
 	{
-		if (UStaticMesh* Mesh = Proxy ? Proxy->GetMesh() : nullptr)
+		UPrimitiveComponent* Component = Proxy ? Proxy->GetComponent() : nullptr;
+		if (!Component || !Component->IsShown(IsGameWorld()))
+			return false;
+		// A singular transform cannot provide a meaningful local ray.
+		const float Determinant = Proxy->GetLocalToWorld().Determinant();
+		if (!std::isfinite(Determinant) || Determinant == 0.0f)
+			return false;
+		if (UStaticMesh* Mesh = Proxy->GetMesh())
 		{
-			if (!Proxy->IsVisible())
-				return false;
-
 			const FMatrix& WorldToLocal = Proxy->GetWorldToLocal();
 			const FRay LocalRay{
 			    .Origin = WorldToLocal.TransformPosition(WorldRay.Origin),
@@ -1229,11 +1234,6 @@ bool UWorld::LineTraceSingle(const FRay& WorldRay, FHitResult& OutHit,
 			InOutNearestT = T;
 			return true;
 		}
-
-		UPrimitiveComponent* Component = Proxy ? Proxy->GetComponent() : nullptr;
-
-		if (!Component || !Component->IsVisible())
-			return false;
 
 		if (UBillboardComponent* Billboard = Cast<UBillboardComponent>(Component))
 		{
@@ -1274,7 +1274,7 @@ bool UWorld::LineTraceSingle(const FRay& WorldRay, FHitResult& OutHit,
 		    .Direction = WorldToLocal.TransformVector(WorldRay.Direction)};
 
 		float T = InOutNearestT;
-		if (!Component->LineTraceComponentLocal(LocalRay, T))
+		if (!Component->LineTraceComponentForPickingLocal(LocalRay, T))
 		{
 			return false;
 		}
@@ -1286,11 +1286,15 @@ bool UWorld::LineTraceSingle(const FRay& WorldRay, FHitResult& OutHit,
 		return true;
 	};
 
-	const FPreparedRay PreparedRay(WorldRay);
-
 	Scene.BVH.TraceClosest(
 	    [&](const FBox& Bounds, float& OutEnterT)
-	    { return RayIntersectsAABB(PreparedRay, Bounds.Min, Bounds.Max, OutEnterT); },
+	    {
+		    double Enter, Exit;
+		    if (!RayIntersectsAABBInterval(WorldRay, Bounds.Min, Bounds.Max, NearestT, Enter, Exit))
+			    return false;
+		    OutEnterT = float(Enter);
+		    return true;
+	    },
 	    [&](FPrimitiveSceneProxy* Proxy, float& OutNearestT)
 	    { return TraceComponent(Proxy, OutNearestT); },
 	    NearestT);

@@ -34,6 +34,11 @@ FRay ToLocalRay(const FRay& WorldRay, const FMatrix& WorldMatrix);
 bool RayIntersectsAABB(const FRay& Ray, const FVector& BoxMin, const FVector& BoxMax, float& OutT);
 bool RayIntersectsAABB(const FPreparedRay& PreparedRay, const FVector& BoxMin, const FVector& BoxMax, float& OutT);
 
+// Forward interval clipped to MaxT. Explicit parallel axes avoid 0 * infinity
+// on box faces; double parameters keep grid traversal ordered at long distances.
+bool RayIntersectsAABBInterval(const FRay& Ray, const FVector& BoxMin, const FVector& BoxMax,
+                              double MaxT, double& OutEnterT, double& OutExitT);
+
 bool RayIntersectsTriangle(const FRay& Ray, const FVector& v1, const FVector& v2, const FVector& v3, float& OutT);
 
 bool RayIntersectsTriangleEdges(const FRay& Ray, const FVector& V0, const FVector& Edge1, const FVector& Edge2, float& OutT);

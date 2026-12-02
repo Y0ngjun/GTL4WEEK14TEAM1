@@ -4,6 +4,7 @@
 #include "Components/SceneComponent.h"
 #include "UObject/Casts.h"
 #include "LandscapeComponentSceneProxy.h"
+#include "LandscapePicking.h"
 #include "Asset/AssetManager.h"
 #include "Physics/BodySetup.h"
 #include "Render/Material.h"
@@ -19,6 +20,11 @@ ULandscapeComponent::~ULandscapeComponent()
 {
 	DestroyPhysicsState();
 	delete LandscapeBodySetup;
+}
+
+bool ULandscapeComponent::LineTraceComponentForPickingLocal(const FRay& LocalRay, float& InOutT)
+{
+	return LandscapePicking::TraceHeightfieldLocal(Heightfield, LocalBounds, LocalRay, InOutT);
 }
 
 

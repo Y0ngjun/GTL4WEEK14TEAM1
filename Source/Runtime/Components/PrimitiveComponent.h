@@ -120,6 +120,11 @@ public:
 
 	virtual bool LineTraceComponent(const FRay& WorldRay, FHitResult& OutHit);
 	virtual bool LineTraceComponentLocal(const FRay& LocalRay, float& OutT);
+	// CPU picking can support surfaces that the legacy Sweep fallback must not use.
+	virtual bool LineTraceComponentForPickingLocal(const FRay& LocalRay, float& InOutT)
+	{
+		return LineTraceComponentLocal(LocalRay, InOutT);
+	}
 	virtual FBox CalcLocalBounds() const override
 	{
 		const FStaticMeshData* Data = GetMeshData();
