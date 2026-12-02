@@ -93,17 +93,31 @@ void USpringArmComponent::UpdateDesiredArmLocation(
 	FVector ResultLoc = DesiredLoc;
 	bool bCollisionHit = false;
 
-	if (bDoTrace && TargetArmLength > 0.0f)
+	UWorld* World = GetWorld();
+	if (bDoTrace && World && TargetArmLength > 0.0f)
 	{
 		const FVector ToCamera = DesiredLoc - ArmOrigin;
 		const float Len = ToCamera.Size();
 
 		FHitResult Hit;
-		if (Len > 1.e-4f &&
-		    GetWorld()->SweepSingle(FRay(ArmOrigin, ToCamera / Len), Len, ProbeSize, Hit, GetOwner(), true))
+		if (Len > 1.e-4f)
+		{
+			if (bUseCameraCollisionChannel)
+			{
+				// 물리 쿼리로 Landscape의 실제 높이필드 표면을 검사한다.
+				FCollisionQueryParams Params;
+				Params.AddIgnoredActor(GetOwner());
+				bCollisionHit = World->SweepSingleByChannel(Hit, ArmOrigin, DesiredLoc,
+				    FQuat::Identity(), ECC_Camera, FCollisionShape::MakeSphere(ProbeSize), Params);
+			}
+			else
+			{
+				bCollisionHit = World->SweepSingle(FRay(ArmOrigin, ToCamera / Len), Len, ProbeSize, Hit, GetOwner(), true);
+			}
+		}
+		if (bCollisionHit)
 		{
 			ResultLoc = Hit.Location;
-			bCollisionHit = true;
 		}
 	}
 

@@ -4,6 +4,7 @@
 #include "Rover.generated.h"
 
 class USceneComponent;
+class USkeletalMeshComponent;
 class UStaticMeshComponent;
 
 // 달 레벨용 월면차 (Apollo LRV 형태). 메시는 Content/Moon/Rover/source의 FBX를 Static으로 임포트한 결과를 쓴다.
@@ -23,9 +24,11 @@ public:
 	ARover();
 
 protected:
+	virtual void BeginPlay() override;
 	virtual void UpdateWheelVisuals() override;
 
 private:
+	USkeletalMeshComponent* DriverMesh = nullptr;
 	USceneComponent* FenderMounts[NumWheels] = {};
 	UStaticMeshComponent* Fenders[NumWheels] = {};
 };

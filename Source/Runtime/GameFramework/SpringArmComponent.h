@@ -39,6 +39,8 @@ public:
 	UPROPERTY(EditAnywhere)
 	bool bDoCollisionTest = true;
 
+	bool bUseCameraCollisionChannel = false;
+
 	UPROPERTY(EditAnywhere)
 	bool bUsePawnControlRotation = false;
 

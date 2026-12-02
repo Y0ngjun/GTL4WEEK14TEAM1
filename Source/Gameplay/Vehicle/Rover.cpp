@@ -1,15 +1,18 @@
 #include "EnginePCH.h"
 #include "Gameplay/Vehicle/Rover.h"
 #include "Components/BoxComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/WheeledVehicleMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Asset/AssetManager.h"
+#include "Render/SkeletalMesh.h"
 #include <cmath>
 
 namespace
 {
 	constexpr const char* BodyMeshPath = "FBX/Rover_Body/Rover_Body_Static.fbx.bin";
+	constexpr const char* DriverMeshPath = "Engine/Models/Kurisu/Kurisu.fbx.bin";
 	constexpr const char* WheelMeshPathL = "FBX/Rover_Wheel_L/Rover_Wheel_L_Static.fbx.bin";
 	constexpr const char* WheelMeshPathR = "FBX/Rover_Wheel_R/Rover_Wheel_R_Static.fbx.bin";
 	const char* const FenderMeshPaths[] = {
@@ -40,6 +43,28 @@ namespace
 			return Mesh;
 		return Fallback ? UAssetManager::GetAssetByPath<UStaticMesh>(Fallback) : nullptr;
 	}
+
+	void AimDriverBone(USkeletalMeshComponent& Driver, const char* BoneName, const char* ChildName, const FVector& Direction)
+	{
+		const int32 Bone = Driver.FindBoneIndex(BoneName);
+		const int32 Child = Driver.FindBoneIndex(ChildName);
+		const auto& Bones = Driver.GetBones();
+		if (Bone < 0 || Child < 0 || Bones[Child].ParentIndex != Bone)
+			return;
+
+		// 차체 기준 방향을 부모 본 공간으로 변환해 현재 관절만 돌린다.
+		FMatrix ParentToMesh = FMatrix::Identity;
+		for (int32 Parent = Bones[Bone].ParentIndex; Parent >= 0; Parent = Bones[Parent].ParentIndex)
+			ParentToMesh = ParentToMesh * Driver.GetBoneLocalTransform(Parent).GetLocalMatrix();
+
+		FTransform Local = Driver.GetBoneLocalTransform(Bone);
+		const FVector From = Local.GetLocalMatrix().TransformVector(Driver.GetBoneLocalTransform(Child).Location).GetSafeNormal();
+		const FVector To = ParentToMesh.Inverse().TransformVector(Direction).GetSafeNormal();
+		const FVector Axis = From.Cross(To);
+		const FQuat Swing = FQuat(Axis.X, Axis.Y, Axis.Z, 1.0f + From.Dot(To)).Normalized();
+		Local.Rotation = (Swing * Local.Rotation).Normalized();
+		Driver.SetBoneLocalTransform(Bone, Local);
+	}
 }
 
 ARover::ARover()
@@ -51,6 +76,10 @@ ARover::ARover()
 	if (UStaticMesh* Body = LoadMeshOr(BodyMeshPath, nullptr))
 		Mesh->SetStaticMesh(Body);
 	Mesh->SetRelativeLocation(FVector(0.0f, 0.0f, AxleZ));
+
+	DriverMesh = CreateDefaultSubobject<USkeletalMeshComponent>("DriverMesh");
+	DriverMesh->SetupAttachment(Mesh);
+	DriverMesh->SetCollisionProfileName(FName("NoCollision"));
 
 	// 바퀴: 앞왼쪽, 앞오른쪽, 뒤왼쪽, 뒤오른쪽. 엔진 좌표에서 왼쪽은 -Y다.
 	// 펜더는 바퀴 루트(구르는 회전 포함)가 아니라 섀시에 붙인 FenderMount 아래에 두고, UpdateWheelVisuals에서 자세를 맞춘다.
@@ -84,13 +113,13 @@ ARover::ARover()
 
 	// 엔진/변속기: 기본값(500 N·m, 4500 RPM, 5단, 최종비 4)은 이론 최고속도가 180 km/h를 넘고
 	// 700kg 차에는 토크가 너무 커서 바퀴가 헛돌며 미끄러진다. 토크와 회전수를 낮추고 3단으로 줄인다.
-	// 최고속도 ≈ (MaxRPM·2π/60) / (마지막 기어비·최종비) × 바퀴 반지름 = 377 / (1.4·5) × 0.388 m ≈ 21 m/s ≈ 75 km/h
+	// 이론 최고속도 ≈ (5400·2π/60) / (1.4·5) × 0.388 m ≈ 31 m/s ≈ 113 km/h
 	FVehicleEngineData& Engine = VehicleMovement->EngineSetup;
-	Engine.MaxRPM = 3600.0f;
+	Engine.MaxRPM = 5400.0f;
 	Engine.TorqueCurve.Keys.Empty();
 	Engine.TorqueCurve.AddKey(0.0f, 250.0f);
-	Engine.TorqueCurve.AddKey(1800.0f, 300.0f);
-	Engine.TorqueCurve.AddKey(3600.0f, 250.0f);
+	Engine.TorqueCurve.AddKey(Engine.MaxRPM * 0.5f, 300.0f);
+	Engine.TorqueCurve.AddKey(Engine.MaxRPM, 250.0f);
 	FVehicleTransmissionData& Transmission = VehicleMovement->TransmissionSetup;
 	Transmission.FinalRatio = 5.0f;
 	Transmission.ForwardGears.Empty();
@@ -127,8 +156,38 @@ ARover::ARover()
 	// 차가 승용차보다 작으니 카메라를 조금 당긴다.
 	SpringArm->TargetArmLength = 550.0f;
 	SpringArm->TargetOffset = FVector(0.0f, 0.0f, 80.0f);
+	SpringArm->bUseCameraCollisionChannel = true;
 
 	ApplyWheelRestPose();
+}
+
+void ARover::BeginPlay()
+{
+	Super::BeginPlay();
+
+	USkeletalMesh* Driver = UAssetManager::GetAssetByPath<USkeletalMesh>(DriverMeshPath);
+	if (!Driver)
+		return;
+
+	DriverMesh->SetSkeletalMesh(Driver);
+
+	// 무릎은 앞쪽으로 굽히고, 발끝은 바닥 쪽으로 내린다. 손은 무릎 위에 둔다.
+	AimDriverBone(*DriverMesh, "Bip001-L-Thigh", "Bip001-L-Calf", FVector(1.0f, -0.13f, 0.11f));
+	AimDriverBone(*DriverMesh, "Bip001-R-Thigh", "Bip001-R-Calf", FVector(1.0f, 0.13f, 0.11f));
+	AimDriverBone(*DriverMesh, "Bip001-L-Calf", "Bip001-L-Foot", FVector(0.45f, 0.0f, -1.0f));
+	AimDriverBone(*DriverMesh, "Bip001-R-Calf", "Bip001-R-Foot", FVector(0.45f, 0.0f, -1.0f));
+	AimDriverBone(*DriverMesh, "Bip001-L-Foot", "Bip001-L-Toe0", FVector(1.0f, 0.0f, -0.3f));
+	AimDriverBone(*DriverMesh, "Bip001-R-Foot", "Bip001-R-Toe0", FVector(1.0f, 0.0f, -0.3f));
+	AimDriverBone(*DriverMesh, "Bip001-L-UpperArm", "Bip001-L-Forearm", FVector(0.2f, -0.22f, -1.0f));
+	AimDriverBone(*DriverMesh, "Bip001-R-UpperArm", "Bip001-R-Forearm", FVector(0.2f, 0.22f, -1.0f));
+	AimDriverBone(*DriverMesh, "Bip001-L-Forearm", "Bip001-L-Hand", FVector(0.75f, 0.12f, -0.65f));
+	AimDriverBone(*DriverMesh, "Bip001-R-Forearm", "Bip001-R-Hand", FVector(0.75f, -0.12f, -0.65f));
+	DriverMesh->RefreshBoneTransformsNow();
+
+	// 차체 메시 기준 왼쪽 좌석에 골반을 맞춘다. 좌판 윗면은 Z=25cm 근처다.
+	const int32 Pelvis = DriverMesh->FindBoneIndex("Bip001-Pelvis");
+	const FVector PelvisInMesh = DriverMesh->GetBoneComponentMatrix(Pelvis).TransformPosition(FVector::ZeroVector);
+	DriverMesh->SetRelativeLocation(FVector(-57.0f, -40.0f, 41.5f) - PelvisInMesh);
 }
 
 void ARover::UpdateWheelVisuals()
